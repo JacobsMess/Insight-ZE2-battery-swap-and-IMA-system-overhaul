@@ -1,0 +1,39 @@
+// Insight CAN logger: two CAN buses, listen-only, streamed to SavvyCAN over Wi-Fi (GVRET).
+#include "can_capture.h"
+#include "config.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "net.h"
+#include "nvs_flash.h"
+
+static const char *TAG = "main";
+
+void app_main(void)
+{
+    esp_err_t e = nvs_flash_init();   // Wi-Fi keeps its calibration here
+    if (e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        e = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(e);
+
+    QueueHandle_t q = capture_start(BUS0_BITRATE, BUS1_BITRATE);
+    net_start(q);
+
+    capture_stats_t prev = {0};
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(STATS_PERIOD_MS));
+        capture_stats_t s;
+        capture_get_stats(&s);
+        for (int i = 0; i < 2; i++) {
+            ESP_LOGI(TAG, "bus %d: %s %lu bit/s, %lu frames/s, dropped %lu, controller overruns %lu", i,
+                     s.up[i] ? "up" : "DOWN", (unsigned long)s.bitrate[i],
+                     (unsigned long)((s.frames[i] - prev.frames[i]) * 1000 / STATS_PERIOD_MS),
+                     (unsigned long)s.dropped[i], (unsigned long)s.hw_overruns[i]);
+        }
+        ESP_LOGI(TAG, "TWAI bus errors %lu, SavvyCAN %s", (unsigned long)s.bus_errors,
+                 net_client_connected() ? "connected" : "not connected");
+        prev = s;
+    }
+}

@@ -1,0 +1,84 @@
+# Insight CAN logger
+
+Firmware for Jamie Jones' [ESP32VWMITM](https://github.com/jamiejones85/ESP32VWMITM) v1.1 board that logs two
+CAN buses at once (on the Insight: F-CAN and IMA-CAN) and streams both to SavvyCAN over Wi-Fi. It runs entirely
+from the ESP32 board's USB port, and it never transmits: both controllers are in listen-only mode, so it can't
+acknowledge, raise error frames or upset the car.
+
+## Hardware
+
+The carrier takes an **ESP32-DevKitC V4 (38-pin, classic ESP32)**. An ESP32-S3 board won't work: the MCP2515's
+MOSI is on GPIO23, which the S3 doesn't have.
+
+| Bus | Controller | Molex 43045 pins | Insight signal | Where (MCM connector A) |
+|---|---|---|---|---|
+| 0 | ESP32 TWAI (GPIO17 TX, GPIO16 RX) | 5 = H, 2 = L | F-CAN | A30 CANH (WHT), A31 CANL (RED) |
+| 1 | MCP2515, 16 MHz (SPI 18/19/23, CS 5, INT 27) | 6 = H, 3 = L | IMA-CAN | A8 IMACANH (WHT), A9 IMACANL (RED) |
+| | | 4 = GND | Ground | A4 PG1 (BLK) or body earth |
+| | | 1 = +12 V | **Leave unconnected** | |
+
+Pins from the v1.1 schematic (`Hardware/v1.1/SCH_ESP32-CanBridge_2023-02-22.json`); Insight pins from the
+2010-11 ETM, p. 202-36. Both pairs at the MCM are white/red, so label them before you plug in. F-CAN is on the
+TWAI bus because it has the deeper receive buffer and is likely the busier bus. F-CAN is also on the OBD port
+(pins 6/14), if that's easier to reach.
+
+- **Terminations: both solder bridges open.** The car's buses are already terminated; a third 120 ohm resistor
+  takes a bus to 40 ohm and can cause errors.
+- **Ground: connect pin 4 to the car.** CAN is differential, but the transceivers need a common ground (their
+  common-mode range is about -2 to +7 V).
+- Keep the tap leads short and twisted.
+
+### USB power
+
+With the DevKitC on USB and nothing on the 12 V pin, the DevKitC's own 3.3 V regulator feeds the carrier's
+3.3 V rail through the DevKitC 3V3 pin. That rail runs both SN65HVD230 transceivers and the MCP2515, so the board
+works without the car's 12 V. It is the same condition as flashing the board on the bench. The whole board
+draws about 150 mA, with Wi-Fi peaks around 300 mA, inside a USB port's 500 mA.
+
+## Using it
+
+1. Flash it (below), plug the DevKitC into the laptop, and open a serial monitor at 115200 baud if you want the
+   counters.
+2. Join Wi-Fi **InsightCAN**, password **insight-can** (change both in `main/config.h`).
+3. SavvyCAN: Connection > Open Connection Window > Add New Device Connection > **Network Connection (GVRET)**,
+   IP **192.168.4.1** (the board also announces itself, so it may already be listed). Bus 0 = F-CAN, bus 1 =
+   IMA-CAN.
+4. Both buses start at 500 kbit/s. Change a bus's speed in SavvyCAN's connection window if it shows no frames;
+   the logger restarts that bus at once (not stored: it's back to the defaults after a reset).
+
+Every 10 s the serial console prints, per bus: frames/s, frames dropped because Wi-Fi fell behind, frames lost
+inside the controller, and TWAI bus errors. A bus that shows bus errors and no frames is on the wrong bitrate or
+has H/L swapped.
+
+## Flashing
+
+Prebuilt: `insight_can_logger_merged.bin` (sent with this firmware; rebuild it with `idf.py merge-bin`), written at offset 0:
+
+    esptool.py --chip esp32 -b 460800 write_flash 0x0 insight_can_logger_merged.bin
+
+(or in a browser with [ESP Tool](https://espressif.github.io/esptool-js/), address 0x0).
+
+From source, with ESP-IDF 5.4:
+
+    idf.py set-target esp32
+    idf.py build flash monitor
+
+Host tests for the GVRET protocol and the MCP2515 bit timing: `make -C test`.
+
+## Design
+
+- **Capture never waits on Wi-Fi.** Both capture tasks run on core 1, above everything else, and push into one
+  2048-frame queue; Wi-Fi, lwIP and the GVRET server run on core 0. If the network falls behind, frames are
+  dropped and counted, never delayed.
+- **Timestamps** are taken when each frame is read (microseconds since boot), so both buses share one clock.
+- **GVRET** is the binary protocol ESP32RET and M2RET speak (checked against SavvyCAN's `gvretserial.cpp`).
+  Transmit requests from SavvyCAN are read and discarded.
+
+| File | Job |
+|---|---|
+| `main/config.h` | pins, default bitrates, Wi-Fi name and password |
+| `main/can_capture.c` | TWAI and MCP2515 capture tasks, bitrate changes, counters |
+| `main/mcp2515.c`, `mcp2515_timing.c` | MCP2515 driver (listen-only, both receive buffers, overflow count) and bit timing |
+| `main/gvret.c` | GVRET encoder and command parser (no ESP-IDF code: host tested) |
+| `main/net.c` | Wi-Fi access point, GVRET TCP server on port 23, discovery beacon on UDP 17222 |
+| `main/main.c` | start-up and the serial counters |

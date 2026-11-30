@@ -1,0 +1,30 @@
+// Insight CAN logger: board pins and defaults.
+// Board: jamiejones85/ESP32VWMITM v1.1 carrying an ESP32-DevKitC V4 (38-pin, classic ESP32; GPIO23 does not
+// exist on an ESP32-S3, so an S3 board will not fit this carrier).
+#pragma once
+
+// Bus 0: ESP32 TWAI + SN65HVD230. Molex 43045 pin 5 = CAN0_H, pin 2 = CAN0_L.
+#define PIN_TWAI_TX 17
+#define PIN_TWAI_RX 16
+
+// Bus 1: MCP2515 (16 MHz crystal) + SN65HVD230 on VSPI. Molex pin 6 = CAN1_H, pin 3 = CAN1_L.
+#define PIN_SPI_SCK 18
+#define PIN_SPI_MISO 19
+#define PIN_SPI_MOSI 23
+#define PIN_MCP_CS 5
+#define PIN_MCP_INT 27
+#define MCP_OSC_HZ 16000000
+#define MCP_SPI_HZ 5000000   // well inside the MCP2515's SPI limit; one frame takes ~30 us to read
+
+// Default bitrates; SavvyCAN can change them per bus from its connection settings (not stored).
+#define BUS0_BITRATE 500000  // F-CAN (MCM A30/A31)
+#define BUS1_BITRATE 500000  // IMA-CAN (MCM A8/A9)
+
+// Wi-Fi access point the laptop joins; SavvyCAN then connects to GVRET at 192.168.4.1, port 23.
+#define WIFI_SSID "InsightCAN"
+#define WIFI_PASS "insight-can"   // at least 8 characters (WPA2)
+#define WIFI_CHANNEL 6
+#define GVRET_TCP_PORT 23
+
+#define FRAME_QUEUE_LEN 2048      // ~0.5 s of both buses fully loaded at 500 kbit/s
+#define STATS_PERIOD_MS 10000     // counters to the USB serial console

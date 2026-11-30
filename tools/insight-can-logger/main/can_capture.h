@@ -1,0 +1,26 @@
+// Capture both buses, listen-only, into one frame queue read by the network task.
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+
+typedef struct {
+    uint32_t frames[2];      // received per bus
+    uint32_t dropped[2];     // queue full (network not keeping up)
+    uint32_t hw_overruns[2]; // lost inside the CAN controller
+    uint32_t bus_errors;     // TWAI error counter events (wiring, wrong bitrate)
+    bool up[2];
+    uint32_t bitrate[2];
+} capture_stats_t;
+
+// Start both capture tasks on core 1. Returns the queue of can_frame_t.
+QueueHandle_t capture_start(uint32_t bitrate0, uint32_t bitrate1);
+
+// Ask a bus to restart at a new bitrate (0 = disable). Applied by its task within ~100 ms.
+void capture_set_bus(int bus, uint32_t bitrate, bool enabled);
+
+// Frames are queued only while a client is streaming; otherwise they are just counted.
+void capture_set_streaming(bool on);
+
+void capture_get_stats(capture_stats_t *s);

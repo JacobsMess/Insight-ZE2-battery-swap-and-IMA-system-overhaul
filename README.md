@@ -253,6 +253,11 @@ island-health report.
 | `docs/` | schematic script and the README images |
 | `tests/` | pytest checks |
 
+## Tools
+
+- [`tools/insight-can-logger`](tools/insight-can-logger): ESP32VWMITM firmware that logs F-CAN and IMA-CAN together,
+  listen-only, and streams both to SavvyCAN over Wi-Fi; runs from USB power.
+
 ## Versions
 
 Only the head of `main` is current. Earlier versions are kept in the git history for reference and are superseded: their
