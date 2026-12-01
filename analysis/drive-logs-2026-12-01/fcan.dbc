@@ -1,0 +1,278 @@
+VERSION "2"
+
+NS_ :
+
+BS_:
+
+BU_: PCM VSA BDY XXX
+
+BO_ 57 Unk_039: 2 XXX
+ SG_ Counter : 13|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 11|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 151 Unk_097: 8 XXX
+ SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D2 : 15|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D3 : 23|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D4 : 31|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 310 Unk_136: 8 XXX
+ SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D2 : 15|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D4 : 31|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D5 : 39|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 314 Unk_13A: 8 XXX
+ SG_ Unk_D2 : 15|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 319 EngineTorque_13F: 8 PCM
+ SG_ EngineTorqueA : 7|16@0- (1,0) [-32768|32767] "" XXX
+ SG_ EngineTorqueB : 23|16@0- (1,0) [-32768|32767] "" XXX
+ SG_ Unk_D5 : 39|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D6 : 47|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 323 Unk_143: 4 XXX
+ SG_ Counter : 29|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 27|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 344 VehicleSpeed_158: 8 PCM
+ SG_ VehicleSpeed : 7|16@0+ (0.01,0) [0|655.35] "km/h" XXX
+ SG_ EngineRpm_unused : 23|16@0+ (1,0) [0|65535] "" XXX
+ SG_ VehicleSpeed2 : 39|16@0+ (0.01,0) [0|655.35] "km/h" XXX
+ SG_ Odometer_opendbc : 55|8@0+ (10,0) [0|2550] "m" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 353 Unk_161: 8 XXX
+ SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D2 : 15|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D5 : 39|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D6 : 47|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D7 : 55|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 356 Status_164: 8 XXX
+ SG_ Handbrake : 2|1@0+ (1,0) [0|1] "" XXX
+ SG_ Unk_D1 : 1|2@0+ (1,0) [0|3] "" XXX
+ SG_ Unk_D4 : 31|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D5 : 39|8@0+ (1,0) [0|255] "" XXX
+ SG_ SpeedLike : 47|16@0+ (0.00936,0) [0|613] "km/h" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 358 Slow_166: 4 XXX
+ SG_ Const_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ TempLike : 15|16@0+ (1,0) [0|65535] "" XXX
+ SG_ Counter : 29|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 27|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 380 Powertrain_17C: 8 PCM
+ SG_ Const_D1D2 : 7|16@0+ (1,0) [0|65535] "" XXX
+ SG_ EngineSpeed : 23|16@0+ (1,0) [0|65535] "rpm" XXX
+ SG_ GasPressed : 39|1@0+ (1,0) [0|1] "" XXX
+ SG_ BrakeSwitch : 32|1@0+ (1,0) [0|1] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 398 Unk_18E: 3 XXX
+ SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D2 : 15|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 21|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 19|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 401 GearboxCVT_191: 7 PCM
+ SG_ SelectedP : 0|1@0+ (1,0) [0|1] "" XXX
+ SG_ SelectedR : 1|1@0+ (1,0) [0|1] "" XXX
+ SG_ SelectedN : 2|1@0+ (1,0) [0|1] "" XXX
+ SG_ SelectedD : 3|1@0+ (1,0) [0|1] "" XXX
+ SG_ SelectedS : 4|1@0+ (1,0) [0|1] "" XXX
+ SG_ ForwardRange : 6|1@0+ (1,0) [0|1] "" XXX
+ SG_ ForwardDrivingMode : 23|1@0+ (1,0) [0|1] "" XXX
+ SG_ RatioLike_D4D5 : 31|16@0+ (1,0) [0|65535] "" XXX
+ SG_ Counter : 53|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 51|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 420 Unk_1A4: 8 XXX
+ SG_ Unk_D3 : 23|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 426 Unk_1AA: 8 XXX
+ SG_ Unk_D6 : 47|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D7 : 55|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 432 Unk_1B0: 7 XXX
+ SG_ Unk_D6 : 47|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 53|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 51|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 463 IMAGauge_1CF: 8 XXX
+ SG_ ChargeAssistGauge : 7|8@0+ (1,-128) [-128|127] "" XXX
+ SG_ AutoStopLamp : 13|1@0+ (1,0) [0|1] "" XXX
+ SG_ BatteryBars : 10|3@0+ (1,0) [0|7] "" XXX
+ SG_ GaugeMode : 47|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 464 WheelSpeeds_1D0: 8 VSA
+ SG_ WheelSpeedFL : 7|15@0+ (0.01,0) [0|327.67] "km/h" XXX
+ SG_ WheelSpeedFR : 8|15@0+ (0.01,0) [0|327.67] "km/h" XXX
+ SG_ WheelSpeedRL : 25|15@0+ (0.01,0) [0|327.67] "km/h" XXX
+ SG_ WheelSpeedRR : 42|15@0+ (0.01,0) [0|327.67] "km/h" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 476 EngineRpm_1DC: 4 PCM
+ SG_ Const_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ EngineSpeed : 15|16@0+ (1,0) [0|65535] "rpm" XXX
+ SG_ Counter : 29|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 27|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 542 Unk_21E: 7 XXX
+ SG_ Unk_D3 : 23|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 53|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 51|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 545 Unk_221: 3 XXX
+ SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 21|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 19|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 660 Unk_294: 8 XXX
+ SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D6 : 47|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 773 Unk_305: 2 XXX
+ SG_ Counter : 13|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 11|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 777 CarSpeed_309: 8 PCM
+ SG_ Speed : 7|16@0+ (0.015,0) [0|983] "km/h" XXX
+ SG_ SpeedRough1 : 23|8@0+ (1.5,0) [0|382] "km/h" XXX
+ SG_ SpeedRough2 : 31|8@0+ (1.5,0) [0|382] "km/h" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 800 Econ_320: 5 XXX
+ SG_ EconOff : 20|1@0+ (1,0) [0|1] "" XXX
+ SG_ EconOn : 21|1@0+ (1,0) [0|1] "" XXX
+ SG_ Counter : 37|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 35|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 804 Unk_324: 8 XXX
+ SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D2 : 15|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D3 : 23|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D4 : 31|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 884 Unk_374: 7 XXX
+ SG_ Counter : 53|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 51|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 887 Unk_377: 8 XXX
+ SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D3 : 23|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D5 : 39|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D7 : 55|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 888 Unk_378: 8 XXX
+ SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D2 : 15|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D3 : 23|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D4 : 31|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D5 : 39|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D6 : 47|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 900 Unk_384: 7 XXX
+ SG_ Unk_D2 : 15|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D3 : 23|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 53|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 51|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 901 Unk_385: 8 XXX
+ SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D2 : 15|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D3 : 23|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D4 : 31|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 902 Unk_386: 8 XXX
+ SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ Unk_D2 : 15|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 983 Unk_3D7: 8 XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 1025 Unk_401: 7 XXX
+ SG_ Counter : 53|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 51|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 1029 Status_405: 8 BDY
+ SG_ HandbrakeLamp : 21|1@0+ (1,0) [0|1] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 1036 FrameNumber_40C: 8 XXX
+ SG_ Index : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ AsciiChars : 15|48@0+ (1,0) [0|281474976710655] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 1064 Unk_428: 7 XXX
+ SG_ Counter : 53|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 51|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 1108 Unk_454: 6 XXX
+ SG_ Counter : 45|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 43|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 1125 Unk_465: 8 XXX
+ SG_ Unk_D7 : 55|8@0+ (1,0) [0|255] "" XXX
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 1729 Unk_6C1: 1 XXX
+ SG_ Counter : 5|2@0+ (1,0) [0|3] "" XXX
+ SG_ Checksum : 3|4@0+ (1,0) [0|15] "" XXX
+
+CM_ "Honda F-CAN, Insight ZE2, 2026-12-01 log. All 40 periodic IDs. Every frame carries a Honda checksum and counter in the last byte. Named signals are verified against HDS/UDS data unless the comment says opendbc. HDS diagnostics: 18DA03F1/18DAF103 and 18DA04F1/18DAF104 (see hds_uds_decode.py).";
+CM_ BO_ 344 "Speed verified against HDS VSS (r=1.000). Odometer from opendbc, unverified.";
+CM_ BO_ 380 "EngineSpeed verified (r=1.000). BrakeSwitch matches the HDS brake indicator 98%. GasPressed per opendbc. PEDAL_GAS (opendbc D1) is always 0 on this car.";
+CM_ BO_ 401 "opendbc GEARBOX_CVT. Every narrated P/R/N/D change in video2 matches within 1 s. SelectedS (D1=0x50) used at video2 232-279, 338-524, 694-701 s, not narrated, probably S.";
+CM_ BO_ 464 "opendbc WHEEL_SPEEDS. Each tracks VSS (r=0.999).";
+CM_ BO_ 476 "EngineSpeed verified (r=1.000).";
+CM_ BO_ 463 "0x80 = centre, rises with regen. BatteryBars 1..6 tracks the BCM SOC (31 -> 75 %). AutoStopLamp set only during auto-stops. GaugeMode: 0 auto-stop, 1/3 assist, 2 regen, 4 engine only, 5 charging. Narration: engine only=4, assist=1, regen only=2.";
+CM_ BO_ 777 "Scales measured against 0x158, not opendbc (which says 0.01).";
+CM_ BO_ 319 "Signed pair, negative under decel. Same behaviour as IMA-CAN 0x12F engine torque.";
+CM_ BO_ 356 "Handbrake set at video2 751.8 s, narrated Handbrake on at 751 s (also a 0.3 s pulse at 10 s). SpeedLike tracks VSS (r=0.997).";
+CM_ BO_ 358 "D2D3 climbs 4772 -> 8856 over the drive. Temperature-like.";
+CM_ BO_ 1036 "Multiplexed ASCII frame number: mux1 ZE2-12, mux2 12520 = ZE2-1212520.";
+CM_ BO_ 1029 "Set with 0x164 Handbrake, 0.3 s later. Probably the handbrake warning lamp.";
+CM_ BO_ 800 "ECON button: EconOn set at video2 315.6 s, narrated ECON mode on at 314 s. Off 392-685 s.";
+CM_ BO_ 426 "D6 = 1 at standstill with brake.";
+CM_ BO_ 432 "opendbc STANDSTILL id; D6 1/3.";
+CM_ BO_ 353 "D1 and D7 rpm-like; D5/D6 change at standstill and auto-stop.";
+CM_ BO_ 545 "opendbc ECON_STATUS id but length differs.";
+VAL_ 463 GaugeMode 0 "AutoStop" 1 "Assist" 2 "Regen" 3 "AssistStrong" 4 "EngineOnly" 5 "Charging" ;

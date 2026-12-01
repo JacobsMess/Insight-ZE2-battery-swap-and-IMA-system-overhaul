@@ -258,6 +258,13 @@ island-health report.
 - [`tools/insight-can-logger`](tools/insight-can-logger): ESP32VWMITM firmware that logs F-CAN and IMA-CAN together,
   listen-only, and streams both to SavvyCAN over Wi-Fi; runs from USB power.
 
+## CAN analysis
+
+- [`analysis/drive-logs-2026-12-01`](analysis/drive-logs-2026-12-01): the IMA-CAN and F-CAN drive logs synced to HDS video and narration.
+  - It decodes every ID on both buses, with DBC files for SavvyCAN.
+  - It finds the engine-off, motor-driving episodes (all-cylinder-idle cruise) and how the SOC sent to the PCM gates them.
+  - It lists the 7 MCM frames a ZombieVerter must emulate.
+
 ## Versions
 
 Only the head of `main` is current. Earlier versions are kept in the git history for reference and are superseded: their

@@ -1,0 +1,211 @@
+VERSION "3"
+
+NS_ :
+
+BS_:
+
+BU_: PCM IMA_B CVT
+
+BO_ 273 IMA_MotorStatus: 7 IMA_B
+ SG_ MotorSpeed : 7|16@0+ (1,0) [0|65535] "rpm" PCM
+ SG_ HV_DC_Voltage : 23|16@0+ (0.01,0) [0|655.35] "V" PCM
+ SG_ Const_D5 : 39|8@0+ (1,0) [0|255] "" PCM
+ SG_ Status : 47|8@0+ (1,0) [0|255] "" PCM
+ SG_ Counter : 53|2@0+ (1,0) [0|3] "" PCM
+ SG_ Checksum : 51|4@0+ (1,0) [0|15] "" PCM
+
+BO_ 277 PCM_IMA_TorqueRequest: 8 PCM
+ SG_ Mode : 7|8@0+ (1,0) [0|255] "" IMA_B,CVT
+ SG_ TorqueRequest : 15|16@0- (0.02,0) [-655.36|655.34] "Nm" IMA_B,CVT
+ SG_ Const_D4 : 31|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Const_D5 : 39|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Flag_D6b4 : 44|1@0+ (1,0) [0|1] "" IMA_B
+ SG_ EngineRunning : 40|1@0+ (1,0) [0|1] "" IMA_B
+ SG_ Const_D7 : 55|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" IMA_B
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" IMA_B
+
+BO_ 303 PCM_EngineTorque: 8 PCM
+ SG_ EngineTorqueA : 7|16@0- (1,0) [-32768|32767] "" IMA_B,CVT
+ SG_ EngineTorqueB : 23|16@0- (1,0) [-32768|32767] "" IMA_B,CVT
+ SG_ Const_D5 : 39|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Const_D6 : 47|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Load_D7 : 55|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" IMA_B
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" IMA_B
+
+BO_ 317 CVT_Status13D: 8 CVT
+ SG_ Follows_12F_TorqueB : 7|16@0- (1,0) [-32768|32767] "" PCM
+ SG_ Unk_D3D4 : 23|16@0+ (1,0) [0|65535] "" PCM
+ SG_ GearPosition : 39|3@0+ (1,0) [0|7] "" PCM
+ SG_ StopFlags : 34|3@0+ (1,0) [0|7] "" PCM
+ SG_ ReverseFlags_D6 : 47|8@0+ (1,0) [0|255] "" PCM
+ SG_ ReverseFlags_D7 : 55|8@0+ (1,0) [0|255] "" PCM
+ SG_ Flags_D8 : 63|2@0+ (1,0) [0|3] "" PCM
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" PCM
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" PCM
+
+BO_ 321 IMA_TorqueStatus: 8 IMA_B
+ SG_ TorqueMaxAvailable : 7|16@0+ (0.02,0) [0|1310.7] "Nm" PCM
+ SG_ TorqueMinAvailable : 23|16@0- (0.02,0) [-655.36|655.34] "Nm" PCM
+ SG_ TorqueActual : 39|16@0- (0.02,0) [-655.36|655.34] "Nm" PCM
+ SG_ Const_D7 : 55|8@0+ (1,0) [0|255] "" PCM
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" PCM
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" PCM
+
+BO_ 327 CVT_State147: 8 CVT
+ SG_ Const_D1 : 7|8@0+ (1,0) [0|255] "" PCM
+ SG_ Const_D2 : 15|8@0+ (1,0) [0|255] "" PCM
+ SG_ Const_D3 : 23|8@0+ (1,0) [0|255] "" PCM
+ SG_ State : 31|8@0+ (1,0) [0|255] "" PCM
+ SG_ Flags_D5 : 39|8@0+ (1,0) [0|255] "" PCM
+ SG_ Const_D6 : 47|8@0+ (1,0) [0|255] "" PCM
+ SG_ Const_D7 : 55|8@0+ (1,0) [0|255] "" PCM
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" PCM
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" PCM
+
+BO_ 331 PCM_Status14B: 8 PCM
+ SG_ FuelCut : 1|1@0+ (1,0) [0|1] "" IMA_B
+ SG_ Const_D2 : 15|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Const_D3 : 23|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Unk_D4D5 : 31|16@0- (1,0) [-32768|32767] "" IMA_B
+ SG_ Unk_D6 : 47|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Unk_D7 : 55|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" IMA_B
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" IMA_B
+
+BO_ 333 PCM_Fuel14D: 7 PCM
+ SG_ Const_D1 : 7|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ FuelOn_D2 : 15|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Unk_D3 : 23|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Unk_D4 : 31|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Load_D5D6 : 39|16@0+ (1,0) [0|65535] "" IMA_B
+ SG_ FuelCutFlags : 55|2@0+ (1,0) [0|3] "" IMA_B
+ SG_ Counter : 53|2@0+ (1,0) [0|3] "" IMA_B
+ SG_ Checksum : 51|4@0+ (1,0) [0|15] "" IMA_B
+
+BO_ 361 IMA_BatteryPower: 8 IMA_B
+ SG_ BatteryPower : 7|16@0- (1,0) [-32768|32767] "W" PCM
+ SG_ Mirror_179_D1D4 : 23|32@0+ (1,0) [0|4294967295] "" PCM
+ SG_ Const_D7 : 55|8@0+ (1,0) [0|255] "" PCM
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" PCM
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" PCM
+
+BO_ 371 PCM_Status173: 8 PCM
+ SG_ Flags_D1 : 7|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ AllCylinderIdle : 15|1@0+ (1,0) [0|1] "" IMA_B
+ SG_ Flag_D2b2 : 10|1@0+ (1,0) [0|1] "" IMA_B
+ SG_ Status_D3 : 23|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Unk_D4 : 31|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Unk_D5 : 39|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Unk_D6D7 : 47|16@0- (1,0) [-32768|32767] "" IMA_B
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" IMA_B
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" IMA_B
+
+BO_ 377 IMA_Slow179: 8 IMA_B
+ SG_ SlowStepA : 7|16@0+ (1,0) [0|65535] "" PCM
+ SG_ SlowStepB : 23|16@0+ (1,0) [0|65535] "" PCM
+ SG_ Const_D5 : 39|8@0+ (1,0) [0|255] "" PCM
+ SG_ Const_D6 : 47|8@0+ (1,0) [0|255] "" PCM
+ SG_ Flags_D7 : 55|8@0+ (1,0) [0|255] "" PCM
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" PCM
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" PCM
+
+BO_ 381 PCM_Engine: 8 PCM
+ SG_ EngineSpeed : 7|16@0+ (1,0) [0|65535] "rpm" IMA_B,CVT
+ SG_ FuelCut : 16|1@0+ (1,0) [0|1] "" IMA_B
+ SG_ CoolantTemp : 31|8@0+ (1,-40) [-40|215] "degC" IMA_B
+ SG_ StopState : 39|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Const_D6 : 47|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Const_D7 : 55|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" IMA_B
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" IMA_B
+
+BO_ 561 IMA_SOC: 7 IMA_B
+ SG_ Const_D1 : 7|8@0+ (1,0) [0|255] "" PCM
+ SG_ Const_D2 : 15|8@0+ (1,0) [0|255] "" PCM
+ SG_ SOC : 23|16@0+ (0.01,0) [0|655.35] "%" PCM
+ SG_ Unk_D5D6 : 39|16@0+ (1,0) [0|65535] "" PCM
+ SG_ Counter : 53|2@0+ (1,0) [0|3] "" PCM
+ SG_ Checksum : 51|4@0+ (1,0) [0|15] "" PCM
+
+BO_ 591 PCM_Unk24F: 3 PCM
+ SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Const_D2 : 15|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Counter : 21|2@0+ (1,0) [0|3] "" IMA_B
+ SG_ Checksum : 19|4@0+ (1,0) [0|15] "" IMA_B
+
+BO_ 609 IMA_TorqueLimits: 5 IMA_B
+ SG_ TorqueLimitPos : 7|16@0- (0.02,0) [-655.36|655.34] "Nm" PCM
+ SG_ TorqueLimitNeg : 23|16@0- (0.02,0) [-655.36|655.34] "Nm" PCM
+ SG_ Counter : 37|2@0+ (1,0) [0|3] "" PCM
+ SG_ Checksum : 35|4@0+ (1,0) [0|15] "" PCM
+
+BO_ 775 IMA_SOC2: 5 IMA_B
+ SG_ Const_D1 : 7|8@0+ (1,0) [0|255] "" PCM
+ SG_ SlowTemp_D2 : 15|8@0+ (1,0) [0|255] "" PCM
+ SG_ SOC : 23|16@0+ (0.01,0) [0|655.35] "%" PCM
+ SG_ Counter : 37|2@0+ (1,0) [0|3] "" PCM
+ SG_ Checksum : 35|4@0+ (1,0) [0|15] "" PCM
+
+BO_ 792 PCM_Status318: 7 PCM
+ SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ LoadA_D2 : 15|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ LoadB_D3 : 23|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Const_D4 : 31|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Unk_D5 : 39|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ CoolantTemp : 47|8@0+ (1,-40) [-40|215] "degC" IMA_B
+ SG_ Counter : 53|2@0+ (1,0) [0|3] "" IMA_B
+ SG_ Checksum : 51|4@0+ (1,0) [0|15] "" IMA_B
+
+BO_ 899 PCM_Status383: 8 PCM
+ SG_ Const_D1 : 7|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ SlowTemp_D2 : 15|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Const_D3 : 23|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Unk_D4 : 31|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Mirror_14D_Load : 39|16@0+ (1,0) [0|65535] "" IMA_B
+ SG_ Unk_D7 : 55|8@0+ (1,0) [0|255] "" IMA_B
+ SG_ Counter : 61|2@0+ (1,0) [0|3] "" IMA_B
+ SG_ Checksum : 59|4@0+ (1,0) [0|15] "" IMA_B
+
+BO_ 1051 CVT_Slow41B: 3 CVT
+ SG_ FluidTempLike_D1 : 7|8@0+ (1,0) [0|255] "" PCM
+ SG_ Unk_D2 : 15|8@0+ (1,0) [0|255] "" PCM
+ SG_ Counter : 21|2@0+ (1,0) [0|3] "" PCM
+ SG_ Checksum : 19|4@0+ (1,0) [0|15] "" PCM
+
+CM_ "Honda IMA-CAN, Insight ZE2 (ZE2-1212520). Decoded from the 2026-12-01 drive log synced to HDS video and HDS UDS replies. Every frame ends with a Honda nibble checksum (low nibble of last byte) and a 2-bit rolling counter (bits 5:4). Transmitters are grouped by crystal drift against the logger: PCM -108.5 ppm, IMA_B -42.2 ppm, CVT -148 ppm. IMA_B is the MCM (incl. BCM functions). CVT carries the gear position and is probably the CVT half of the PCM (Honda runs the CVT from the PCM). Only IMA_B needs emulating. Confirm by unplugging the MCM.";
+CM_ BU_ IMA_B "Probably the MCM. Sends motor speed, HV voltage, achieved/available torque, battery power, SOC.";
+CM_ BU_ CVT "Third transmitter with its own crystal. Sends P/R/N/D (matches the narration to 0.5 s), a CVT-fluid-temperature-like byte and an echo of the PCM engine torque. Probably the CVT side of the PCM. Stays in the car.";
+CM_ SG_ 277 TorqueRequest "Positive = assist/crank/EV drive, negative = regen. Same 0.02 Nm scale HDS uses. Seen -83.9..+94.5 Nm.";
+CM_ SG_ 277 Mode "0x21 IMA restart (crank), 0x22 engine on at a standstill, 0x23 auto-stop (engine off), 0x40 drive. Brake itself is not on IMA-CAN (narrated brake presses at video1 102-104 s show no bit).";
+CM_ SG_ 277 EngineRunning "0 only while the engine is auto-stopped.";
+CM_ SG_ 277 Flag_D6b4 "Unknown. Set video1 253-292 s and 722-738 s.";
+CM_ SG_ 303 EngineTorqueA "Signed, goes negative (friction) under fuel cut. Scale unconfirmed, ~0.01 Nm.";
+CM_ SG_ 331 FuelCut "1 = PCM has cut fuel (decel fuel cut or EV cruise).";
+CM_ SG_ 333 FuelOn_D2 "38..50 while fuelled, 0 during fuel cut.";
+CM_ SG_ 333 Load_D5D6 "Load-like, drops to ~460 at fuel cut. Mirrored in 0x383.";
+CM_ SG_ 371 AllCylinderIdle "1 = all-cylinder idle (VCM valves closed). Set 98% of EV cruise, 58% of decel fuel cut, never while fuelled.";
+CM_ SG_ 381 FuelCut "1 = fuel cut. Same as 0x14B FuelCut.";
+CM_ SG_ 381 StopState "0x00 running, 0x0A auto-stopped, other values during transitions.";
+CM_ SG_ 321 TorqueMaxAvailable "HDS 'Possible Maximum Output Torque'. 100 Nm with engine stopped. Lever for limiting PCM requests.";
+CM_ SG_ 321 TorqueMinAvailable "HDS 'Possible Minimum Output Torque'.";
+CM_ SG_ 321 TorqueActual "Achieved torque, tracks 0x115 TorqueRequest within ~10-20 ms.";
+CM_ SG_ 361 BatteryPower "HDS 'IMA Battery Module Power'. Positive = discharge.";
+CM_ SG_ 273 HV_DC_Voltage "HDS 'Motor Inverter Voltage'. 81.9-131.6 V seen.";
+CM_ SG_ 273 Status "0x88 normal, 0x84 while engine auto-stopped.";
+CM_ SG_ 561 SOC "HDS 'SOC'. Jumped 32.7 -> 75.00 % at video1 255.6 s. EV cruise only seen with SOC >= ~52 %.";
+CM_ SG_ 775 SOC "Copy of 0x231 SOC.";
+CM_ SG_ 609 TorqueLimitPos "Constant 5000 raw = +100 Nm.";
+CM_ SG_ 609 TorqueLimitNeg "Constant -5000 raw = -100 Nm.";
+CM_ SG_ 377 SlowStepA "Steps down ~297 every ~100 s. Mirrored in 0x169 D3-D6.";
+CM_ SG_ 377 SlowStepB "Ramps, then steps up 180 every ~100 s.";
+CM_ SG_ 317 Unk_D3D4 "20000 normally, 0xFFFF while engine auto-stopped.";
+CM_ SG_ 317 GearPosition "4 = P, 2 = N, 1 = D, 0 = R. Narrated changes in video1 at 109/110/113/118/119/121 s land at 108.7/110.9/113.3/117.9/119.7/121.4 s.";
+CM_ SG_ 317 StopFlags "5 while the engine is auto-stopped.";
+CM_ SG_ 327 Flags_D5 "0x42 in reverse, 0x02 otherwise.";
+CM_ SG_ 327 State "0xFF in reverse, 1 in P/N or standing/auto-stopped, 4 driving, 5 transition.";
+VAL_ 277 Mode 33 "Restart" 34 "EngineOn_Stopped" 35 "AutoStop" 64 "Drive" ;
+VAL_ 273 Status 136 "Running" 132 "EngineStopped" ;
+VAL_ 327 State 1 "StandstillOrPN" 4 "Drive" 5 "Transition" 255 "Reverse" ;
+VAL_ 317 GearPosition 4 "P" 2 "N" 1 "D" 0 "R" ;
