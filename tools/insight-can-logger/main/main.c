@@ -1,6 +1,7 @@
 // Insight CAN logger: two CAN buses, listen-only, streamed to SavvyCAN over Wi-Fi (GVRET).
 #include "can_capture.h"
 #include "config.h"
+#include "diag.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -27,13 +28,17 @@ void app_main(void)
         capture_stats_t s;
         capture_get_stats(&s);
         for (int i = 0; i < 2; i++) {
-            ESP_LOGI(TAG, "bus %d: %s %lu bit/s, %lu frames/s, dropped %lu, controller overruns %lu", i,
+            uint32_t frames = s.frames[i] - prev.frames[i], errors = s.bus_errors[i] - prev.bus_errors[i];
+            ESP_LOGI(TAG, "bus %d: %s %lu bit/s, %lu frames/s, errors %lu, dropped %lu, controller overruns %lu", i,
                      s.up[i] ? "up" : "DOWN", (unsigned long)s.bitrate[i],
-                     (unsigned long)((s.frames[i] - prev.frames[i]) * 1000 / STATS_PERIOD_MS),
+                     (unsigned long)(frames * 1000 / STATS_PERIOD_MS), (unsigned long)errors,
                      (unsigned long)s.dropped[i], (unsigned long)s.hw_overruns[i]);
+            const char *hint = diag_bus(i, s.up[i] || s.fault[i], s.up[i], frames, errors, s.fault[i]);
+            if (hint) {
+                ESP_LOGW(TAG, "bus %d: %s", i, hint);
+            }
         }
-        ESP_LOGI(TAG, "TWAI bus errors %lu, SavvyCAN %s", (unsigned long)s.bus_errors,
-                 net_client_connected() ? "connected" : "not connected");
+        ESP_LOGI(TAG, "SavvyCAN %s", net_client_connected() ? "connected" : "not connected");
         prev = s;
     }
 }

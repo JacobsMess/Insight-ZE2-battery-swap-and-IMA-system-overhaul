@@ -19,6 +19,7 @@ static const char *TAG = "mcp2515";
 #define INS_BIT_MODIFY 0x05
 #define INS_READ_RX0 0x90   // from RXB0SIDH; clears RX0IF when CS rises
 #define INS_READ_RX1 0x94
+#define INS_RTS_TX0 0x81
 
 // registers
 #define REG_CANSTAT 0x0E
@@ -29,19 +30,26 @@ static const char *TAG = "mcp2515";
 #define REG_CANINTE 0x2B
 #define REG_CANINTF 0x2C
 #define REG_EFLG 0x2D
+#define REG_TXB0SIDH 0x31
 #define REG_RXB0CTRL 0x60
 #define REG_RXB1CTRL 0x70
 
 #define INTF_RX0 0x01
 #define INTF_RX1 0x02
 #define INTF_ERR 0x20
+#define INTF_MERR 0x80
 #define EFLG_RXOVR 0xC0
 #define MODE_CONFIG 0x80
 #define MODE_LISTEN 0x60
+#define MODE_LOOPBACK 0x40
+
+#define SELFTEST_ID 0x5A5
+#define ERROR_POLL_US 100000
 
 static spi_device_handle_t s_spi;
 static TaskHandle_t s_waiter;
-static uint32_t s_overflows;
+static uint32_t s_overflows, s_error_polls;
+static int64_t s_last_error_poll;
 
 static void xfer(const uint8_t *tx, uint8_t *rx, size_t len)
 {
@@ -89,7 +97,50 @@ static bool set_mode(uint8_t mode)
     return false;
 }
 
-bool mcp2515_start(uint32_t bitrate)
+// Send one frame to ourselves in loopback mode (internal only: TXCAN stays recessive) and read it back.
+// Proves SPI, the crystal and the CAN engine before we trust a silent bus.
+static bool loopback_selftest(void)
+{
+    static const uint8_t data[8] = {0x55, 0xAA, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20};
+    uint8_t tx[2 + 5 + 8] = {INS_WRITE, REG_TXB0SIDH, SELFTEST_ID >> 3, (SELFTEST_ID & 7) << 5, 0, 0, 8};
+    memcpy(tx + 7, data, 8);
+    write_reg(REG_CANINTE, 0);
+    write_reg(REG_CANINTF, 0);
+    if (!set_mode(MODE_LOOPBACK)) {
+        return false;
+    }
+    xfer(tx, NULL, sizeof tx);
+    uint8_t rts = INS_RTS_TX0;
+    xfer(&rts, NULL, 1);
+    bool got = false;
+    for (int i = 0; i < 20 && !got; i++) {
+        vTaskDelay(pdMS_TO_TICKS(1));
+        got = read_reg(REG_CANINTF) & INTF_RX0;
+    }
+    bool ok = false;
+    if (got) {
+        uint8_t q[14] = {INS_READ_RX0}, r[14];
+        xfer(q, r, sizeof q);
+        uint32_t sid = ((uint32_t)r[1] << 3) | (r[2] >> 5);
+        ok = sid == SELFTEST_ID && (r[5] & 0x0F) == 8 && memcmp(r + 6, data, 8) == 0;
+    }
+    write_reg(REG_CANINTF, 0);
+    return ok && set_mode(MODE_CONFIG);
+}
+
+const char *mcp2515_result_str(mcp2515_result_t r)
+{
+    switch (r) {
+    case MCP_OK: return "ok";
+    case MCP_ERR_TIMING: return "no exact bit timing for that bitrate";
+    case MCP_ERR_NO_REPLY: return "MCP2515 not answering on SPI (chip, solder joints, 3.3 V rail)";
+    case MCP_ERR_SELFTEST: return "MCP2515 loopback self-test failed (16 MHz crystal or chip)";
+    case MCP_ERR_MODE: return "MCP2515 would not enter listen-only mode";
+    }
+    return "?";
+}
+
+mcp2515_result_t mcp2515_start(uint32_t bitrate)
 {
     if (!s_spi) {
         spi_bus_config_t bus = {.mosi_io_num = PIN_SPI_MOSI, .miso_io_num = PIN_SPI_MISO,
@@ -108,31 +159,35 @@ bool mcp2515_start(uint32_t bitrate)
 
     mcp2515_timing_t t;
     if (!mcp2515_timing(MCP_OSC_HZ, bitrate, &t)) {
-        ESP_LOGE(TAG, "no exact timing for %lu bit/s from a %d Hz crystal", (unsigned long)bitrate, MCP_OSC_HZ);
-        return false;
+        return MCP_ERR_TIMING;
     }
     uint8_t rst = INS_RESET;
     xfer(&rst, NULL, 1);
     vTaskDelay(pdMS_TO_TICKS(5));   // oscillator start-up
-    if ((read_reg(REG_CANSTAT) & 0xE0) != MODE_CONFIG) {
-        ESP_LOGE(TAG, "not responding after reset (SPI wiring, 3.3 V rail, crystal?)");
-        return false;
+    // CANSTAT reads 0x80 after reset; a register written and read back rules out a stuck MISO line
+    write_reg(REG_CNF1, 0x5A);
+    if ((read_reg(REG_CANSTAT) & 0xE0) != MODE_CONFIG || read_reg(REG_CNF1) != 0x5A) {
+        return MCP_ERR_NO_REPLY;
     }
     write_reg(REG_CNF1, t.cnf1);
     write_reg(REG_CNF2, t.cnf2);
     write_reg(REG_CNF3, t.cnf3);
     write_reg(REG_RXB0CTRL, 0x64);   // accept all frames, roll over into RXB1 when RXB0 is full
     write_reg(REG_RXB1CTRL, 0x60);   // accept all frames
+    if (!loopback_selftest()) {
+        return MCP_ERR_SELFTEST;
+    }
     write_reg(REG_CANINTF, 0);
     write_reg(REG_EFLG, 0);
     write_reg(REG_CANINTE, INTF_RX0 | INTF_RX1 | INTF_ERR);
     if (!set_mode(MODE_LISTEN)) {
-        ESP_LOGE(TAG, "would not enter listen-only mode");
-        return false;
+        return MCP_ERR_MODE;
     }
-    ESP_LOGI(TAG, "listen-only at %lu bit/s (%u TQ, sample point %u %%)", (unsigned long)bitrate, t.tq,
-             t.sample_pct);
-    return true;
+    ulTaskNotifyTake(pdTRUE, 0);   // drop any notification left by the self-test
+    s_last_error_poll = esp_timer_get_time();
+    ESP_LOGI(TAG, "self-test passed; listen-only at %lu bit/s (%u TQ, sample point %u %%)",
+             (unsigned long)bitrate, t.tq, t.sample_pct);
+    return MCP_OK;
 }
 
 static void decode(const uint8_t *r, uint32_t ts, can_frame_t *f)
@@ -173,7 +228,19 @@ int mcp2515_receive(can_frame_t *out, int max, uint32_t timeout_ms)
             decode(rx + 1, ts, &out[n++]);
         }
         if (!(intf & (INTF_RX0 | INTF_RX1 | INTF_ERR))) {
+            if (intf & INTF_MERR) {
+                s_error_polls++;
+            }
             modify_reg(REG_CANINTF, 0xFF, 0);   // anything else latched: clear it so INT releases
+        }
+    }
+    // MERRF does not drive INT (left disabled so a wrong bitrate can't flood the CPU); sample it instead
+    int64_t now = esp_timer_get_time();
+    if (now - s_last_error_poll >= ERROR_POLL_US) {
+        s_last_error_poll = now;
+        if (read_reg(REG_CANINTF) & INTF_MERR) {
+            s_error_polls++;
+            modify_reg(REG_CANINTF, INTF_MERR, 0);
         }
     }
     return n;
@@ -182,4 +249,5 @@ int mcp2515_receive(can_frame_t *out, int max, uint32_t timeout_ms)
 void mcp2515_get_stats(mcp2515_stats_t *s)
 {
     s->overflows = s_overflows;
+    s->error_polls = s_error_polls;
 }

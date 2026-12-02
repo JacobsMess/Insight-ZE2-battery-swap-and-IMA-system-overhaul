@@ -14,6 +14,7 @@ static const char *TAG = "capture";
 static QueueHandle_t s_q;
 static volatile uint32_t s_want_rate[2];   // bitrate requested by the host; 0 = bus disabled
 static volatile uint32_t s_frames[2], s_dropped[2], s_bus_errors, s_twai_overruns;
+static const char *volatile s_fault[2];
 static volatile bool s_up[2], s_streaming;
 static volatile uint32_t s_rate[2];
 
@@ -84,7 +85,9 @@ static void twai_task(void *arg)
         if (s_want_rate[0] != rate) {
             rate = s_want_rate[0];
             twai_stop_bus();
+            s_fault[0] = NULL;
             if (rate && !twai_start_bus(rate)) {
+                s_fault[0] = "TWAI driver would not start at that bitrate";
                 rate = 0;
                 s_want_rate[0] = 0;
             }
@@ -118,18 +121,37 @@ static void twai_task(void *arg)
 
 // ---- bus 1: MCP2515 ----
 
+#define MCP_RETRY_MS 2000
+
 static void mcp_task(void *arg)
 {
     uint32_t rate = 0;
+    int64_t next_try = 0;
+    mcp2515_result_t last = MCP_OK;
     can_frame_t buf[8];
     for (;;) {
-        if (s_want_rate[1] != rate) {
+        // (re)start on a new bitrate, and keep retrying a failed start: a chip that missed power-up or a
+        // marginal joint shouldn't leave bus 1 dead until the next reset
+        bool want_change = s_want_rate[1] != rate;
+        bool retry = s_want_rate[1] && !s_up[1] && esp_timer_get_time() >= next_try;
+        if (want_change || retry) {
             rate = s_want_rate[1];
-            s_up[1] = rate && mcp2515_start(rate);
-            if (rate && !s_up[1]) {
-                rate = 0;
-                s_want_rate[1] = 0;
+            s_up[1] = false;
+            mcp2515_result_t r = rate ? mcp2515_start(rate) : MCP_OK;
+            s_up[1] = rate && r == MCP_OK;
+            s_fault[1] = s_up[1] || !rate ? NULL : mcp2515_result_str(r);
+            if (r != last) {
+                if (r == MCP_OK) {
+                    ESP_LOGI(TAG, "bus 1 (MCP2515) up");
+                } else {
+                    ESP_LOGE(TAG, "bus 1: %s; retrying every %d s", mcp2515_result_str(r), MCP_RETRY_MS / 1000);
+                }
+                last = r;
             }
+            if (r == MCP_ERR_TIMING) {
+                s_want_rate[1] = rate = 0;   // a bitrate we can't make: wait for the host to pick another
+            }
+            next_try = esp_timer_get_time() + MCP_RETRY_MS * 1000LL;
             s_rate[1] = rate;
         }
         if (!s_up[1]) {
@@ -173,5 +195,8 @@ void capture_get_stats(capture_stats_t *s)
     }
     s->hw_overruns[0] = s_twai_overruns;
     s->hw_overruns[1] = m.overflows;
-    s->bus_errors = s_bus_errors;
+    s->bus_errors[0] = s_bus_errors;
+    s->bus_errors[1] = m.error_polls;
+    s->fault[0] = s_fault[0];
+    s->fault[1] = s_fault[1];
 }

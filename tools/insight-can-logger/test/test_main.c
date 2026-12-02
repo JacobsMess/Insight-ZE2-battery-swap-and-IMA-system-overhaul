@@ -1,6 +1,7 @@
-// Host tests for the pure-C parts: GVRET protocol and MCP2515 bit timing.  make -C test
+// Host tests for the pure-C parts: GVRET protocol, MCP2515 bit timing and the bus diagnosis.  make -C test
 #include <stdio.h>
 #include <string.h>
+#include "diag.h"
 #include "gvret.h"
 #include "mcp2515_timing.h"
 
@@ -142,8 +143,19 @@ static void test_mcp_timing(void)
     CHECK(!mcp2515_timing(16000000, 33333, &t), "inexact rate refused");
 }
 
+static void test_diag(void)
+{
+    CHECK(diag_bus(1, false, false, 0, 0, NULL) == NULL, "switched-off bus: no hint");
+    CHECK(diag_bus(1, true, true, 1200, 0, NULL) == NULL, "frames flowing: healthy");
+    CHECK(strstr(diag_bus(1, true, false, 0, 0, "MCP2515 loopback self-test failed"), "self-test"), "fault passed on");
+    CHECK(strstr(diag_bus(1, true, true, 0, 5, NULL), "bitrate"), "errors without frames");
+    CHECK(strstr(diag_bus(1, true, true, 0, 0, NULL), "WITHOUT ground"), "silent bus 1 names the right column");
+    CHECK(strstr(diag_bus(0, true, true, 0, 0, NULL), "middle column"), "silent bus 0");
+}
+
 int main(void)
 {
+    test_diag();
     test_encode_std_and_ext();
     test_savvycan_handshake();
     test_setup_canbus();

@@ -9,9 +9,10 @@ typedef struct {
     uint32_t frames[2];      // received per bus
     uint32_t dropped[2];     // queue full (network not keeping up)
     uint32_t hw_overruns[2]; // lost inside the CAN controller
-    uint32_t bus_errors;     // TWAI error counter events (wiring, wrong bitrate)
+    uint32_t bus_errors[2];  // bus errors seen (TWAI events; MCP2515: 100 ms windows with an error)
     bool up[2];
     uint32_t bitrate[2];
+    const char *fault[2];    // why a wanted bus is down, or NULL
 } capture_stats_t;
 
 // Start both capture tasks on core 1. Returns the queue of can_frame_t.

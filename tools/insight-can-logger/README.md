@@ -17,6 +17,17 @@ MOSI is on GPIO23, which the S3 doesn't have.
 | | | 4 = GND | Ground | A4 PG1 (BLK) or body earth |
 | | | 1 = +12 V | **Leave unconnected** | |
 
+The 6-pin header is two rows of three. The columns are pins 1/4 (+12 V and GND), 2/5 (bus 0) and 3/6 (bus 1):
+
+    row A:  1 +12V   2 CAN0_L   3 CAN1_L
+    row B:  4 GND    5 CAN0_H   6 CAN1_H
+
+Which outer column is "left" depends on which side you look from, so **find pin 4 with a meter**:
+
+- It has continuity to a GND pin on the DevKitC.
+- Its column is power and must not touch a CAN wire.
+- Bus 1 is the other outer column. Its H pin (6) is in the same row as GND.
+
 Pins from the v1.1 schematic (`Hardware/v1.1/SCH_ESP32-CanBridge_2023-02-22.json`); Insight pins from the
 2010-11 ETM, p. 202-36. Both pairs at the MCM are white/red, so label them before you plug in. F-CAN is on the
 TWAI bus because it has the deeper receive buffer and is likely the busier bus. F-CAN is also on the OBD port
@@ -46,9 +57,17 @@ draws about 150 mA, with Wi-Fi peaks around 300 mA, inside a USB port's 500 mA.
 4. Both buses start at 500 kbit/s. Change a bus's speed in SavvyCAN's connection window if it shows no frames;
    the logger restarts that bus at once (not stored: it's back to the defaults after a reset).
 
-Every 10 s the serial console prints, per bus: frames/s, frames dropped because Wi-Fi fell behind, frames lost
-inside the controller, and TWAI bus errors. A bus that shows bus errors and no frames is on the wrong bitrate or
-has H/L swapped.
+Every 10 s the serial console prints a status line per bus: frames/s, bus errors, frames dropped because Wi-Fi fell behind, and frames lost inside the controller. A warning follows any bus that isn't working:
+
+| Warning | Meaning |
+|---|---|
+| `no CAN signal` | Nothing is reaching that bus: wrong pins, or a lead not connected. The warning names the right column. |
+| `signal present but unreadable` | Wrong bitrate, or H and L swapped. |
+| `MCP2515 not answering on SPI` / `loopback self-test failed` | Bus 1's controller itself is faulty: check its solder joints, the 16 MHz crystal and the 3.3 V rail. The firmware retries every 2 s. |
+
+At every start, bus 1 first sends one frame to itself in the MCP2515's internal loopback mode. That frame never reaches the car. It proves SPI, the crystal and the controller before the bus goes listen-only, so a silent bus 1 with a passed self-test means wiring.
+
+SavvyCAN also shows a bus that is down as disabled.
 
 ## Flashing
 
@@ -63,7 +82,7 @@ From source, with ESP-IDF 5.4:
     idf.py set-target esp32
     idf.py build flash monitor
 
-Host tests for the GVRET protocol and the MCP2515 bit timing: `make -C test`.
+Host tests for the GVRET protocol, the MCP2515 bit timing and the bus diagnosis: `make -C test`.
 
 ## Design
 
@@ -78,7 +97,8 @@ Host tests for the GVRET protocol and the MCP2515 bit timing: `make -C test`.
 |---|---|
 | `main/config.h` | pins, default bitrates, Wi-Fi name and password |
 | `main/can_capture.c` | TWAI and MCP2515 capture tasks, bitrate changes, counters |
-| `main/mcp2515.c`, `mcp2515_timing.c` | MCP2515 driver (listen-only, both receive buffers, overflow count) and bit timing |
+| `main/mcp2515.c`, `mcp2515_timing.c` | MCP2515 driver (loopback self-test, listen-only, both receive buffers, overflow and error counts) and bit timing |
+| `main/diag.c` | turns a bus's counters into the one-line warning (host tested) |
 | `main/gvret.c` | GVRET encoder and command parser (no ESP-IDF code: host tested) |
 | `main/net.c` | Wi-Fi access point, GVRET TCP server on port 23, discovery beacon on UDP 17222 |
 | `main/main.c` | start-up and the serial counters |
