@@ -261,7 +261,7 @@ island-health report.
 ## CAN analysis
 
 - [`analysis/drive-logs-2026-12-01`](analysis/drive-logs-2026-12-01): the IMA-CAN and F-CAN drive logs synced to HDS video and narration.
-  - It decodes every ID on both buses, with DBC files for SavvyCAN.
+  - It decodes every ID on both buses, with DBC files for SavvyCAN, and finds a pending P0A7F battery code.
   - It finds the engine-off, motor-driving episodes (all-cylinder-idle cruise) and how the SOC sent to the PCM gates them.
   - It lists the 7 MCM frames a ZombieVerter must emulate.
 

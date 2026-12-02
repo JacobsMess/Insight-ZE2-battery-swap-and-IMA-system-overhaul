@@ -18,16 +18,16 @@ BO_ 151 Unk_097: 8 XXX
  SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
  SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
 
-BO_ 310 Unk_136: 8 XXX
- SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" XXX
- SG_ Unk_D2 : 15|8@0+ (1,0) [0|255] "" XXX
- SG_ Unk_D4 : 31|8@0+ (1,0) [0|255] "" XXX
- SG_ Unk_D5 : 39|8@0+ (1,0) [0|255] "" XXX
+BO_ 310 Throttle_136: 8 PCM
+ SG_ Flag_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ Flag_D2 : 15|8@0+ (1,0) [0|255] "" XXX
+ SG_ ThrottleRaw : 31|8@0+ (1,0) [0|255] "" XXX
+ SG_ Throttle2Raw : 39|8@0+ (1,0) [0|255] "" XXX
  SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
  SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
 
-BO_ 314 Unk_13A: 8 XXX
- SG_ Unk_D2 : 15|8@0+ (1,0) [0|255] "" XXX
+BO_ 314 Accelerator_13A: 8 PCM
+ SG_ AcceleratorRaw : 15|8@0+ (1,0) [0|255] "" XXX
  SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
  SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
 
@@ -101,19 +101,21 @@ BO_ 401 GearboxCVT_191: 7 PCM
  SG_ Counter : 53|2@0+ (1,0) [0|3] "" XXX
  SG_ Checksum : 51|4@0+ (1,0) [0|15] "" XXX
 
-BO_ 420 Unk_1A4: 8 XXX
- SG_ Unk_D3 : 23|8@0+ (1,0) [0|255] "" XXX
+BO_ 420 VSAStatus_1A4: 8 VSA
+ SG_ Flag_D3b5 : 21|1@0+ (1,0) [0|1] "" XXX
+ SG_ Flag_D3b4 : 20|1@0+ (1,0) [0|1] "" XXX
  SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
  SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
 
-BO_ 426 Unk_1AA: 8 XXX
- SG_ Unk_D6 : 47|8@0+ (1,0) [0|255] "" XXX
- SG_ Unk_D7 : 55|8@0+ (1,0) [0|255] "" XXX
+BO_ 426 BrakePressure_1AA: 8 VSA
+ SG_ Const_D1D2 : 7|16@0+ (1,0) [0|65535] "" XXX
+ SG_ BrakePressureRaw : 47|16@0+ (1,0) [0|65535] "" XXX
  SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
  SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
 
-BO_ 432 Unk_1B0: 7 XXX
- SG_ Unk_D6 : 47|8@0+ (1,0) [0|255] "" XXX
+BO_ 432 Standstill_1B0: 7 VSA
+ SG_ Flag_D6b1 : 41|1@0+ (1,0) [0|1] "" XXX
+ SG_ Flag_D6b0 : 40|1@0+ (1,0) [0|1] "" XXX
  SG_ Counter : 53|2@0+ (1,0) [0|3] "" XXX
  SG_ Checksum : 51|4@0+ (1,0) [0|15] "" XXX
 
@@ -171,8 +173,8 @@ BO_ 800 Econ_320: 5 XXX
  SG_ Counter : 37|2@0+ (1,0) [0|3] "" XXX
  SG_ Checksum : 35|4@0+ (1,0) [0|15] "" XXX
 
-BO_ 804 Unk_324: 8 XXX
- SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+BO_ 804 Coolant_324: 8 PCM
+ SG_ CoolantTemp : 7|8@0+ (1,-40) [-40|215] "degC" XXX
  SG_ Unk_D2 : 15|8@0+ (1,0) [0|255] "" XXX
  SG_ Unk_D3 : 23|8@0+ (1,0) [0|255] "" XXX
  SG_ Unk_D4 : 31|8@0+ (1,0) [0|255] "" XXX
@@ -257,22 +259,25 @@ BO_ 1729 Unk_6C1: 1 XXX
  SG_ Counter : 5|2@0+ (1,0) [0|3] "" XXX
  SG_ Checksum : 3|4@0+ (1,0) [0|15] "" XXX
 
-CM_ "Honda F-CAN, Insight ZE2, 2026-12-01 log. All 40 periodic IDs. Every frame carries a Honda checksum and counter in the last byte. Named signals are verified against HDS/UDS data unless the comment says opendbc. HDS diagnostics: 18DA03F1/18DAF103 and 18DA04F1/18DAF104 (see hds_uds_decode.py).";
-CM_ BO_ 344 "Speed verified against HDS VSS (r=1.000). Odometer from opendbc, unverified.";
-CM_ BO_ 380 "EngineSpeed verified (r=1.000). BrakeSwitch matches the HDS brake indicator 98%. GasPressed per opendbc. PEDAL_GAS (opendbc D1) is always 0 on this car.";
+CM_ "Honda F-CAN, Insight ZE2, 2026-12-01 log. All 40 periodic standard IDs. Every frame passes the Honda nibble checksum; all but 0x1D0 carry a 2-bit counter in the last byte (0x1D0 uses those bits for the fourth wheel speed). Named signals are verified against HDS/UDS data unless the comment says opendbc. HDS diagnostics: 18DA03F1/18DAF103 and 18DA04F1/18DAF104 (see hds_uds_decode.py).";
+CM_ BO_ 344 "Speed verified against HDS VSS (r=1.000). Odometer: 444 steps over 4452 m of integrated speed, so 10 m per step (wraps at 256).";
+CM_ BO_ 380 "EngineSpeed verified (r=1.000). BrakeSwitch matches the HDS brake indicator 99.6% and the HDS brake bit 99.7%. GasPressed per opendbc, consistent with 0x13A. PEDAL_GAS (opendbc D1) and D6 are always 0 on this car.";
+CM_ BO_ 310 "ThrottleRaw = HDS 03 p54 (r=0.994). Rises during EV cruise (median 27 vs 9 fuelled), so possibly throttle plate rather than pedal. Throttle2Raw nonzero only with GasPressed.";
+CM_ BO_ 314 "Accelerator candidate: 8-152 with GasPressed, 0-8 without; 0 in decel fuel cut, ~53 in EV cruise. Confirm with a key-on engine-off pedal sweep.";
+CM_ BO_ 426 "Brake pressure candidate, read D6D7 as one value: 103 with brake off (every sample), median 160 and up to 523 with it on. Units unknown.";
+CM_ BO_ 420 "D3b5 matches 0x1B0 D6b1; high for five short stationary periods.";
+CM_ BO_ 804 "CoolantTemp = HDS 03 p52 (mean abs diff 0.02 counts); 77-86 degC in this drive.";
 CM_ BO_ 401 "opendbc GEARBOX_CVT. Every narrated P/R/N/D change in video2 matches within 1 s. SelectedS (D1=0x50) used at video2 232-279, 338-524, 694-701 s, not narrated, probably S.";
 CM_ BO_ 464 "opendbc WHEEL_SPEEDS. Each tracks VSS (r=0.999).";
 CM_ BO_ 476 "EngineSpeed verified (r=1.000).";
-CM_ BO_ 463 "0x80 = centre, rises with regen. BatteryBars 1..6 tracks the BCM SOC (31 -> 75 %). AutoStopLamp set only during auto-stops. GaugeMode: 0 auto-stop, 1/3 assist, 2 regen, 4 engine only, 5 charging. Narration: engine only=4, assist=1, regen only=2.";
+CM_ BO_ 463 "0x80 = centre, rises with regen. BatteryBars 1..6 tracks the BCM SOC (31 -> 75 %). AutoStopLamp set only during auto-stops. GaugeMode is the dash display state: 0 auto-stop, 1/3 assist, 2 regen, 4 engine only, 5 charging (fuel cut in 45% of mode-5 samples). Use rpm, fuel cut, torque and power for real energy flow.";
 CM_ BO_ 777 "Scales measured against 0x158, not opendbc (which says 0.01).";
-CM_ BO_ 319 "Signed pair, negative under decel. Same behaviour as IMA-CAN 0x12F engine torque.";
+CM_ BO_ 319 "Signed torque/load-like pair (-304..666, -337..672 raw), negative on decel but sometimes positive under fuel cut. Whether it is the same quantity as IMA-CAN 0x12F is unproven.";
 CM_ BO_ 356 "Handbrake set at video2 751.8 s, narrated Handbrake on at 751 s (also a 0.3 s pulse at 10 s). SpeedLike tracks VSS (r=0.997).";
 CM_ BO_ 358 "D2D3 climbs 4772 -> 8856 over the drive. Temperature-like.";
 CM_ BO_ 1036 "Multiplexed ASCII frame number: mux1 ZE2-12, mux2 12520 = ZE2-1212520.";
 CM_ BO_ 1029 "Set with 0x164 Handbrake, 0.3 s later. Probably the handbrake warning lamp.";
 CM_ BO_ 800 "ECON button: EconOn set at video2 315.6 s, narrated ECON mode on at 314 s. Off 392-685 s.";
-CM_ BO_ 426 "D6 = 1 at standstill with brake.";
-CM_ BO_ 432 "opendbc STANDSTILL id; D6 1/3.";
 CM_ BO_ 353 "D1 and D7 rpm-like; D5/D6 change at standstill and auto-stop.";
 CM_ BO_ 545 "opendbc ECON_STATUS id but length differs.";
 VAL_ 463 GaugeMode 0 "AutoStop" 1 "Assist" 2 "Regen" 3 "AssistStrong" 4 "EngineOnly" 5 "Charging" ;

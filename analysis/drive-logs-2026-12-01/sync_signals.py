@@ -44,6 +44,10 @@ FCAN_SIGNALS = {
     0x1CF: ["ChargeAssistGauge", "GaugeMode", "BatteryBars", "AutoStopLamp"],
     0x164: ["Handbrake"],
     0x320: ["EconOn"],
+    0x1AA: ["BrakePressureRaw"],
+    0x13A: ["AcceleratorRaw"],
+    0x136: ["ThrottleRaw"],
+    0x324: ["CoolantTemp"],
 }
 
 
@@ -86,6 +90,8 @@ def main(can1: str, can2: str, outdir: str) -> None:
     both = pd.merge_asof(fcan, hds, on="t", direction="nearest", tolerance=0.1)
     add_video_time(both, "can2").to_csv(os.path.join(outdir, "can2_fcan_hds_signals_10Hz.csv"),
                                        index=False, float_format="%.3f")
+    add_video_time(hds_uds_decode.decode_dtcs(f2), "can2").to_csv(os.path.join(outdir, "can2_hds_dtc_replies.csv"),
+                                                                 index=False, float_format="%.3f")
 
 
 if __name__ == "__main__":

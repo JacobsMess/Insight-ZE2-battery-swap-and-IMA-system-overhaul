@@ -95,3 +95,43 @@ def test_gear_on_imacan_and_econ_handbrake_on_fcan():
     assert fcan.decode_message(0x164, bytes([0x06, 0, 0, 0x41, 0x16, 0, 0, 0]))["Handbrake"] == 1
     gauge = fcan.decode_message(0x1CF, bytes([0x80, 0x26, 0, 0, 0, 0x00, 0, 0]), decode_choices=False)
     assert gauge["BatteryBars"] == 6 and gauge["AutoStopLamp"] == 1
+
+
+def test_review_fields_hds_03_and_04():
+    p = bytearray(191)
+    p[0] = 0x62
+    p[52], p[54] = 124, 27                          # coolant 84 degC, throttle raw
+    p[129:131] = (-823 & 0xFFFF).to_bytes(2, "big")  # battery power
+    p[132] = 0xFC                                   # -4 %
+    p[136] = 0x04                                   # brake on
+    d = hds_uds_decode.decode_03(bytes(p))
+    assert d["coolant_C"] == 84 and d["throttle_raw"] == 27
+    assert d["batt_power_W"] == -823 and d["chg_dis_pct"] == -4 and d["brake"] == 1
+    q = bytearray(142)
+    q[0], q[28] = 0x62, 0x81
+    q[29:31] = (7868).to_bytes(2, "big")
+    q[31:33] = (-8752 & 0xFFFF).to_bytes(2, "big")
+    e = hds_uds_decode.decode_04(bytes(q))
+    assert e["fuel_cut"] == 1
+    assert abs(e["torque_max_avail_Nm"] - 78.68) < 1e-9 and abs(e["torque_min_avail_Nm"] + 87.52) < 1e-9
+
+
+def test_dtc_decode_p0a7f():
+    assert hds_uds_decode.dtc_name(0x0A, 0x7F) == "P0A7F"
+    assert hds_uds_decode.dtc_name(0xC1, 0x23) == "U0123"
+    rows = []
+    for t, fid, payload in ((0.0, 0x18DA03F1, "190204"), (0.01, 0x18DAF103, "59024e0a7f0306"),
+                            (0.02, 0x18DA03F1, "190208"), (0.03, 0x18DAF103, "59024e")):
+        b = bytes.fromhex(payload)
+        f = bytes([len(b)]) + b
+        rows.append({"t": t, "id": fid, "ext": True, "len": len(f), **{f"D{k + 1}": (f[k] if k < len(f) else 0)
+                                                                      for k in range(8)}})
+    d = hds_uds_decode.decode_dtcs(pd.DataFrame(rows))
+    assert list(d["mask"]) == ["04", "08"]
+    assert d.dtcs.iloc[0] == "P0A7F-03 status 06" and d.dtcs.iloc[1] == ""
+
+
+def test_fcan_brake_pressure_and_coolant():
+    db = cantools.database.load_file(os.path.join(HERE, "fcan.dbc"))
+    assert db.decode_message(0x1AA, bytes([0x7F, 0xFF, 0, 0, 0, 0x00, 0x67, 0x00]))["BrakePressureRaw"] == 103
+    assert db.decode_message(0x324, bytes([124, 70, 20, 0, 0, 0, 0, 0]))["CoolantTemp"] == 84
