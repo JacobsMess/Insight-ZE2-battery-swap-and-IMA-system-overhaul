@@ -10,9 +10,11 @@ This is the running list for stage 2 (ZombieVerter and Toyota inverter in place 
 
 - [x] Connector columns checked. Power and GND are on pins 1/4, bus 0 on 2/5 and bus 1 on 3/6. Both buses work on 2/5 and neither on 3/6, so the wiring isn't the fault.
 - [x] Gerber check (new): the v1.1 copper is correct from connector to transceivers, MCP2515 and DevKitC. v1.0 boards had CAN-L unconnected and 3V3 not reaching the DevKitC; yours behaves like v1.1.
-- [x] PQ35 translator history (new): its MCP2515 channel never put frames on the bus either. It "passed loopback" with both an 8 MHz and a 16 MHz setting, but loopback can't tell the crystal's frequency. So the fault is either a crystal mismatch or the bus 1 analog path, and it is on the board, not in the firmware.
-- [ ] (new) Read the marking on bus 1's crystal (16.000 or 8.000).
-- [ ] (new) Flash `insight_can_logger_merged.bin` and connect to the car. Bus 1 now searches 16, 8 and 20 MHz on its own; watch serial for `crystal confirmed` or `not the 16 MHz on the BOM`.
+- [x] PQ35 translator history, **corrected**. The van's MCP2515 does transmit 0x0FD with the 16 MHz sketch. The "never on the bus" notes came from the 8 MHz sketches, which ran the MCP2515 at 1 Mbit/s; loopback still passed because it never leaves the chip. So that history says nothing against this board design. The PQ35 repo is now sorted: the 8 MHz files are in `archive/`.
+- [x] Logger crystal setting checked (new): the original logger build already used 16 MHz, so the 8 MHz mistake isn't the cause here.
+- [ ] (new) **A/B swap, the quickest test.** Flash the van sketch (`CanMITM-VW2MQB-speed.ino`) onto the logger board and play 0x288 into pins 2/5. If 0x0FD comes out on 3/6, the logger board's bus 1 is fine and the fault is in the logger firmware: send me the serial log. If nothing comes out, that unit's bus 1 is faulty (the van unit is a different board).
+- [ ] Read the marking on bus 1's crystal (16.000 or 8.000).
+- [ ] Flash `insight_can_logger_merged.bin` and connect to the car. Bus 1 now searches 16, 8 and 20 MHz on its own; watch serial for `crystal confirmed` or `not the 16 MHz on the BOM`.
 - [ ] (new) If bus 1 is still silent: flash `insight_can_logger_BENCH_ONLY.bin` on the bench, never the car. Bridge 5↔6 and 2↔3, close one terminator, and read PASS or FAIL for each direction.
 - [ ] (new) If the bench test fails, measure on CAN1_U1: pin 3 = 3.3 V, pin 2 = 0 V, pin 8 ≈ 0 V. Then beep pins 7/6 through to connector 6/3, and reflow or replace CAN1_U1, then the MCP2515.
 - [ ] (new) Flash the normal build back after any bench test.

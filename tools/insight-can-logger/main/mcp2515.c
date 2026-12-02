@@ -101,7 +101,7 @@ static bool set_mode(uint8_t mode)
 }
 
 // Send one frame to ourselves in loopback mode (internal only: TXCAN stays recessive) and read it back.
-// Proves SPI, the crystal and the CAN engine before we trust a silent bus.
+// Proves SPI, that the crystal oscillates and the CAN engine works. Not the crystal frequency: see the crystal search.
 static bool loopback_selftest(void)
 {
     static const uint8_t data[8] = {0x55, 0xAA, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20};
@@ -137,7 +137,7 @@ const char *mcp2515_result_str(mcp2515_result_t r)
     case MCP_OK: return "ok";
     case MCP_ERR_TIMING: return "no exact bit timing for that bitrate";
     case MCP_ERR_NO_REPLY: return "MCP2515 not answering on SPI (chip, solder joints, 3.3 V rail)";
-    case MCP_ERR_SELFTEST: return "MCP2515 loopback self-test failed (16 MHz crystal or chip)";
+    case MCP_ERR_SELFTEST: return "MCP2515 loopback self-test failed (crystal not oscillating, or chip)";
     case MCP_ERR_MODE: return "MCP2515 would not enter listen-only mode";
     }
     return "?";

@@ -71,7 +71,16 @@ So bus 1 also **finds its crystal**. The v1.1 BOM says 16 MHz, but 8 MHz parts t
 
 SavvyCAN also shows a bus that is down as disabled.
 
-### Bus 1 still silent? Bench loop test
+### Bus 1 still silent? A/B against the van sketch first
+
+The same board design runs the van's PQ35→MQB translator, and its MCP2515 transmits there:
+[`CanMITM-VW2MQB-speed.ino`](https://github.com/JacobsMess/PQ35-to-MQB-speed-translation-0x288-to-0x0FD),
+16 MHz, ACAN2515. Flash that sketch onto this board and play 0x288 into pins 2/5:
+
+- 0x0FD appears on 3/6: this unit's bus 1 hardware is fine, so the fault is in this firmware. Send the serial log.
+- Nothing appears: this unit's bus 1 path is faulty. Use the bench test below to localise it.
+
+### Bench loop test
 
 The v1.1 copper is correct: I traced connectivity from the Gerbers, connector pins through to the transceivers, MCP2515 and DevKitC. On the bench, the board can test both channels against each other:
 
