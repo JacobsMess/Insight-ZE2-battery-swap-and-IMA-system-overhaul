@@ -38,7 +38,16 @@ void app_main(void)
                 ESP_LOGW(TAG, "bus %d: %s", i, hint);
             }
         }
-        ESP_LOGI(TAG, "SavvyCAN %s", net_client_connected() ? "connected" : "not connected");
+        ESP_LOGI(TAG, "bus 1 crystal %lu MHz (%s); SavvyCAN %s", (unsigned long)(s.mcp_osc_hz / 1000000),
+                 s.mcp_osc_locked ? "confirmed" : "searching", net_client_connected() ? "connected" : "not connected");
+        if (BENCH_LOOP_TEST) {
+            ESP_LOGW(TAG, "BENCH LOOP TEST BUILD: transmits on both buses, never connect to a car");
+            for (int i = 0; i < 2; i++) {
+                uint32_t tx = s.bench_tx[i] - prev.bench_tx[i], rx = s.bench_rx[1 - i] - prev.bench_rx[1 - i];
+                ESP_LOGW(TAG, "bench: bus %d -> bus %d: sent %lu, received %lu: %s", i, 1 - i, (unsigned long)tx,
+                         (unsigned long)rx, tx && rx * 10 >= tx * 9 ? "PASS" : "FAIL");
+            }
+        }
         prev = s;
     }
 }

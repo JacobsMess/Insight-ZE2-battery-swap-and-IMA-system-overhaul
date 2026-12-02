@@ -1,4 +1,4 @@
-// Host tests for the pure-C parts: GVRET protocol, MCP2515 bit timing and the bus diagnosis.  make -C test
+// Host tests for the pure-C parts: GVRET protocol, MCP2515 bit timing, bus diagnosis and crystal search.  make -C test
 #include <stdio.h>
 #include <string.h>
 #include "diag.h"
@@ -141,6 +141,12 @@ static void test_mcp_timing(void)
         CHECK(ph2 >= 2 && pr + ph1 >= ph2, "segment rules");
     }
     CHECK(!mcp2515_timing(16000000, 33333, &t), "inexact rate refused");
+    const uint32_t osc[] = {8000000, 20000000};
+    for (int k = 0; k < 2; k++) {
+        CHECK(mcp2515_timing(osc[k], 500000, &t), "500k from the other crystal guesses");
+        int tq = 1 + ((t.cnf2 & 7) + 1) + (((t.cnf2 >> 3) & 7) + 1) + ((t.cnf3 & 7) + 1);
+        CHECK(osc[k] / (2u * ((t.cnf1 & 0x3F) + 1) * tq) == 500000, "exact 500k");
+    }
 }
 
 static void test_diag(void)
@@ -149,13 +155,23 @@ static void test_diag(void)
     CHECK(diag_bus(1, true, true, 1200, 0, NULL) == NULL, "frames flowing: healthy");
     CHECK(strstr(diag_bus(1, true, false, 0, 0, "MCP2515 loopback self-test failed"), "self-test"), "fault passed on");
     CHECK(strstr(diag_bus(1, true, true, 0, 5, NULL), "bitrate"), "errors without frames");
-    CHECK(strstr(diag_bus(1, true, true, 0, 0, NULL), "WITHOUT ground"), "silent bus 1 names the right column");
+    CHECK(strstr(diag_bus(1, true, true, 0, 0, NULL), "transceiver"), "silent bus 1 points at pins then transceiver");
     CHECK(strstr(diag_bus(0, true, true, 0, 0, NULL), "middle column"), "silent bus 0");
+}
+
+static void test_osc_search(void)
+{
+    CHECK(diag_osc_step(0, 0, 100) == OSC_WAIT, "just started: wait");
+    CHECK(diag_osc_step(OSC_LOCK_FRAMES, 3, 200) == OSC_LOCK, "frames arriving: lock even with a few errors");
+    CHECK(diag_osc_step(1, 40, OSC_WINDOW_MS - 1) == OSC_WAIT, "errors but window not over: wait");
+    CHECK(diag_osc_step(1, 40, OSC_WINDOW_MS) == OSC_NEXT, "errors, no frames, window over: next crystal");
+    CHECK(diag_osc_step(0, 0, OSC_WINDOW_MS * 4) == OSC_WAIT, "silent bus: no evidence, keep guess");
 }
 
 int main(void)
 {
     test_diag();
+    test_osc_search();
     test_encode_std_and_ext();
     test_savvycan_handshake();
     test_setup_canbus();

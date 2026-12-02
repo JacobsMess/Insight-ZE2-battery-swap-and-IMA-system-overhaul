@@ -42,6 +42,9 @@ static const char *TAG = "mcp2515";
 #define MODE_CONFIG 0x80
 #define MODE_LISTEN 0x60
 #define MODE_LOOPBACK 0x40
+#define MODE_NORMAL 0x00
+#define REG_TXB0CTRL 0x30
+#define TXREQ 0x08
 
 #define SELFTEST_ID 0x5A5
 #define ERROR_POLL_US 100000
@@ -140,7 +143,7 @@ const char *mcp2515_result_str(mcp2515_result_t r)
     return "?";
 }
 
-mcp2515_result_t mcp2515_start(uint32_t bitrate)
+mcp2515_result_t mcp2515_start(uint32_t bitrate, uint32_t osc_hz)
 {
     if (!s_spi) {
         spi_bus_config_t bus = {.mosi_io_num = PIN_SPI_MOSI, .miso_io_num = PIN_SPI_MISO,
@@ -158,7 +161,7 @@ mcp2515_result_t mcp2515_start(uint32_t bitrate)
     s_waiter = xTaskGetCurrentTaskHandle();
 
     mcp2515_timing_t t;
-    if (!mcp2515_timing(MCP_OSC_HZ, bitrate, &t)) {
+    if (!mcp2515_timing(osc_hz, bitrate, &t)) {
         return MCP_ERR_TIMING;
     }
     uint8_t rst = INS_RESET;
@@ -180,13 +183,13 @@ mcp2515_result_t mcp2515_start(uint32_t bitrate)
     write_reg(REG_CANINTF, 0);
     write_reg(REG_EFLG, 0);
     write_reg(REG_CANINTE, INTF_RX0 | INTF_RX1 | INTF_ERR);
-    if (!set_mode(MODE_LISTEN)) {
+    if (!set_mode(BENCH_LOOP_TEST ? MODE_NORMAL : MODE_LISTEN)) {
         return MCP_ERR_MODE;
     }
     ulTaskNotifyTake(pdTRUE, 0);   // drop any notification left by the self-test
     s_last_error_poll = esp_timer_get_time();
-    ESP_LOGI(TAG, "self-test passed; listen-only at %lu bit/s (%u TQ, sample point %u %%)",
-             (unsigned long)bitrate, t.tq, t.sample_pct);
+    ESP_LOGI(TAG, "self-test passed; listen-only at %lu bit/s assuming a %lu MHz crystal (%u TQ, sample point %u %%)",
+             (unsigned long)bitrate, (unsigned long)(osc_hz / 1000000), t.tq, t.sample_pct);
     return MCP_OK;
 }
 
@@ -244,6 +247,20 @@ int mcp2515_receive(can_frame_t *out, int max, uint32_t timeout_ms)
         }
     }
     return n;
+}
+
+bool mcp2515_send(uint16_t id, const uint8_t *data, uint8_t len)
+{
+    if (read_reg(REG_TXB0CTRL) & TXREQ) {
+        return false;
+    }
+    len = len > 8 ? 8 : len;
+    uint8_t tx[7 + 8] = {INS_WRITE, REG_TXB0SIDH, (uint8_t)(id >> 3), (uint8_t)((id & 7) << 5), 0, 0, len};
+    memcpy(tx + 7, data, len);
+    xfer(tx, NULL, 7 + len);
+    uint8_t rts = INS_RTS_TX0;
+    xfer(&rts, NULL, 1);
+    return true;
 }
 
 void mcp2515_get_stats(mcp2515_stats_t *s)

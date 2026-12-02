@@ -7,13 +7,15 @@
 #define PIN_TWAI_TX 17
 #define PIN_TWAI_RX 16
 
-// Bus 1: MCP2515 (16 MHz crystal) + SN65HVD230 on VSPI. Molex pin 6 = CAN1_H, pin 3 = CAN1_L.
+// Bus 1: MCP2515 + SN65HVD230 on VSPI. Molex pin 6 = CAN1_H, pin 3 = CAN1_L.
 #define PIN_SPI_SCK 18
 #define PIN_SPI_MISO 19
 #define PIN_SPI_MOSI 23
 #define PIN_MCP_CS 5
 #define PIN_MCP_INT 27
-#define MCP_OSC_HZ 16000000
+// The BOM says 16 MHz, but these boards have been built with 8 MHz parts too. Bus 1 tries each in turn until
+// frames arrive without bus errors (a wrong guess runs the controller at half or double the bitrate).
+#define MCP_OSC_CANDIDATES {16000000, 8000000, 20000000}
 #define MCP_SPI_HZ 5000000   // well inside the MCP2515's SPI limit; one frame takes ~30 us to read
 
 // Default bitrates; SavvyCAN can change them per bus from its connection settings (not stored).
@@ -25,6 +27,15 @@
 #define WIFI_PASS "insight-can"   // at least 8 characters (WPA2)
 #define WIFI_CHANNEL 6
 #define GVRET_TCP_PORT 23
+
+// Bench loop test (idf.py -DBENCH=1 build): both controllers go to NORMAL mode and TRANSMIT. With pins 5-6 and
+// 2-3 bridged and one terminator fitted, bus 0 sends 0x7E5 to bus 1 and bus 1 sends 0x7E6 to bus 0 every
+// 100 ms, which proves both channels end to end. Never connect a bench build to the car.
+#ifndef BENCH_LOOP_TEST
+#define BENCH_LOOP_TEST 0
+#endif
+#define BENCH_ID_BUS0 0x7E5
+#define BENCH_ID_BUS1 0x7E6
 
 #define FRAME_QUEUE_LEN 2048      // ~0.5 s of both buses fully loaded at 500 kbit/s
 #define STATS_PERIOD_MS 10000     // counters to the USB serial console

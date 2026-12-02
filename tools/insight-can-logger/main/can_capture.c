@@ -2,6 +2,7 @@
 
 #include <string.h>
 #include "config.h"
+#include "diag.h"
 #include "driver/twai.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -15,12 +16,25 @@ static QueueHandle_t s_q;
 static volatile uint32_t s_want_rate[2];   // bitrate requested by the host; 0 = bus disabled
 static volatile uint32_t s_frames[2], s_dropped[2], s_bus_errors, s_twai_overruns;
 static const char *volatile s_fault[2];
+static const uint32_t s_osc[] = MCP_OSC_CANDIDATES;
+#define NUM_OSC (sizeof s_osc / sizeof s_osc[0])
+static volatile uint32_t s_osc_hz;
+static volatile uint32_t s_bench_tx[2], s_bench_rx[2];
+
+static void bench_count_rx(const can_frame_t *f)
+{
+    if (BENCH_LOOP_TEST && !f->ext && f->id == (f->bus ? BENCH_ID_BUS0 : BENCH_ID_BUS1)) {
+        s_bench_rx[f->bus]++;
+    }
+}
+static volatile bool s_osc_locked;
 static volatile bool s_up[2], s_streaming;
 static volatile uint32_t s_rate[2];
 
 static void push(const can_frame_t *f)
 {
     s_frames[f->bus]++;
+    bench_count_rx(f);
     if (s_streaming && xQueueSend(s_q, f, 0) != pdTRUE) {
         s_dropped[f->bus]++;   // never block a capture task: drop and count instead
     }
@@ -63,9 +77,10 @@ static bool twai_start_bus(uint32_t rate)
         ESP_LOGE(TAG, "bus 0: %lu bit/s not supported", (unsigned long)rate);
         return false;
     }
-    twai_general_config_t g = TWAI_GENERAL_CONFIG_DEFAULT(PIN_TWAI_TX, PIN_TWAI_RX, TWAI_MODE_LISTEN_ONLY);
+    twai_general_config_t g = TWAI_GENERAL_CONFIG_DEFAULT(PIN_TWAI_TX, PIN_TWAI_RX,
+                                                          BENCH_LOOP_TEST ? TWAI_MODE_NORMAL : TWAI_MODE_LISTEN_ONLY);
     g.rx_queue_len = 256;
-    g.tx_queue_len = 0;
+    g.tx_queue_len = BENCH_LOOP_TEST ? 4 : 0;
     g.alerts_enabled = TWAI_ALERT_RX_QUEUE_FULL | TWAI_ALERT_BUS_ERROR | TWAI_ALERT_RX_FIFO_OVERRUN;
     twai_filter_config_t f = TWAI_FILTER_CONFIG_ACCEPT_ALL();
     if (twai_driver_install(&g, &t, &f) != ESP_OK || twai_start() != ESP_OK) {
@@ -74,7 +89,20 @@ static bool twai_start_bus(uint32_t rate)
         return false;
     }
     s_up[0] = true;
-    ESP_LOGI(TAG, "bus 0 (TWAI) listen-only at %lu bit/s", (unsigned long)rate);
+    ESP_LOGI(TAG, "bus 0 (TWAI) %s at %lu bit/s", BENCH_LOOP_TEST ? "NORMAL (bench)" : "listen-only",
+             (unsigned long)rate);
+    return true;
+}
+
+// bench build only: one test frame per 100 ms from each bus
+static bool bench_due(int bus)
+{
+    static int64_t next[2];
+    int64_t now = esp_timer_get_time();
+    if (!BENCH_LOOP_TEST || now < next[bus]) {
+        return false;
+    }
+    next[bus] = now + 100000;
     return true;
 }
 
@@ -97,8 +125,16 @@ static void twai_task(void *arg)
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;
         }
+        if (bench_due(0)) {
+            twai_message_t t = {.identifier = BENCH_ID_BUS0, .data_length_code = 8};
+            memcpy(t.data, (const uint8_t[]){0xB0, 0x5E, 0, 0, 0, 0, 0, 0}, 8);
+            t.data[7] = (uint8_t)s_bench_tx[0];
+            if (twai_transmit(&t, 0) == ESP_OK) {
+                s_bench_tx[0]++;
+            }
+        }
         twai_message_t m;
-        if (twai_receive(&m, pdMS_TO_TICKS(100)) == ESP_OK) {
+        if (twai_receive(&m, pdMS_TO_TICKS(BENCH_LOOP_TEST ? 10 : 100)) == ESP_OK) {
             if (m.rtr) {
                 continue;
             }
@@ -126,19 +162,24 @@ static void twai_task(void *arg)
 static void mcp_task(void *arg)
 {
     uint32_t rate = 0;
-    int64_t next_try = 0;
+    size_t oi = 0;                 // crystal guess in use
+    bool restart = false;          // switch crystal guess
+    int64_t next_try = 0, guess_t0 = 0;
+    uint32_t guess_frames0 = 0, guess_errors0 = 0;
     mcp2515_result_t last = MCP_OK;
     can_frame_t buf[8];
     for (;;) {
-        // (re)start on a new bitrate, and keep retrying a failed start: a chip that missed power-up or a
-        // marginal joint shouldn't leave bus 1 dead until the next reset
+        // (re)start on a new bitrate or crystal guess, and keep retrying a failed start: a chip that missed
+        // power-up or a marginal joint shouldn't leave bus 1 dead until the next reset
         bool want_change = s_want_rate[1] != rate;
         bool retry = s_want_rate[1] && !s_up[1] && esp_timer_get_time() >= next_try;
-        if (want_change || retry) {
+        if (want_change || retry || restart) {
+            restart = false;
             rate = s_want_rate[1];
             s_up[1] = false;
-            mcp2515_result_t r = rate ? mcp2515_start(rate) : MCP_OK;
+            mcp2515_result_t r = rate ? mcp2515_start(rate, s_osc[oi]) : MCP_OK;
             s_up[1] = rate && r == MCP_OK;
+            s_osc_hz = s_osc[oi];
             s_fault[1] = s_up[1] || !rate ? NULL : mcp2515_result_str(r);
             if (r != last) {
                 if (r == MCP_OK) {
@@ -153,14 +194,50 @@ static void mcp_task(void *arg)
             }
             next_try = esp_timer_get_time() + MCP_RETRY_MS * 1000LL;
             s_rate[1] = rate;
+            guess_t0 = esp_timer_get_time();
+            capture_stats_t st;
+            capture_get_stats(&st);
+            guess_frames0 = st.frames[1];
+            guess_errors0 = st.bus_errors[1];
         }
         if (!s_up[1]) {
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;
         }
-        int n = mcp2515_receive(buf, 8, 100);
+        if (bench_due(1)) {
+            uint8_t d[8] = {0xB1, 0x5E, 0, 0, 0, 0, 0, (uint8_t)s_bench_tx[1]};
+            if (mcp2515_send(BENCH_ID_BUS1, d, 8)) {
+                s_bench_tx[1]++;
+            }
+        }
+        int n = mcp2515_receive(buf, 8, BENCH_LOOP_TEST ? 10 : 100);
         for (int i = 0; i < n; i++) {
             push(&buf[i]);
+        }
+
+        if (!s_osc_locked) {
+            mcp2515_stats_t m;
+            mcp2515_get_stats(&m);
+            uint32_t ms = (uint32_t)((esp_timer_get_time() - guess_t0) / 1000);
+            osc_action_t a = diag_osc_step(s_frames[1] - guess_frames0, m.error_polls - guess_errors0, ms);
+            if (a == OSC_LOCK) {
+                s_osc_locked = true;
+                if (oi == 0) {
+                    ESP_LOGI(TAG, "bus 1: receiving, %lu MHz crystal confirmed", (unsigned long)(s_osc[oi] / 1000000));
+                } else {
+                    ESP_LOGW(TAG, "bus 1: receiving with a %lu MHz crystal, not the %lu MHz on the BOM",
+                             (unsigned long)(s_osc[oi] / 1000000), (unsigned long)(s_osc[0] / 1000000));
+                }
+            } else if (a == OSC_NEXT) {
+                oi = (oi + 1) % NUM_OSC;
+                ESP_LOGW(TAG, "bus 1: errors but no frames; trying a %lu MHz crystal",
+                         (unsigned long)(s_osc[oi] / 1000000));
+                restart = true;
+            } else if (ms >= OSC_WINDOW_MS) {
+                guess_t0 = esp_timer_get_time();   // silent bus: start a fresh window, same guess
+                guess_frames0 = s_frames[1];
+                guess_errors0 = m.error_polls;
+            }
         }
     }
 }
@@ -199,4 +276,10 @@ void capture_get_stats(capture_stats_t *s)
     s->bus_errors[1] = m.error_polls;
     s->fault[0] = s_fault[0];
     s->fault[1] = s_fault[1];
+    for (int i = 0; i < 2; i++) {
+        s->bench_tx[i] = s_bench_tx[i];
+        s->bench_rx[i] = s_bench_rx[i];
+    }
+    s->mcp_osc_hz = s_osc_hz;
+    s->mcp_osc_locked = s_osc_locked;
 }

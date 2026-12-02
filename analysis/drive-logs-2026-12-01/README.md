@@ -5,7 +5,7 @@ These logs were taken with [`tools/insight-can-logger`](../../tools/insight-can-
 - The raw SavvyCAN logs (200 MB) and the videos are not in the repo. Everything derived from them is.
 - To rebuild the outputs: `python3 sync_signals.py <can1.csv> <can2.csv> synced`, then `events.py` and `plot_drives.py`.
 - An independent review of this analysis (ChatGPT, 2026-12-01) was checked against the logs and folded in. It found the P0A7F code, five extra HDS fields and four F-CAN signals. It also showed where earlier claims went further than the data; those claims are corrected below. Its remaining claims are noted where they stand.
-- `TODO.md` lists what to capture or decode next.
+- [`TODO.md`](../../TODO.md) (repo root) lists what to capture, decode and build next.
 - The scripts need `pandas`, `cantools` and `matplotlib`. `hds_indicators.py` also needs `scipy` and `ffmpeg`.
 
 ## Which log is which
@@ -123,7 +123,7 @@ Every reply, with video time, is in `synced/can2_hds_dtc_replies.csv`.
 
 The third group carries the gear position, a slowly warming byte, and an echo of the PCM's engine torque. Honda runs the ZE2 CVT from the PCM (its bulletins describe "PCM-CVT software", e.g. NHTSA SB-10043717), so it is probably the CVT side of the PCM. **Which board physically sends it is unverified:** clock grouping shows three oscillators, not where they live.
 
-**Working assumption for the ZombieVerter:** transmit the 7 IMA_B IDs, and leave 0x13D, 0x147 and 0x41B to the car. Copy the constant bytes from the log, and keep the counter and checksum correct. The unplugged-MCM capture (`TODO.md`) settles it.
+**Working assumption for the ZombieVerter:** transmit the 7 IMA_B IDs, and leave 0x13D, 0x147 and 0x41B to the car. Copy the constant bytes from the log, and keep the counter and checksum correct. The unplugged-MCM capture ([`TODO.md`](../../TODO.md)) settles it.
 
 The byte-by-byte decode of every ID on both buses is in **`id_map.md`**, `ima_can.dbc` and `fcan.dbc`.
 
@@ -139,7 +139,6 @@ Key on, engine off, MCM connector unplugged, logging both buses. Only the 7 IMA_
 | `ima_can.dbc`, `fcan.dbc` | Decodes for SavvyCAN and cantools; all 19 and all 40 IDs |
 | `events.csv` | EV cruise, decel fuel cut, auto-stop and SOC jumps, in log and video time |
 | `synced/can2_hds_dtc_replies.csv` | Every HDS DTC reply, with video time |
-| `TODO.md` | What to capture or decode next |
 | `narration_aligned.csv`, `narration_align.py` | Each spoken line with the logged signals over the next 3 s |
 | `synced/*.csv` | 10 Hz decoded signals with `video_t` and wall-clock columns |
 | `can1_overview.png`, `can2_overview.png` | Overview plots; grey = engine stopped |

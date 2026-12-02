@@ -1,0 +1,52 @@
+# To do
+
+This is the running list for stage 2 (ZombieVerter and Toyota inverter in place of the MCM), in priority order. It gets updated each session.
+
+- [x] = done
+- [ ] = open
+- (new) = added this session
+
+## 1. Logger: get bus 1 (IMA-CAN side, MCP2515) receiving
+
+- [x] Connector columns checked. Power and GND are on pins 1/4, bus 0 on 2/5 and bus 1 on 3/6. Both buses work on 2/5 and neither on 3/6, so the wiring isn't the fault.
+- [x] Gerber check (new): the v1.1 copper is correct from connector to transceivers, MCP2515 and DevKitC. v1.0 boards had CAN-L unconnected and 3V3 not reaching the DevKitC; yours behaves like v1.1.
+- [x] PQ35 translator history (new): its MCP2515 channel never put frames on the bus either. It "passed loopback" with both an 8 MHz and a 16 MHz setting, but loopback can't tell the crystal's frequency. So the fault is either a crystal mismatch or the bus 1 analog path, and it is on the board, not in the firmware.
+- [ ] (new) Read the marking on bus 1's crystal (16.000 or 8.000).
+- [ ] (new) Flash `insight_can_logger_merged.bin` and connect to the car. Bus 1 now searches 16, 8 and 20 MHz on its own; watch serial for `crystal confirmed` or `not the 16 MHz on the BOM`.
+- [ ] (new) If bus 1 is still silent: flash `insight_can_logger_BENCH_ONLY.bin` on the bench, never the car. Bridge 5↔6 and 2↔3, close one terminator, and read PASS or FAIL for each direction.
+- [ ] (new) If the bench test fails, measure on CAN1_U1: pin 3 = 3.3 V, pin 2 = 0 V, pin 8 ≈ 0 V. Then beep pins 7/6 through to connector 6/3, and reflow or replace CAN1_U1, then the MCP2515.
+- [ ] (new) Flash the normal build back after any bench test.
+
+## 2. Captures (both buses at once, once bus 1 works)
+
+1. [ ] **MCM unplugged, key on, engine off, ~30 s.**
+   - Shows which IMA-CAN IDs disappear, settling the 7-ID list and who sends 0x13D/0x147/0x41B.
+   - Shows whether the MCM transmits on F-CAN.
+   - Shows what the PCM sends when the IMA is missing.
+2. [ ] **Key-on wake-up and key-off, MCM connected.** The first 2 s of start-up is the handshake the ZombieVerter must copy.
+3. [ ] **Key on, engine off, slow pedal sweep 0 → floor → 0, twice.** Separates pedal from throttle plate (0x13A D2 vs 0x136 D4) for the ZombieVerter's throttle input.
+4. [ ] **Stationary brake presses: light, medium, hard, each held 3 s.** Calibrates the 0x1AA D6D7 brake-pressure candidate.
+5. [ ] **One drive with both buses, including steady 25–50 km/h light-throttle cruising.** Lines up IMA-CAN with F-CAN and HDS. More EV-cruise episodes.
+6. [ ] **SOC experiment through the MITM board.** Replay 0x231/0x307 at fixed 40 / 60 / 75 % on the same road and watch fuel cut (0x17D D3 bit0). Only after the pending P0A7F is cleared or understood.
+7. [ ] **Cold start (coolant under 40 °C) and the warm-up drive.** For the slow temperature-like bytes and the IMA key-start crank request.
+8. [ ] **Full-throttle pull and hard braking from 60 km/h.** Max assist and regen, and how 0x141 available torque moves with SOC and temperature.
+9. [ ] **Narrated toggles at idle: A/C, rear demist, headlights, ECON, S and L.** For switch bits, idle-stop inhibitors, DC-DC load and the 0x191 S/L values.
+10. [ ] **HDS: PGM-FI data list while logging F-CAN, plus a DTC read and clear.** More F-CAN ground truth. Does P0A7F come straight back?
+
+## 3. Decode (from the new captures)
+
+- [ ] IMA-CAN: 0x115 D6 bit4; 0x231 D5D6; 0x179 D1–D4; 0x12F scale and A vs B; 0x14B D4D5; 0x14D D3/D4; 0x173 D1 and D6D7; 0x24F D1; 0x318 D1–D5; 0x383 D2/D4/D7; 0x13D D3D4; 0x41B.
+- [ ] F-CAN: 0x097, 0x161, 0x164 D4/D5, 0x166, 0x18E, 0x21E, 0x221, 0x294, 0x324 D2–D4, 0x377–0x386, 0x465.
+- [ ] Physical senders from capture 1, not from clock groups.
+
+## 4. Build
+
+- [ ] ZombieVerter Honda IMA class:
+  - Send the MCM IDs (7, unless capture 1 says otherwise) with the Honda checksum and counter.
+  - Read the 0x115 torque request.
+  - Set 0x141 available torque from the Captur BMS limits.
+- [ ] Bench test it on the MITM board against the real PCM with the MCM unplugged, before driving.
+
+## Done
+
+- [x] 2026-12-01 drive logs synced to video and narration, every ID decoded, review folded in (`analysis/drive-logs-2026-12-01`).

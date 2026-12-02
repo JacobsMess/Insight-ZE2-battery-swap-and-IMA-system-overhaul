@@ -265,6 +265,10 @@ island-health report.
   - It finds the engine-off, motor-driving episodes (all-cylinder-idle cruise) and how the SOC sent to the PCM gates them.
   - It lists the 7 MCM frames a ZombieVerter must emulate.
 
+## To do
+
+[`TODO.md`](TODO.md): the running list of captures, decode work and build steps for stage 2.
+
 ## Versions
 
 Only the head of `main` is current. Earlier versions are kept in the git history for reference and are superseded: their

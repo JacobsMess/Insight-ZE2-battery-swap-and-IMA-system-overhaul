@@ -13,7 +13,7 @@ MOSI is on GPIO23, which the S3 doesn't have.
 | Bus | Controller | Molex 43045 pins | Insight signal | Where (MCM connector A) |
 |---|---|---|---|---|
 | 0 | ESP32 TWAI (GPIO17 TX, GPIO16 RX) | 5 = H, 2 = L | F-CAN | A30 CANH (WHT), A31 CANL (RED) |
-| 1 | MCP2515, 16 MHz (SPI 18/19/23, CS 5, INT 27) | 6 = H, 3 = L | IMA-CAN | A8 IMACANH (WHT), A9 IMACANL (RED) |
+| 1 | MCP2515 (SPI 18/19/23, CS 5, INT 27; crystal auto-detected) | 6 = H, 3 = L | IMA-CAN | A8 IMACANH (WHT), A9 IMACANL (RED) |
 | | | 4 = GND | Ground | A4 PG1 (BLK) or body earth |
 | | | 1 = +12 V | **Leave unconnected** | |
 
@@ -65,9 +65,32 @@ Every 10 s the serial console prints a status line per bus: frames/s, bus errors
 | `signal present but unreadable` | Wrong bitrate, or H and L swapped. |
 | `MCP2515 not answering on SPI` / `loopback self-test failed` | Bus 1's controller itself is faulty: check its solder joints, the 16 MHz crystal and the 3.3 V rail. The firmware retries every 2 s. |
 
-At every start, bus 1 first sends one frame to itself in the MCP2515's internal loopback mode. That frame never reaches the car. It proves SPI, the crystal and the controller before the bus goes listen-only, so a silent bus 1 with a passed self-test means wiring.
+At every start, bus 1 first sends one frame to itself in the MCP2515's internal loopback mode. That frame never reaches the car. It proves SPI and that the crystal oscillates. It can't prove the crystal's frequency, though: loopback runs at whatever speed the crystal gives.
+
+So bus 1 also **finds its crystal**. The v1.1 BOM says 16 MHz, but 8 MHz parts turn up on these boards, and a wrong guess runs the controller at half or double the bitrate. Bus 1 starts on 16 MHz. If it sees bus errors and no frames for 1.5 s, it moves to 8 MHz, then 20 MHz. It locks on the first one that receives frames, and the serial log says which.
 
 SavvyCAN also shows a bus that is down as disabled.
+
+### Bus 1 still silent? Bench loop test
+
+The v1.1 copper is correct: I traced connectivity from the Gerbers, connector pins through to the transceivers, MCP2515 and DevKitC. On the bench, the board can test both channels against each other:
+
+1. Build and flash the bench firmware: `idf.py -DBENCH=1 -B build-bench build`, or flash `insight_can_logger_BENCH_ONLY.bin` at 0x0. **It transmits. Never connect it to the car.**
+2. Disconnect the car leads. Bridge pin 5 to pin 6 (H) and pin 2 to pin 3 (L). Close one termination solder bridge, or fit 120 ohm across H and L.
+3. Power from USB and watch the serial log. Every 10 s it prints `bench: bus 0 -> bus 1` and `bus 1 -> bus 0` with sent and received counts and PASS or FAIL.
+
+| Result | Meaning |
+|---|---|
+| Both PASS | Bus 1 hardware is fine. Recheck the car wiring, and flash the normal build back. |
+| FAIL, but the self-test passed | The fault is between the MCP2515 and the connector: CAN1_U1's power, joints or the part itself (checks below), or the MCP2515's TXCAN/RXCAN pins 1 and 2. The MCP2515 reads its own bits back while sending, so a broken receive path also stops it transmitting. |
+
+Checks on bus 1's transceiver (CAN1_U1, the SN65HVD230 next to the MCP2515), board on USB:
+
+- Pin 3 should be 3.3 V and pin 2 should be 0 V.
+- Pin 8 (Rs) should be about 0 V, through 10 k to ground. About 3.3 V means standby, and the driver is off.
+- Pins 7 and 6 should beep through to connector pins 6 and 3.
+- Read the marking on bus 1's crystal (16.000 or 8.000).
+- If it still fails, reflow or replace CAN1_U1, then the MCP2515.
 
 ## Flashing
 
@@ -98,7 +121,7 @@ Host tests for the GVRET protocol, the MCP2515 bit timing and the bus diagnosis:
 | `main/config.h` | pins, default bitrates, Wi-Fi name and password |
 | `main/can_capture.c` | TWAI and MCP2515 capture tasks, bitrate changes, counters |
 | `main/mcp2515.c`, `mcp2515_timing.c` | MCP2515 driver (loopback self-test, listen-only, both receive buffers, overflow and error counts) and bit timing |
-| `main/diag.c` | turns a bus's counters into the one-line warning (host tested) |
+| `main/diag.c` | the one-line warnings and the bus 1 crystal search (host tested) |
 | `main/gvret.c` | GVRET encoder and command parser (no ESP-IDF code: host tested) |
 | `main/net.c` | Wi-Fi access point, GVRET TCP server on port 23, discovery beacon on UDP 17222 |
 | `main/main.c` | start-up and the serial counters |

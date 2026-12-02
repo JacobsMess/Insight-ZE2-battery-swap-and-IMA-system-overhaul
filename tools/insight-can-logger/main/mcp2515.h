@@ -17,14 +17,17 @@ typedef struct {
     uint32_t error_polls;  // 100 ms windows in which the chip flagged a bus error (MERRF)
 } mcp2515_stats_t;
 
-// Reset, prove the chip with an internal loopback frame (never reaches the bus), set the bit timing and enter
-// listen-only mode. Safe to call again to change the bitrate.
-mcp2515_result_t mcp2515_start(uint32_t bitrate);
+// Reset, prove the chip with an internal loopback frame (never reaches the bus), set the bit timing for a
+// crystal of osc_hz and enter listen-only mode. Safe to call again to change the bitrate or crystal guess.
+mcp2515_result_t mcp2515_start(uint32_t bitrate, uint32_t osc_hz);
 
 // Block up to timeout_ms for the INT line, then read every pending frame into out (at most max).
 // Returns the number of frames read.
 int mcp2515_receive(can_frame_t *out, int max, uint32_t timeout_ms);
 
 void mcp2515_get_stats(mcp2515_stats_t *s);
+
+// Queue one standard frame in TXB0. Only meaningful in the bench build (normal mode); false if TXB0 is busy.
+bool mcp2515_send(uint16_t id, const uint8_t *data, uint8_t len);
 
 const char *mcp2515_result_str(mcp2515_result_t r);

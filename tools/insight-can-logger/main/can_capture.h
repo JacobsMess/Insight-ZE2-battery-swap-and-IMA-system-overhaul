@@ -13,6 +13,10 @@ typedef struct {
     bool up[2];
     uint32_t bitrate[2];
     const char *fault[2];    // why a wanted bus is down, or NULL
+    uint32_t bench_tx[2];    // bench build: test frames sent by each bus
+    uint32_t bench_rx[2];    // bench build: the other bus's test frames received by each bus
+    uint32_t mcp_osc_hz;     // bus 1 crystal guess in use
+    bool mcp_osc_locked;     // true once frames have confirmed that guess
 } capture_stats_t;
 
 // Start both capture tasks on core 1. Returns the queue of can_frame_t.
