@@ -73,12 +73,15 @@ SavvyCAN also shows a bus that is down as disabled.
 
 ### Bus 1 still silent? A/B against the van sketch first
 
-The same board design runs the van's PQ35→MQB translator, and its MCP2515 transmits there:
-[`CanMITM-VW2MQB-speed.ino`](https://github.com/JacobsMess/PQ35-to-MQB-speed-translation-0x288-to-0x0FD),
-16 MHz, ACAN2515. Flash that sketch onto this board and play 0x288 into pins 2/5:
+Another board from the same batch runs the van's PQ35→MQB translator, and its MCP2515 works there
+([sketches](https://github.com/JacobsMess/PQ35-to-MQB-speed-translation-0x288-to-0x0FD), 16 MHz, ACAN2515).
+Flash the **single-bus** sketch (`CanMITM-VW2MQB-speed-singlebus`) onto this board. It uses only the MCP2515, so it
+tests bus 1's receive and transmit together without the ESP32 channel.
+Connect SavvyCAN through another adapter to pins 3/6 and play 0x288 into them:
 
-- 0x0FD appears on 3/6: this unit's bus 1 hardware is fine, so the fault is in this firmware. Send the serial log.
-- Nothing appears: this unit's bus 1 path is faulty. Use the bench test below to localise it.
+- 0x0FD comes back, and the serial log shows `RX` and `TX` counting: this unit's bus 1 hardware is fine, so the fault
+  is in the logger firmware. Send the logger's serial log.
+- `RX` stays at 0: this unit's bus 1 receive path is faulty. Use the bench test below to localise it.
 
 ### Bench loop test
 
