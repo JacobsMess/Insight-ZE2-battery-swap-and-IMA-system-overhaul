@@ -1,10 +1,17 @@
 # To do
 
-This is the running list for stage 2 (ZombieVerter and Toyota inverter in place of the MCM), in priority order. It gets updated each session.
+This is the running list for the whole conversion (the MCM replacement board, and stage 2 of the spoof board: ZombieVerter and Toyota inverter in place of the MCM), in priority order. It gets updated each session.
 
 - [x] = done
 - [ ] = open
 - (new) = added this session
+
+## 0. MCM replacement board (option B, `boards/mcm-replacement`)
+
+- [ ] (new) Donor IPU checks and measurements: [`docs/measurements.md`](docs/measurements.md). Items 1-4 and 8 can change the board.
+- [ ] (new) Replace the placeholder harness connectors, outline and mounting holes with the measured ones, re-place and re-route.
+- [ ] (new) Pick the controller (STM32G474 recommended) and get JLC quotes from `boards/mcm-replacement/*/fab/`.
+- [ ] (new) Controller firmware: MCM emulation on IMA-CAN and F-CAN, Captur BMS, contactors, IPUA decode to the OI mini's UDC.
 
 ## 1. Logger: get bus 1 (IMA-CAN side, MCP2515) receiving
 

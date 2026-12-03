@@ -73,7 +73,7 @@ they're decoded from logs.
 ```
 idf.py set-target esp32s3 build          # real board
 sim/run_sim.sh                           # simulation build + QEMU runs + report (fails if a run is incomplete)
-python3 -m pytest tests/test_host_control.py   # from the repo root: safety chain on the PC
+python3 -m pytest tests/test_host_control.py   # from boards/mcm-spoof: safety chain on the PC
 ```
 
 `tests/host/peripheral_test.c` checks the pump modes and readback and the NTC fit and trim against a

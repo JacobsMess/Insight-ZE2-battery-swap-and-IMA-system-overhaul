@@ -1,6 +1,9 @@
-Hardware (hw/, including the scripts that generate the board, and the images in docs/img/):
+Hardware (boards/mcm-spoof/hw/, including the scripts that generate the board, and the images in
+boards/mcm-spoof/docs/img/; boards/mcm-replacement/, including the generator that produces it):
   CERN Open Hardware Licence Version 2 - Permissive (CERN-OHL-P-2.0), see LICENSES/CERN-OHL-P-2.0.txt
-Software (tests/, docs/schematic.py and the render scripts):
+  The project-local Espressif symbol and footprint in boards/mcm-replacement/*/lib/ come from
+  github.com/espressif/kicad-libraries (CC-BY-SA 4.0 with the KiCad library exception).
+Software (boards/mcm-spoof/tests/, boards/mcm-spoof/docs/schematic.py and the render scripts):
   MIT, see LICENSES/MIT.txt
 
 Copyright (c) 2026 JacobsMess
