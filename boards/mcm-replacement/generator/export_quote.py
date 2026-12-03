@@ -2,7 +2,8 @@
 
 Run with the system python:  /usr/bin/python3 export_quote.py <variant>
 """
-import csv, json, os, subprocess, sys, zipfile
+import csv, json, os, subprocess, sys
+import jlc_gerbers
 import pcbnew
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -48,18 +49,7 @@ pcbnew.WriteDRCReport(board, rpt, pcbnew.EDA_UNITS_MILLIMETRES, True)
 
 # fabrication outputs
 fab = os.path.join(outdir, 'fab')
-gdir = os.path.join(fab, 'gerbers')
-os.makedirs(gdir, exist_ok=True)
-layers = 'F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts'
-subprocess.run(['kicad-cli', 'pcb', 'export', 'gerbers', '-o', gdir + '/', '-l', layers,
-                '--subtract-soldermask', pcb], check=True, capture_output=True)
-subprocess.run(['kicad-cli', 'pcb', 'export', 'drill', '-o', gdir + '/', '--format', 'excellon',
-                '--excellon-separate-th', '--generate-map', '--map-format', 'gerberx2', pcb],
-               check=True, capture_output=True)
-zp = os.path.join(fab, f'mcm_replacement_{variant}_gerbers.zip')
-with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as z:
-    for f in sorted(os.listdir(gdir)):
-        z.write(os.path.join(gdir, f), f)
+zp = jlc_gerbers.export(pcb, fab, variant)
 
 # JLC BOM: assembled parts only. Solder jumpers are bare copper; the OI mini sockets and the
 # (placeholder) MCM headers are fitted by hand, so they are left out of both BOM and CPL.
