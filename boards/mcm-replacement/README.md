@@ -1,4 +1,4 @@
-# MCM replacement board (option B)
+# Oversight: MCM replacement board (option B)
 
 > **Status: v0.1, routed, unbuilt.** No boards have been made. The four harness connectors, the board outline and
 > the mounting holes are placeholders until the real MCM PCB is measured (see [Before ordering](#before-ordering)).
@@ -111,12 +111,20 @@ board is autorouted, not hand-polished; the buck compensation values are a first
 
 ## Ordering at JLCPCB
 
-Each version's `fab/` folder has the gerber zip, `BOM_JLC_*.csv`, `CPL_JLC_*.csv` and a schematic PDF. The BOM
-leaves out the solder jumpers (bare copper), the unfitted resistors, and the six hand-fitted parts: the two OI mini
-sockets and the four MCM headers salvaged from a donor MCM. The LCSC column is empty, so check JLC's matches,
-especially the BTS5090, TPS54360, TJA1051T/3 and MCP2518FD, and check rotations in the placement preview.
-Through-hole parts JLC would charge extra for: C1 (47 µF), J3 (OI Wi-Fi header), and on the STM32 version J8 (SWD)
-and J9 (UART).
+Each version's `fab/` folder has the gerber zip (JLC's KiCad export settings), `BOM_JLC_*.csv`, `CPL_JLC_*.csv`
+and a schematic PDF. Every BOM line carries an LCSC number from [`generator/lcsc.py`](generator/lcsc.py), so JLC's
+matcher has nothing to guess; Basic parts are used wherever one exists. Upload the zip, pick 4 layers / 1.6 mm, then
+add the BOM and CPL and check rotations in the placement preview (SOT-23, SOIC and the module are the usual
+offenders).
+
+Left out of assembly and fitted by hand: the solder jumpers (bare copper), unfitted resistors, the two OI mini
+sockets, the four MCM headers salvaged from a donor MCM, the 2.54 mm headers (J3, plus J8 SWD and J9 UART on the
+STM32 version) and, on the ESP32 version, the BOOT/RESET buttons (TL3342 has no LCSC stock, and the C6's native USB
+resets into the bootloader without them).
+
+Parts worth a second look on JLC's preview: L1 is a YJYCOIN YSLF1265-220M (12.5 mm, 3.5 A) in place of the
+Bourns SRR1260-220M, which JLC doesn't stock, so check its pads against the SRR1260 footprint. F1 is a KUU
+KLSMD300/33 (33 V, 3 A hold). Stock moves daily, so re-match on the day you order.
 
 ## Building from source
 
@@ -135,14 +143,21 @@ python3 gen_pinmap.py                                      # MCM_pin_map.csv
 ```
 
 Replace `stm32` with `esp32` for the other version. `route2.ses` in each project folder is the routing used for
-v0.1, so `export_quote.py` rebuilds the committed board without re-routing.
+v0.1, so `export_quote.py` rebuilds the committed board without re-routing. `gen_sch.py` reuses `uuids.json`, so a
+regenerated schematic stays linked to the routed PCB. To refresh only the order files from the committed board:
+
+```
+python3 jlc_bom.py stm32                                   # BOM + CPL
+python3 jlc_gerbers.py ../stm32/mcm_replacement_stm32.kicad_pcb ../stm32/fab stm32
+```
 
 | File | Job |
 |---|---|
 | `design.py` | the netlist: parts, footprints, nets, pin maps for both controllers |
 | `gen_sch.py` | hierarchical KiCad schematic (one global label per connected pin) |
 | `gen_pcb.py` | placement (hand-placed buck, packed blocks), GND fan-out, Freerouting runs |
-| `export_quote.py` | imports routing, `maze2.py` finishes the last nets, widens power tracks, pours, DRC, gerbers, BOM, CPL |
+| `export_quote.py` | imports routing, `maze2.py` finishes the last nets, widens power tracks, pours, DRC, then the two below |
+| `jlc_gerbers.py` / `jlc_bom.py` | JLC-format gerber zip; BOM + CPL with LCSC numbers from `lcsc.py` |
 | `check_*.py` | STM32 alternate-function check, KiCad netlist against `design.py` |
 
 ## Licence

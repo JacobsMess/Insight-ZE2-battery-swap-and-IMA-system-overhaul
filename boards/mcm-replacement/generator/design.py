@@ -248,7 +248,7 @@ def drivers(d):
         d.R(en + '_G', 'GND', '100k', s)
         d.add('Q', 'Transistor_FET:2N7002', None, '2N7002', {'G': en + '_G', 'S': 'GND', 'D': out}, s)
         if clamp:
-            d.add('D', 'Device:D_Schottky', FP['SOD123'], 'SS16 / flyback', {2: out, 1: 'V12'}, s)
+            d.add('D', 'Device:D', FP['SOD123'], '1N4148W', {2: out, 1: 'V12'}, s)  # flyback; coil <115 mA (2N7002)
     d.add('JP', 'Jumper:SolderJumper_2_Bridged', FP['JP2B'], 'SCIMD pull-up', {1: 'SCIMD', 2: 'SCIMD_PU'}, s)
     d.R('SCIMD_PU', 'V12', '1k', s)
     # DC-DC serial RX and IPUA: NPN level shift (inverting; UART RX inverted in firmware)

@@ -4,7 +4,7 @@ Every connected pin gets a global label carrying its net name; unconnected pins
 get no-connect flags. Symbols are laid out in a grid per sheet, in the order
 they were added (which follows the circuit blocks).
 """
-import os, shutil, sys, uuid
+import json, os, shutil, sys, uuid
 import design, symlib
 from sexp import dump, find, first, Str
 
@@ -121,9 +121,12 @@ def write_project(variant, outdir):
     d = design.build(variant)
     proj = f'mcm_replacement_{variant}'
     os.makedirs(outdir, exist_ok=True)
-    root_uuid = str(uuid.uuid4())
-    uuids = {}
-    sheet_uuids = {s: str(uuid.uuid4()) for s, _ in SHEETS}
+    # reuse existing UUIDs so a regenerated schematic stays linked to the routed PCB
+    prev_path = os.path.join(outdir, 'uuids.json')
+    prev = json.load(open(prev_path)) if os.path.exists(prev_path) else {}
+    root_uuid = prev.get('root', str(uuid.uuid4()))
+    uuids = dict(prev.get('symbols', {}))
+    sheet_uuids = {s: prev.get('sheets', {}).get(s, str(uuid.uuid4())) for s, _ in SHEETS}
     root_items = []
     for i, (s, title) in enumerate(SHEETS):
         doc = build_sheet(d, s, proj, root_uuid, sheet_uuids[s], uuids)
@@ -137,7 +140,7 @@ def write_project(variant, outdir):
                            ['instances', ['project', Str(proj), ['path', Str(f'/{root_uuid}'), ['page', Str(str(i + 2))]]]]])
     root = ['kicad_sch', ['version', '20230121'], ['generator', 'eeschema'], ['uuid', Str(root_uuid)],
             ['paper', Str('A3')],
-            ['title_block', ['title', Str('Honda Insight ZE2 MCM replacement board')], ['rev', Str('0.1')],
+            ['title_block', ['title', Str('Oversight: Honda Insight ZE2 MCM replacement board')], ['rev', Str('0.1')],
              ['company', Str('J. Clifford')], ['comment', 1, Str(f'Variant: {variant}. OI mini mainboard + controller')],
              ['comment', 2, Str('Harness connectors are placeholders until the OEM headers are measured')]],
             ['lib_symbols']] + root_items + [['sheet_instances', ['path', Str('/'), ['page', Str('1')]]]]
@@ -165,7 +168,6 @@ def write_project(variant, outdir):
 
 if __name__ == '__main__':
     v = sys.argv[1]
-    import json
     d, proj, root, sheets, uuids = write_project(v, str(design.ROOT / v))
     # the PCB generator links footprints to these symbol UUIDs
     json.dump({'root': root, 'sheets': sheets, 'symbols': uuids}, open(design.ROOT / v / 'uuids.json', 'w'))

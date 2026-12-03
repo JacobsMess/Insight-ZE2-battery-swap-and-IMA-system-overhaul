@@ -2,8 +2,8 @@
 
 Run with the system python:  /usr/bin/python3 export_quote.py <variant>
 """
-import csv, json, os, subprocess, sys
-import jlc_gerbers
+import json, os, sys
+import jlc_bom, jlc_gerbers
 import pcbnew
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -51,37 +51,8 @@ pcbnew.WriteDRCReport(board, rpt, pcbnew.EDA_UNITS_MILLIMETRES, True)
 fab = os.path.join(outdir, 'fab')
 zp = jlc_gerbers.export(pcb, fab, variant)
 
-# JLC BOM: assembled parts only. Solder jumpers are bare copper; the OI mini sockets and the
-# (placeholder) MCM headers are fitted by hand, so they are left out of both BOM and CPL.
-def jlc_part(p):
-    return not (p['lib'].startswith(('power:', 'Jumper:')) or p['dnp'] or p['lib'] == 'Mechanical:MountingHole'
-                or p['value'].startswith(('MCM conn', 'OI mini J')))
-
-
-groups = {}
-for p in d.parts:
-    if jlc_part(p):
-        groups.setdefault((p['value'], p['fp'], p['mpn']), []).append(p['ref'])
-refkey = lambda r: (r.rstrip('0123456789'), int(''.join(c for c in r if c.isdigit()) or 0))
-with open(os.path.join(fab, f'BOM_JLC_{variant}.csv'), 'w', newline='') as g:
-    w = csv.writer(g)
-    w.writerow(['Comment', 'Designator', 'Footprint', 'LCSC Part #', 'Manufacturer Part'])
-    for (val, fp, mpn), refs in sorted(groups.items(), key=lambda kv: refkey(sorted(kv[1], key=refkey)[0])):
-        w.writerow([val, ','.join(sorted(refs, key=refkey)), fp.split(':')[1], '', mpn])
-assembled = {r for refs in groups.values() for r in refs}
-
-raw = os.path.join(fab, 'pos_raw.csv')
-subprocess.run(['kicad-cli', 'pcb', 'export', 'pos', '-o', raw, '--format', 'csv', '--units', 'mm',
-                '--side', 'both', pcb], check=True, capture_output=True)
-with open(raw) as f, open(os.path.join(fab, f'CPL_JLC_{variant}.csv'), 'w', newline='') as g:
-    w = csv.writer(g)
-    w.writerow(['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation'])
-    for row in csv.DictReader(f):
-        if row['Ref'] in assembled:
-            w.writerow([row['Ref'], row['PosX'] + 'mm', row['PosY'] + 'mm',
-                        'Top' if row['Side'] == 'top' else 'Bottom', row['Rot']])
-os.remove(raw)
+nlines, nplaced = jlc_bom.export(variant, pcb, fab)
 
 n_unrouted = board.GetConnectivity().GetUnconnectedCount(False)
 print(json.dumps({'variant': variant, 'parts': sum(1 for p in d.parts if not p['lib'].startswith('power:')),
-                  'bom_lines': len(groups), 'unrouted': n_unrouted, 'zip': zp}))
+                  'bom_lines': nlines, 'placements': nplaced, 'unrouted': n_unrouted, 'zip': zp}))

@@ -14,7 +14,7 @@ CAN analysis they rest on, and the tools used to get it.
 
 ## The options
 
-| | A. MCM spoof board | B. MCM replacement board | C. ZombieVerter + Toyota/Lexus inverter |
+| | A. MCM spoof board | B. MCM replacement board ("Oversight") | C. ZombieVerter + Toyota/Lexus inverter |
 |---|---|---|---|
 | Folder | [`boards/mcm-spoof`](boards/mcm-spoof) | [`boards/mcm-replacement`](boards/mcm-replacement) | stage 2 of A; plan in [`TODO.md`](TODO.md) |
 | Idea | Keep the stock MCM; feed it believable cell taps, temperatures and current-sensor offset from the real pack | Replace the MCM: an OI mini mainboard drives the stock MPI, a controller speaks for the MCM on IMA-CAN and F-CAN | Replace the MCM and MPI: ZombieVerter VCU plus a Toyota/Lexus inverter with an OpenInverter logic board |
@@ -47,7 +47,7 @@ analysis/               CAN log analysis
 tools/                  logger firmware
 boards/
   mcm-spoof/            option A: hw/ (KiCad + generators), firmware/, docs/, tests/
-  mcm-replacement/      option B: stm32/ and esp32/ KiCad projects with fab/ outputs, generator/, pin map
+  mcm-replacement/      option B, "Oversight": stm32/ and esp32/ KiCad projects with fab/ outputs, generator/, pin map
 ```
 
 Each board folder is self-contained: its README covers how it works, ordering and building from source.

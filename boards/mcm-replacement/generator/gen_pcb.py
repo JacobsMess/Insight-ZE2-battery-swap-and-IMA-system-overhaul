@@ -14,7 +14,7 @@ W = H = 150.0
 FPDIRS = [os.environ.get('KICAD7_FOOTPRINT_DIR', '/usr/share/kicad/footprints')]
 FREEROUTING_JAR = os.environ.get('FREEROUTING_JAR', 'freerouting-1.9.0.jar')
 POWER_NETS = {'VBU', 'VBU_F', 'V12', 'CNT_OUT', 'PRE_OUT', 'MINI12', 'BMS12', 'BUCK_SW', '+5V',
-              'IGHLD', 'IGHLD2', 'VBUS'}  # project net class 'Power' (widths come from CLASSES)
+              'IGHLD', 'IGHLD2'}  # project net class 'Power' (widths come from CLASSES)
 
 # placement regions (x0, y0, x1, y1) in mm; harness connectors and mini sockets are fixed
 REGIONS = {
@@ -417,7 +417,8 @@ def add_zone(board, netmap, layer, net='GND', margin=0.5, prio=0):
 CLASSES = {  # name: (nets, width um, clearance um, via padstack)
     # routed narrow with extra clearance; widen_power() grows them to the target afterwards
     'Supply': ({'VBU', 'VBU_F', 'V12'}, 300, 500, 'Via[0-3]_800:400_um'),
-    'Power': ({'CNT_OUT', 'PRE_OUT', 'MINI12', 'BMS12', 'BUCK_SW', '+5V', 'IGHLD', 'IGHLD2', 'VBUS'}, 300, 400,
+    # USB VBUS (5 V, 0.5 A) stays in Default: its fan-out sits between 0.5 mm-pitch USB-C pads
+    'Power': ({'CNT_OUT', 'PRE_OUT', 'MINI12', 'BMS12', 'BUCK_SW', '+5V', 'IGHLD', 'IGHLD2'}, 300, 400,
               'Via[0-3]_800:400_um'),
 }
 
