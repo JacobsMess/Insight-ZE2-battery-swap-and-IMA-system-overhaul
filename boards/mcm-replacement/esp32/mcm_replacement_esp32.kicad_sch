@@ -4,11 +4,12 @@
   (uuid "68cda07a-2afa-462d-8005-3a4e79848d2b")
   (paper "A3")
   (title_block
-    (title "Honda Insight ZE2 MCM replacement board")
+    (title "Oversight: Honda Insight ZE2 MCM replacement board")
     (rev "0.1")
     (company "J. Clifford")
-    (comment 1 "Variant: esp32. OI mini mainboard + controller")
-    (comment 2 "Harness connectors are placeholders until the OEM headers are measured"))
+    (comment 1 "Variant: esp32. Controller + integrated OpenInverter mini mainboard")
+    (comment 2 "Harness connectors are placeholders until the OEM headers are measured")
+    (comment 3 "Sheet oi: OpenInverter mini mainboard by J. Huebner / openinverter.org, CC BY-SA 4.0"))
   (lib_symbols)
   (sheet
     (at 30 40)
@@ -98,7 +99,7 @@
     (fill
       (color 0 0 0 0.0))
     (uuid "c00e4c8b-9189-4a13-84da-54218d52a51a")
-    (property "Sheetname" "MPI interface and OI mini"
+    (property "Sheetname" "MPI interface"
       (at 30 99.3 0)
       (effects
         (font
@@ -123,14 +124,14 @@
       (type solid))
     (fill
       (color 0 0 0 0.0))
-    (uuid "54c576ee-75fa-4a5a-97d5-b322de670790")
-    (property "Sheetname" "MCM harness connectors"
+    (uuid "d062ea78-caa1-43b5-875a-163590b73834")
+    (property "Sheetname" "OpenInverter mini mainboard (J. Huebner / openinverter.org, CC BY-SA 4.0)"
       (at 120 99.3 0)
       (effects
         (font
           (size 1.27 1.27))
         (justify left bottom)))
-    (property "Sheetfile" "harness.kicad_sch"
+    (property "Sheetfile" "oi.kicad_sch"
       (at 120 135.6 0)
       (effects
         (font
@@ -149,14 +150,14 @@
       (type solid))
     (fill
       (color 0 0 0 0.0))
-    (uuid "a793680d-d73b-4f87-a30b-50c25a8b3ae0")
-    (property "Sheetname" "Controller"
+    (uuid "54c576ee-75fa-4a5a-97d5-b322de670790")
+    (property "Sheetname" "MCM harness connectors"
       (at 210 99.3 0)
       (effects
         (font
           (size 1.27 1.27))
         (justify left bottom)))
-    (property "Sheetfile" "mcu.kicad_sch"
+    (property "Sheetfile" "harness.kicad_sch"
       (at 210 135.6 0)
       (effects
         (font
@@ -166,6 +167,32 @@
       (project "mcm_replacement_esp32"
         (path "/68cda07a-2afa-462d-8005-3a4e79848d2b"
           (page "7")))))
+  (sheet
+    (at 30 160)
+    (size 70 35)
+    (fields_autoplaced)
+    (stroke
+      (width 0.1524)
+      (type solid))
+    (fill
+      (color 0 0 0 0.0))
+    (uuid "a793680d-d73b-4f87-a30b-50c25a8b3ae0")
+    (property "Sheetname" "Controller"
+      (at 30 159.3 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left bottom)))
+    (property "Sheetfile" "mcu.kicad_sch"
+      (at 30 195.6 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left top)))
+    (instances
+      (project "mcm_replacement_esp32"
+        (path "/68cda07a-2afa-462d-8005-3a4e79848d2b"
+          (page "8")))))
   (sheet_instances
     (path "/"
       (page "1"))))

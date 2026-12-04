@@ -1,5 +1,5 @@
 """Three-layer grid A* (F.Cu, In2.Cu, B.Cu) for the last few connections the autorouter left."""
-import heapq, math
+import heapq, math, os
 import pcbnew
 from maze import pad_clusters
 
@@ -54,6 +54,9 @@ def obstacles(board, net):
     vh = VIA_D / 2 + CLR
     for t in board.GetTracks():
         if t.GetNetname() == net:
+            if t.GetClass() == 'PCB_VIA':  # keep own-net vias a hole-to-hole distance apart
+                p = t.GetPosition()
+                vblk.update(_cells_circle(pcbnew.ToMM(p.x), pcbnew.ToMM(p.y), VIA_D))
             continue
         w = pcbnew.ToMM(t.GetWidth()) / 2
         if t.GetClass() == 'PCB_VIA':
@@ -95,10 +98,12 @@ def obstacles(board, net):
 
 
 def pad_cells(p):
+    """Cells where a track centre sits wholly on the pad (shrunk by half a track width), plus the centre."""
     bb = p.GetBoundingBox()
     x0, y0 = pcbnew.ToMM(bb.GetX()), pcbnew.ToMM(bb.GetY())
     x1, y1 = pcbnew.ToMM(bb.GetRight()), pcbnew.ToMM(bb.GetBottom())
-    cells = set(_cells_rect(x0, y0, x1, y1))
+    m = TW / 2
+    cells = set(_cells_rect(x0 + m, y0 + m, x1 - m, y1 - m)) if x1 - x0 > 2 * m and y1 - y0 > 2 * m else set()
     c = p.GetPosition()
     cells.add((round(pcbnew.ToMM(c.x) / STEP), round(pcbnew.ToMM(c.y) / STEP)))
     return cells
@@ -122,10 +127,11 @@ def route(board, pa, pb, net):
         cost[s] = 0
         came[s] = None
         heapq.heappush(openq, (math.hypot(gx - s[1], gy - s[2]), s))
-    padcells = {c for g in goals for c in [g[1:]]} | {c for s in starts for c in [s[1:]]}
+    padcells = goals | starts  # (layer, i, j): a pad only exempts cells on its own copper layers
+    padxy = {c[1:] for c in padcells}
     found = None
     n_iter = 0
-    while openq and n_iter < 3_000_000:
+    while openq and n_iter < 6_000_000:
         n_iter += 1
         _, cur = heapq.heappop(openq)
         if cur in goals:
@@ -135,10 +141,10 @@ def route(board, pa, pb, net):
         moves = []
         for dx, dy, c in nb:
             nxt = (L, i + dx, j + dy)
-            if (i + dx, j + dy) in blk[L] and (i + dx, j + dy) not in padcells:
+            if (i + dx, j + dy) in blk[L] and nxt not in padcells:
                 continue
             moves.append((nxt, c))
-        if (i, j) not in vblk and (i, j) not in padcells:
+        if (i, j) not in vblk and (i, j) not in padxy:
             for L2 in range(3):
                 if L2 != L and (i, j) not in blk[L2]:
                     moves.append(((L2, i, j), 8.0))
@@ -183,13 +189,11 @@ def route(board, pa, pb, net):
     return True
 
 
-def finish(board):
-    done, failed = [], []
-    for code, net in board.GetNetsByNetcode().items():
-        if code == 0 or net.GetNetname() == 'GND':
-            continue
-        clusters = pad_clusters(board, code)
-        while len(clusters) > 1:
+def connect(board, code, net, done, failed):
+    """Join a net's pad clusters one pair at a time. Returns True if the net ends up whole."""
+    clusters = pad_clusters(board, code)
+    whole = True
+    while len(clusters) > 1:
             best = None
             for pa in clusters[0]:
                 for k, cl in enumerate(clusters[1:], 1):
@@ -198,12 +202,101 @@ def finish(board):
                         if best is None or dd < best[0]:
                             best = (dd, pa, pb, k)
             _, pa, pb, k = best
-            global TW, CLR
-            ok = route(board, pa, pb, net)
-            if not ok:  # retry tighter (still above the 0.15 mm board rule)
-                TW, CLR = 0.2, 0.16
+            global TW, CLR, STEP
+            ok = False
+            # coarse first; then tighter and on a finer grid for dense pin fields (all >= the 0.15 mm board rule)
+            for STEP, TW, CLR in ((0.2, 0.25, 0.2), (0.2, 0.2, 0.16), (0.1, 0.15, 0.16)):
                 ok = route(board, pa, pb, net)
-                TW, CLR = 0.25, 0.2
+                if ok:
+                    break
+            STEP, TW, CLR = 0.2, 0.25, 0.2
             (done if ok else failed).append(net.GetNetname())
+            whole &= ok
             clusters[0] += clusters.pop(k)
-    return done, failed
+    return whole
+
+
+def blockers(board, pads, keep, radius=1.0):
+    """Signal nets whose copper passes within radius mm of any of these pads (never GND or kept nets)."""
+    r = MM(radius)
+    names = set()
+    for t in board.GetTracks():
+        n = t.GetNetname()
+        if n in keep or n == 'GND' or not n:
+            continue
+        for p in pads:
+            c = p.GetPosition()
+            if t.GetClass() == 'PCB_VIA':
+                hit = (t.GetPosition() - c).EuclideanNorm() < r
+            else:
+                hit = pcbnew.SEG(t.GetStart(), t.GetEnd()).Distance(c) < r
+            if hit:
+                names.add(n)
+                break
+    return names
+
+
+def rip(board, names):
+    """Remove every track and via of these nets in one sweep (pcbnew's track list is stale after Remove)."""
+    doomed = [t for t in board.GetTracks() if t.GetNetname() in names]
+    for t in doomed:
+        board.Remove(t)
+    board.BuildConnectivity()
+
+
+RAILS = {'OI_3V3', 'MINI_VCC', '+3V3', '3V3'}
+
+
+def _nets(board):
+    return {n.GetNetname(): (c, n) for c, n in board.GetNetsByNetcode().items() if c and n.GetNetname() != 'GND'}
+
+
+def finish(board, keep=(), scratch=None):
+    """Route what the autorouter left. A net whose pads are boxed in gets one rip-up attempt: the small
+    signal nets crowding its pads are lifted, it is routed, then they are re-routed.
+    Rip-up runs on a board reloaded from `scratch` (pcbnew 7's SWIG track proxies go stale after mixing
+    Python-added and removed tracks). Returns (board, done, failed) - use the returned board."""
+    done, failed = [], []
+    nets = _nets(board)
+    stuck = [name for name, (c, n) in nets.items() if not connect(board, c, n, done, [])]
+    keep = set(keep) | RAILS
+    # rip-up rounds, one stuck net at a time, always from the best board so far: lift the signal nets crowding
+    # that net's pads and try a few routing orders; accept a result only if no more nets are left open
+    best = scratch.replace('.kicad_pcb', '_best.kicad_pcb') if scratch else None
+    seen = {frozenset(stuck)}
+    for rnd in range(3 * len(stuck) + 3):
+        if not stuck or not scratch:
+            break
+        target = stuck[rnd % len(stuck)]
+        others = [n for n in stuck if n != target]
+        board.Save(best)
+        result = None
+        for attempt in range(3):
+            board = pcbnew.LoadBoard(best)
+            board.BuildConnectivity()
+            nets = _nets(board)
+            pads = [p for f in board.GetFootprints() for p in f.Pads() if p.GetNetname() == target]
+            lift = sorted(blockers(board, pads, keep | set(stuck)))
+            rip(board, set(lift))
+            order = ([target] + lift, lift + [target], [target] + lift[::-1])[attempt]
+            still = [n for n in order if not connect(board, *nets[n], done, [])] + others
+            print(f'rip-up {rnd}.{attempt} for {target}: lifted {lift}, open {still}')
+            if result is None or len(still) < len(result):
+                board.Save(scratch)
+                result = still
+            if len(still) < len(stuck):
+                break
+        if len(result) > len(stuck) or frozenset(result) in seen:
+            board = pcbnew.LoadBoard(best)  # no gain: keep the pre-round board, try the next net
+            continue
+        seen.add(frozenset(result))
+        stuck = result
+        board = pcbnew.LoadBoard(scratch)
+    if best and os.path.exists(best):
+        os.remove(best)
+    if scratch:  # hand back a freshly loaded board so callers never touch stale track proxies
+        board.Save(scratch)
+        board = pcbnew.LoadBoard(scratch)
+    board.BuildConnectivity()
+    failed += stuck
+    return board, done, failed
