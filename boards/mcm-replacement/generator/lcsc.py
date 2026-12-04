@@ -77,6 +77,31 @@ LCSC = {
     ('MCP4728-E/UN', 'MSOP-10_3x3mm_P0.5mm'): 'C108207',
     ('ADS7828E', 'TSSOP-16_4.4x5mm_P0.65mm'): 'C701649',
     ('USB-C', 'USB_C_Receptacle_HRO_TYPE-C-31-M-12'): 'C165948',
+    # integrated OpenInverter mini mainboard (sheet 'oi')
+    ('22n', 'C_0603_1608Metric'): 'C21122',
+    ('10u 25V', 'C_0603_1608Metric'): 'C96446',          # some sit on the 12 V input: 25 V part throughout
+    ('100u 10V', 'CP_EIA-3528-21_Kemet-B'): 'C7196',      # tantalum on the 5 V rail, 2x derated
+    ('510R', 'R_0603_1608Metric'): 'C23193',
+    ('51k', 'R_0603_1608Metric'): 'C23196',
+    ('220R', 'R_0603_1608Metric'): 'C22962',
+    ('3k3', 'R_0603_1608Metric'): 'C22978',
+    ('6k8', 'R_0603_1608Metric'): 'C23212',
+    ('4R7', 'R_0603_1608Metric'): 'C23164',
+    ('4x470R', 'R_Array_Convex_4x0603'): 'C25510',
+    ('4x4k7', 'R_Array_Convex_4x0603'): 'C1980',
+    ('4x1k2', 'R_Array_Convex_4x0603'): 'C30295',
+    ('4x10k', 'R_Array_Convex_4x0603'): 'C29718',
+    ('1N5819WS', 'D_SOD-323'): 'C191023',
+    ('4u7', 'L_Taiyo-Yuden_NR-40xx'): 'C340369',          # YJYCOIN YNR4018-4R7M, 1.2 A
+    ('100u', 'L_0805_2012Metric'): 'C223179',             # Taiyo Yuden CB2012T101M, VDDA filter
+    ('10u', 'L_0805_2012Metric'): 'C162582',              # Murata LQM21FN100M80L, 100 mA (CAN transceiver feed)
+    ('XC6206P332MR', 'SOT-23'): 'C5446',
+    ('LM2901', 'SOIC-14_3.9x8.7mm_P1.27mm'): 'C7932',
+    ('74LVC1G10', 'SOT-363_SC-70-6'): 'C548234',
+    ('STM32F103RCT6', 'LQFP-64_10x10mm_P0.5mm'): 'C8323',
+    ('TDA2822', 'SOIC-8_3.9x4.9mm_P1.27mm'): 'C668663',
+    ('SN65HVD230', 'SOIC-8_3.9x4.9mm_P1.27mm'): 'C12084',
+    ('RT8259GE', 'SOT-23-6'): 'C16819',
 }
 
 # Fitted by hand, not by JLC: 2.54 mm headers and the ESP32 BOOT/RESET buttons

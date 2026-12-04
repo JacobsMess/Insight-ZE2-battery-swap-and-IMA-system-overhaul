@@ -1,4 +1,4 @@
-conn,pin,oem,net,role,circuit,stm32,esp32,mini
+conn,pin,oem,net,role,circuit,stm32,esp32,oi
 A,1,IGA,IGA,Wake/hold-on input,Wake OR + IGA_SNS divider,PA7,TCA9535 P14,
 A,2,VBU,VBU,Permanent 12 V supply in,"Fuse, reverse diode, TVS -> V12 rail",,,
 A,3,IG1,IG1,Key-on input / wake,Wake OR + IG1_SNS divider,PC13,TCA9535 P13,
@@ -30,15 +30,15 @@ A,28,FANCTL,FANCTL,"Fan PWM (pull-low), reused for pump PWM",2N7002 low-side PWM
 A,29,-,,"Not in ETM table: leave open, check harness",,,,
 A,30,CANH,FCAN_H,F-CAN high,TJA1051 #2 (F-CAN),PB13 / PB12,GPIO20 / GPIO21,
 A,31,CANL,FCAN_L,F-CAN low,TJA1051 #2 (F-CAN),PB13 / PB12,GPIO20 / GPIO21,
-B,1,R1,RES_R1,Resolver excitation +,Direct,,,JP1-13 R1
-B,2,R2,RES_R2,Resolver excitation -,Direct,,,JP1-12 R2
+B,1,R1,RES_R1,Resolver excitation +,Direct to OI TDA2822 exciter,,,R1
+B,2,R2,RES_R2,Resolver excitation -,Direct to OI TDA2822 exciter,,,R2
 B,3,-,,"Not in ETM table: leave open, check harness",,,,
 B,4,-,,"Not in ETM table: leave open, check harness",,,,
 B,5,ISOC,ISOC,Battery current sensor (normal range),10k/20k divider,PC1,ADS7828 CH1,
 B,6,PRE,PRE_OUT,"Precharge (bypass) contactor drive, high-side",BTS5090 high-side,PC8,TCA9535 P01,
 B,7,NFAN,,"IPU fan signal (~5 V key-on) - left open, verify",Not connected,,,
-B,8,S1,RES_S1,Resolver winding,0R link,,,JP1-14 ENC_A (via conditioning)
-B,9,S3,RES_S3,Resolver winding,0R link to RES_BIAS,,,JP1-16 RES_BIAS (via conditioning)
+B,8,S1,RES_S1,Resolver winding,0R link,,,ENC_A/S2 (via conditioning)
+B,9,S3,RES_S3,Resolver winding,0R link to RES_BIAS,,,RES_BIAS (via conditioning)
 B,10,SGISOC,GND,Current sensor ground,Ground,,,
 B,11,-,,"Not in ETM table: leave open, check harness",,,,
 B,12,ISOCF,ISOCF,Battery current sensor (fine range),10k/20k divider,PC2,ADS7828 CH2,
@@ -46,8 +46,8 @@ B,13,TBATT2,TB2,Spare temperature / analogue in,"10k pull-up, 1k + 100n",PA1,ADS
 B,14,CNT,CNT_OUT,"Main contactor drive, high-side",BTS5090 high-side,PC7,TCA9535 P00,
 B,15,CNTPG,GND,Contactor power ground,Ground,,,
 B,16,-,,"Not in ETM table: leave open, check harness",,,,
-B,17,S2,RES_S2,Resolver winding,0R link,,,JP1-15 ENC_B (via conditioning)
-B,18,S4,RES_S4,Resolver winding,0R link to RES_BIAS,,,JP1-16 RES_BIAS (via conditioning)
+B,17,S2,RES_S2,Resolver winding,0R link,,,ENC_B/S3 (via conditioning)
+B,18,S4,RES_S4,Resolver winding,0R link to RES_BIAS,,,RES_BIAS (via conditioning)
 B,19,SGTB,GND,Temperature sensor ground,Ground,,,
 B,20,TBATT1,TB1,Spare temperature / analogue in,"10k pull-up, 1k + 100n",PC3,ADS7828 CH3,
 B,21,TBATT3,TB3,Spare temperature / analogue in,"10k pull-up, 1k + 100n",PB0,ADS7828 CH5,
@@ -55,28 +55,28 @@ B,22,-,,"Not in ETM table: leave open, check harness",,,,
 B,23,-,,"Not in ETM table: leave open, check harness",,,,
 B,24,VCCISOC,VSENS_ISOC,Current sensor 5 V supply,5 V sensor rail via 10R,,,
 C,1,VCCIU,VSENS_U,U-phase sensor 5 V,5 V sensor rail via 10R,,,
-C,2,IUPH,IUPH,U-phase current,10k/20k divider -> I_L1,,,JP1-19 I_L1 (via conditioning)
+C,2,IUPH,IUPH,U-phase current,Direct to OI current input (OI scales 0-5 V),,,I_L1
 C,3,SGIU,GND,U-phase sensor ground,Ground,,,
 C,4,-,,"Not in ETM table: leave open, check harness",,,,
 C,5,-,,"Not in ETM table: leave open, check harness",,,,
-C,6,WH,MPI_WH,W high gate,74HCT244 5 V push-pull (default) or 2N7002 open-collector,PB5 (gate enable),TCA9535 P06 (gate enable),JP1-10 TIM1_CH3 (via conditioning)
-C,7,VH,MPI_VH,V high gate,74HCT244 5 V push-pull (default) or 2N7002 open-collector,PB5 (gate enable),TCA9535 P06 (gate enable),JP1-8 TIM1_CH2 (via conditioning)
+C,6,WH,MPI_WH,W high gate,74HCT244 5 V push-pull (default) or 2N7002 open-collector,PB5 (gate enable),TCA9535 P06 (gate enable),PA10/TIM1_CH3 (via conditioning)
+C,7,VH,MPI_VH,V high gate,74HCT244 5 V push-pull (default) or 2N7002 open-collector,PB5 (gate enable),TCA9535 P06 (gate enable),PA9/TIM1_CH2 (via conditioning)
 C,8,VCCIV,VSENS_V,V-phase sensor 5 V,5 V sensor rail via 10R,,,
-C,9,IVPH,IVPH,V-phase current,10k/20k divider -> I_L2,,,JP1-20 I_L2 (via conditioning)
+C,9,IVPH,IVPH,V-phase current,Direct to OI current input (OI scales 0-5 V),,,I_L2
 C,10,-,,"Not in ETM table: leave open, check harness",,,,
 C,11,SGIV,GND,V-phase sensor ground,Ground,,,
 C,12,-,,"Not in ETM table: leave open, check harness",,,,
 C,13,-,,"Not in ETM table: leave open, check harness",,,,
-C,14,WL,MPI_WL,W low gate,74HCT244 5 V push-pull (default) or 2N7002 open-collector,PB5 (gate enable),TCA9535 P06 (gate enable),JP1-11 TIM1_CH3N (via conditioning)
-C,15,UL,MPI_UL,U low gate,74HCT244 5 V push-pull (default) or 2N7002 open-collector,PB5 (gate enable),TCA9535 P06 (gate enable),JP1-7 TIM1_CH1N (via conditioning)
+C,14,WL,MPI_WL,W low gate,74HCT244 5 V push-pull (default) or 2N7002 open-collector,PB5 (gate enable),TCA9535 P06 (gate enable),TIM1_CH3N (via conditioning)
+C,15,UL,MPI_UL,U low gate,74HCT244 5 V push-pull (default) or 2N7002 open-collector,PB5 (gate enable),TCA9535 P06 (gate enable),TIM1_CH1N (via conditioning)
 C,16,VCCIW,VSENS_W,W-phase sensor 5 V,5 V sensor rail via 10R,,,
 C,17,IWPH,IWPH,W-phase current,10k/20k divider,PC0,ADS7828 CH0,
 C,18,-,,"Not in ETM table: leave open, check harness",,,,
 C,19,SGIW,GND,W-phase sensor ground,Ground,,,
 C,20,IPUA,IPUA,"MPI serial (temperature, maybe DC-link V)","NPN level shift (inverting), optional 4k7 pull-up",PA0,GPIO3,
-C,21,VL,MPI_VL,V low gate,74HCT244 5 V push-pull (default) or 2N7002 open-collector,PB5 (gate enable),TCA9535 P06 (gate enable),JP1-9 TIM1_CH2N (via conditioning)
-C,22,UH,MPI_UH,U high gate,74HCT244 5 V push-pull (default) or 2N7002 open-collector,PB5 (gate enable),TCA9535 P06 (gate enable),JP1-6 TIM1_CH1 (via conditioning)
-E,1,VHB3,PCAN_L,Repurposed: private CAN L (Captur BMS),"TJA1051 #3 (private CAN), shared with OI mini",PA15 / PA8,MCP2518FD (SPI),JP1-2 CANL
+C,21,VL,MPI_VL,V low gate,74HCT244 5 V push-pull (default) or 2N7002 open-collector,PB5 (gate enable),TCA9535 P06 (gate enable),TIM1_CH2N (via conditioning)
+C,22,UH,MPI_UH,U high gate,74HCT244 5 V push-pull (default) or 2N7002 open-collector,PB5 (gate enable),TCA9535 P06 (gate enable),PA8/TIM1_CH1 (via conditioning)
+E,1,VHB3,PCAN_L,Repurposed: private CAN L (Captur BMS),TJA1051 #3 (private CAN) + OI SN65HVD230,PA15 / PA8,MCP2518FD (SPI),CANL
 E,2,VHB4,SPIO1,Repurposed: spare digital I/O 1,1k + BAT54S clamp,PB14,TCA9535 P11,
 E,3,-,,"Not in ETM table: leave open, check harness",,,,
 E,4,-,,"Not in ETM table: leave open, check harness",,,,
@@ -86,7 +86,7 @@ E,7,-,,"Not in ETM table: leave open, check harness",,,,
 E,8,VHB7,,Unused tap wire,Not connected,,,
 E,9,VHB8,,Unused tap wire,Not connected,,,
 E,10,VHB1,BMS12,Repurposed: Captur BMS 12 V (switched),BTS5090 high-side,PC10,TCA9535 P03,
-E,11,VHB2,PCAN_H,Repurposed: private CAN H (Captur BMS),"TJA1051 #3 (private CAN), shared with OI mini",PA15 / PA8,MCP2518FD (SPI),JP1-1 CANH
+E,11,VHB2,PCAN_H,Repurposed: private CAN H (Captur BMS),TJA1051 #3 (private CAN) + OI SN65HVD230,PA15 / PA8,MCP2518FD (SPI),CANH
 E,12,-,,"Not in ETM table: leave open, check harness",,,,
 E,13,-,,"Not in ETM table: leave open, check harness",,,,
 E,14,-,,"Not in ETM table: leave open, check harness",,,,

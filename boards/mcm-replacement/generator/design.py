@@ -11,6 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]   # boards/mcm-replacement
 ESP_LIB = str(ROOT / 'esp32' / 'lib')        # project copy of the Espressif ESP32-C6 symbol (KiCad 7 format)
+OI_LIB = str(Path(__file__).resolve().parent / 'lib')   # TDA2822 / RT8259 symbols for the OI circuit
+LIBS = [ESP_LIB, OI_LIB]
 
 FP = dict(
     R='Resistor_SMD:R_0603_1608Metric', C='Capacitor_SMD:C_0603_1608Metric',
@@ -23,11 +25,15 @@ FP = dict(
     JP2B='Jumper:SolderJumper-2_P1.3mm_Bridged_RoundedPad1.0x1.5mm', JP2O='Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm',
     JP3='Jumper:SolderJumper-3_P1.3mm_Bridged12_RoundedPad1.0x1.5mm', SW='Button_Switch_SMD:SW_SPST_TL3342',
     MH='MountingHole:MountingHole_3.2mm_M3', SOIC20W='Package_SO:SOIC-20W_7.5x12.8mm_P1.27mm',
-    SOCK20='Connector_PinSocket_2.54mm:PinSocket_1x20_P2.54mm_Vertical',
     H4='Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical',
     H5='Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical',
     USBC='Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12',
     ESP='Espressif:ESP32-C6-WROOM-1U',
+    RN4='Resistor_SMD:R_Array_Convex_4x0603', L0805='Inductor_SMD:L_0805_2012Metric',
+    L4R7='Inductor_SMD:L_Taiyo-Yuden_NR-40xx', TANT_B='Capacitor_Tantalum_SMD:CP_EIA-3528-21_Kemet-B',
+    SOIC8='Package_SO:SOIC-8_3.9x4.9mm_P1.27mm', SOIC14='Package_SO:SOIC-14_3.9x8.7mm_P1.27mm',
+    SOT363='Package_TO_SOT_SMD:SOT-363_SC-70-6', SOT23_6='Package_TO_SOT_SMD:SOT-23-6',
+    SOT23_3='Package_TO_SOT_SMD:SOT-23', LQFP64='Package_QFP:LQFP-64_10x10mm_P0.5mm',
 )
 
 # MCM harness connectors: KiCad placeholder footprints (2.54 mm 2-row) until the
@@ -82,23 +88,27 @@ MCM_PINS = {
           8: ('VHB7', None, 'Unused tap wire'), 9: ('VHB8', None, 'Unused tap wire')},
 }
 
-# OI mini mainboard headers (llange/openinverter-hw-mainboard-mini, JP1/JP2)
-MINI_JP1 = {1: 'PCAN_H', 2: 'PCAN_L', 3: 'MINI_RX', 4: 'MINI_TX', 5: None, 6: 'G_UH', 7: 'G_UL',
-            8: 'G_VH', 9: 'G_VL', 10: 'G_WH', 11: 'G_WL', 12: 'RES_R2', 13: 'RES_R1',
-            14: 'MINI_ENCA', 15: 'MINI_ENCB', 16: 'RES_BIAS', 17: 'MINI_TMPHS', 18: 'MINI_UDC',
-            19: 'I_L1', 20: 'I_L2'}
-MINI_JP1_NAMES = {1: 'CANH', 2: 'CANL', 3: 'USART3_RX', 4: 'USART3_TX', 5: 'PC9', 6: 'TIM1_CH1',
-                  7: 'TIM1_CH1N', 8: 'TIM1_CH2', 9: 'TIM1_CH2N', 10: 'TIM1_CH3', 11: 'TIM1_CH3N',
-                  12: 'R2', 13: 'R1', 14: 'ENC_A/S2', 15: 'ENC_B/S3', 16: 'RES_BIAS', 17: 'TMPHS',
-                  18: 'UDC', 19: 'I_L1', 20: 'I_L2'}
-MINI_JP2 = {1: 'GND', 2: 'MINI12', 3: 'MINI_VCC', 4: None, 5: None, 6: None, 7: None, 8: None,
-            9: 'MINI_EMCY', 10: None, 11: None, 12: None, 13: 'GND', 14: 'MINI_MTEMP',
-            15: None, 16: None, 17: 'MINI_ERR_RAW', 18: None, 19: None, 20: None}
-MINI_JP2_NAMES = {1: 'GND', 2: '+12V', 3: 'VCC (5 V out)', 4: 'SIG_CRUISE', 5: 'SIG_START',
-                  6: 'SIG_BRAKE', 7: 'SIG_FORWARD', 8: 'SIG_REVERSE', 9: 'SIG_EMCYSTOP',
-                  10: 'SIG_BMS', 11: 'THROTTLE2', 12: 'THROTTLE1', 13: 'MTEMP-', 14: 'MTEMP+',
-                  15: 'OUT_PRE', 16: 'OUT_DCSW', 17: 'OUT_ERR', 18: 'OUT_BRAKE', 19: 'OUT_OUVTG',
-                  20: 'PWM_USER'}
+# OpenInverter mini mainboard, integrated (circuit imported from upstream by import_oi_mini.py).
+# Upstream net -> board net for the signals that used to cross the JP1/JP2 headers. Every
+# other upstream net is kept private to the OI circuit as OI_<name>.
+OI_EXT = {
+    'GND': 'GND', '+12V': 'MINI12', 'VCC': 'MINI_VCC', 'VCCIO': 'OI_3V3',
+    'CANH': 'PCAN_H', 'CANL': 'PCAN_L',
+    'PB11/USART3_RX': 'MINI_RX', 'PB10/USART3_TX': 'MINI_TX',
+    'PA8/TIM1_CH1': 'G_UH', 'TIM1_CH1N': 'G_UL', 'PA9/TIM1_CH2': 'G_VH', 'TIM1_CH2N': 'G_VL',
+    'PA10/TIM1_CH3': 'G_WH', 'TIM1_CH3N': 'G_WL',
+    'R1': 'RES_R1', 'R2': 'RES_R2', 'ENC_A/S2': 'MINI_ENCA', 'ENC_B/S3': 'MINI_ENCB', 'RES_BIAS': 'RES_BIAS',
+    'I_L1': 'IUPH', 'I_L2': 'IVPH',            # phase sensors straight in: the OI divides by 0.67 itself
+    'TMPHS': 'MINI_TMPHS', 'UDC': 'MINI_UDC',
+    'PC2/ADC12': 'MINI_MTEMP',                 # motor-temp ADC node, fed from the controller DAC
+    'SIG_EMCYSTOP': 'MINI_EMCY', 'OUT_ERR': 'MINI_ERR_RAW',
+}
+OI_SIGNAL = {v: k for k, v in OI_EXT.items() if v not in ('GND',)}   # board net -> OI signal name
+
+
+def oi_net(n):
+    return OI_EXT.get(n) or 'OI_' + n.split('/')[0].replace('$', '')
+
 
 # Controller signal -> STM32G474RET6 pin (validated against ST open pin data)
 STM32_MAP = {
@@ -143,7 +153,7 @@ class Design:
 
     def add(self, prefix, lib, fp, value, conns, sheet, mpn='', dnp=False, note=''):
         """conns: {pin number or pin name: net}. Names resolve to every pin of that name."""
-        sym = symlib.get(lib, [ESP_LIB])
+        sym = symlib.get(lib, LIBS)
         pins = symlib.pins(sym)
         bynum = {p['num']: p for p in pins}
         pinnet = {}
@@ -318,23 +328,20 @@ def mpi(d):
         d.add('JP', 'Jumper:SolderJumper_2_Open', FP['JP2O'], 'open-collector', {1: 'OC_' + ph, 2: out}, s)
         d.R(out, 'GND', '10k', s)
         d.R(out, '+5V', '10k', s, dnp=True)
-    # phase current sensors -> mini (U,V) and controller (W)
-    for src, dst in (('IUPH', 'I_L1'), ('IVPH', 'I_L2'), ('IWPH', 'IW_ADC')):
-        d.R(src, dst, '10k', s)
-        d.R(dst, 'GND', '20k', s)
-        d.C(dst, 'GND', '1n', s)
+    # phase current sensors: U and V go straight to the OI (it scales them itself), W to the controller
+    d.R('IWPH', 'IW_ADC', '10k', s)
+    d.R('IW_ADC', 'GND', '20k', s)
+    d.C('IW_ADC', 'GND', '1n', s)
     # resolver: 0R links so winding pairing can be swapped
-    for a, b in (('RES_R1', 'RES_R1'), ('RES_R2', 'RES_R2')):
-        pass
     d.R('RES_S1', 'MINI_ENCA', '0R', s)
     d.R('RES_S2', 'MINI_ENCB', '0R', s)
     d.R('RES_S3', 'RES_BIAS', '0R', s)
     d.R('RES_S4', 'RES_BIAS', '0R', s)
-    # analogue values the controller synthesises for the mini
+    # analogue values the controller synthesises for the OI
     for dac, dst in (('DAC_UDC', 'MINI_UDC'), ('DAC_TMPHS', 'MINI_TMPHS'), ('DAC_MTEMP', 'MINI_MTEMP')):
         d.R(dac, dst, '1k', s)
         d.C(dst, 'GND', '100n', s)
-    # mini emergency-stop input: 12 V-level high when enabled
+    # OI emergency-stop input: 12 V-level high when enabled
     d.add('Q', 'Transistor_FET:BSS84', None, 'BSS84', {'S': 'MINI12', 'G': 'EMCY_PG', 'D': 'MINI_EMCY'}, s)
     d.R('MINI12', 'EMCY_PG', '100k', s)
     d.R('EMCY_PG', 'EMCY_ND', '10k', s)
@@ -344,14 +351,97 @@ def mpi(d):
     d.R('MINI_EMCY', 'GND', '10k', s)
     d.R('MINI_ERR_RAW', 'MINI_ERR', '10k', s)
     d.R('MINI_ERR', 'GND', '100k', s)
-    # OI mini sockets
-    d.add('J', 'Connector_Generic:Conn_01x20', FP['SOCK20'], 'OI mini JP1 socket',
-          {i: n for i, n in MINI_JP1.items()}, s)
-    d.add('J', 'Connector_Generic:Conn_01x20', FP['SOCK20'], 'OI mini JP2 socket',
-          {i: n for i, n in MINI_JP2.items()}, s)
     d.C('MINI12', 'GND', '10u 50V', s, FP['C1206'])
     d.add('J', 'Connector_Generic:Conn_01x04', FP['H4'], 'OI web/Wi-Fi module',
           {1: 'MINI_VCC', 2: 'GND', 3: 'MINI_TX', 4: 'MINI_RX'}, s)
+
+
+# Upstream Eagle part kind -> (symbol, footprint, {Eagle pad: symbol pin}). None = pads map 1:1.
+OI_KINDS = {
+    'C-EU/C0603': ('Device:C', FP['C'], None),
+    'CPOL-EU/B/3528-21R': ('Device:C_Polarized', FP['TANT_B'], {'+': '1', '-': '2'}),
+    'R-EU_/R0603': ('Device:R', FP['R'], None),
+    'CTS742C083/CTS742C083': ('Device:R_Pack04', FP['RN4'], None),
+    'LED/SML0805': ('Device:LED', FP['LED'], {'A': '2', 'C': '1'}),
+    'BAT20JFILM/SOD-323': ('Device:D_Schottky', FP['SOD323'], None),       # pad 1 = cathode
+    'L-EU/L2012C': ('Device:L', FP['L0805'], None),
+    'L-EU/L2825P': ('Device:L', FP['L4R7'], None),
+    'REG1117/SOT223': ('Regulator_Linear:XC6206PxxxMR', FP['SOT23_3'], None),  # upstream value is XC6206
+    'LM339/SO14': ('Comparator:LM2901', FP['SOIC14'], None),
+    '74*1G10/SC70-6': ('74xGxx:74LVC1G10', FP['SOT363'], None),
+    'STM32F10XRXT6/TQFP64': ('MCU_ST_STM32F1:STM32F103RCTx', FP['LQFP64'], None),
+    'TDA2822/SO08': ('OI:TDA2822', FP['SOIC8'], None),
+    'MCP2551/SO08': ('Interface_CAN_LIN:SN65HVD230', FP['SOIC8'], None),
+    'MB2359/SOT23-6': ('OI:RT8259', FP['SOT23_6'], None),
+    # Tag-Connect pads -> plain 1x5 SWD header, same pin order as the controller's
+    'TC2030_SWD/TC2030-MCP': ('Connector_Generic:Conn_01x05', FP['H5'], {'1': '1', '4': '2', '5': '3', '2': '4', '3': '5'}),
+    'CRYSTAL/CRYSTAL-TXC-7A': ('Device:Crystal_GND24', FP['XTAL'], {'P$1': '1', 'P$2': '3'}),
+    'SOLDERJUMPER/SJ_2S-NO': ('Jumper:SolderJumper_2_Open', FP['JP2O'], None),
+    # upstream default bridges pads 2-3; KiCad's bridged footprint bridges pins 1-2
+    'SOLDERJUMPER_2WAY/SJ_3_PASTE2&3': ('Jumper:SolderJumper_3_Bridged12', FP['JP3'], {'3': '1', '2': '2', '1': '3'}),
+}
+OI_SKIP = {'PINHD-1X20/1X20'}
+OI_PREFIX = {'Device:C': 'C', 'Device:C_Polarized': 'C', 'Device:R': 'R', 'Device:R_Pack04': 'RN', 'Device:LED': 'D',
+             'Device:D_Schottky': 'D', 'Device:L': 'L', 'Device:Crystal_GND24': 'Y',
+             'Connector_Generic:Conn_01x05': 'J', 'Jumper:SolderJumper_2_Open': 'JP',
+             'Jumper:SolderJumper_3_Bridged12': 'JP'}   # everything else is an IC: 'U'   # the old JP1/JP2 headers: their nets are joined via OI_EXT instead
+
+
+def oi_value(ref, kind, v):
+    v = v.replace('\u00b5', 'u').replace('µ', 'u')
+    if kind.startswith('CTS742'):
+        return {'470': '4x470R', '4k7': '4x4k7', '1k2': '4x1k2', '10k': '4x10k'}[v]
+    if kind.startswith('R-EU'):
+        return {'510': '510R', '220': '220R'}.get(v, v)
+    if kind.startswith('C-EU'):
+        return {'10u': '10u 25V', '1nF': '1n', '20p': '12p'}.get(v, v)   # 12p: 3225 crystal, CL 10 pF
+    if kind.startswith('CPOL'):
+        return '100u 10V'
+    if kind.startswith('L-EU'):
+        return {'4.7uH': '4u7', '100uH': '100u', '10uH': '10u'}[v]
+    if kind.startswith('LED'):
+        return 'green'
+    if kind.startswith('BAT20'):
+        return '1N5819WS'
+    if kind.startswith('STM32'):
+        return 'STM32F103RCT6'   # pin-compatible, stocked, runs the same stm32-sine build as the RBT6
+    if kind.startswith('TC2030'):
+        return 'OI SWD'
+    if kind.startswith('CRYSTAL'):
+        return '8MHz'
+    if kind.startswith('SOLDERJUMPER_2WAY'):
+        return 'OI SIG_CRUISE filter/direct'
+    if kind.startswith('SOLDERJUMPER'):
+        return 'OI encoder pull-up'
+    return {'XC6206P332MR': 'XC6206P332MR', 'LM2901': 'LM2901', 'NC7SZ10P6X': '74LVC1G10',
+            'TDA2822': 'TDA2822', 'SN65HVD230': 'SN65HVD230', 'RT8259GE': 'RT8259GE'}[v]
+
+
+def oi_order(parts):
+    """Each IC followed by the passives on its signal nets, so placement keeps circuits together."""
+    rails = {'GND', 'VCC', 'VCCIO', '+12V'}
+    left = [r for r in sorted(parts) if parts[r]['kind'] not in OI_SKIP]
+    order = []
+    for ic in ('IC4', 'Q1', 'IC6', 'IC2', 'IC3', 'IC5', 'IC7', 'IC1'):
+        nets = set(parts[ic]['pads'].values()) - rails
+        group = [ic] + [r for r in left if r != ic and not r.startswith('IC') and set(parts[r]['pads'].values()) & nets]
+        order += [r for r in group if r in left and r not in order]
+        left = [r for r in left if r not in order]
+    return order + left
+
+
+def oi(d):
+    """The OpenInverter mini mainboard circuit, part for part (CC BY-SA 4.0, see oi_mini.py)."""
+    import oi_mini
+    s = 'oi'
+    for ref in oi_order(oi_mini.PARTS):
+        p = oi_mini.PARTS[ref]
+        lib, fp, padmap = OI_KINDS[p['kind']]
+        conns = {(padmap[pad] if padmap else pad): oi_net(net) for pad, net in p['pads'].items()}
+        if p['kind'].startswith('CRYSTAL'):
+            conns.update({'2': 'GND', '4': 'GND'})
+        d.add(OI_PREFIX.get(lib, 'U'), lib, fp, oi_value(ref, p['kind'], p['value']),
+              conns, s, note=f'OI {ref}')
 
 
 def harness(d):
@@ -456,6 +546,7 @@ def build(variant):
     mpi(d)
     harness(d)
     (mcu_stm32 if variant == 'stm32' else mcu_esp32)(d)
+    oi(d)
     return d
 
 

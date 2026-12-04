@@ -16,20 +16,20 @@ FREEROUTING_JAR = os.environ.get('FREEROUTING_JAR', 'freerouting-1.9.0.jar')
 POWER_NETS = {'VBU', 'VBU_F', 'V12', 'CNT_OUT', 'PRE_OUT', 'MINI12', 'BMS12', 'BUCK_SW', '+5V',
               'IGHLD', 'IGHLD2'}  # project net class 'Power' (widths come from CLASSES)
 
-# placement regions (x0, y0, x1, y1) in mm; harness connectors and mini sockets are fixed
+# placement regions (x0, y0, x1, y1) in mm; harness connectors are fixed
 REGIONS = {
     'power': (58, 3, 134, 34),
     'mcu': (13, 36, 45, 111),
     'mpi': (105, 36, 135, 111),
+    'oi': (48, 36, 103, 111),          # where the plug-in module used to sit
     'drivers': (54, 112, 134, 147),
     'can': (13, 112, 52, 147),
 }
-COLW = {'power': 24, 'mcu': 32, 'mpi': 30, 'drivers': 22, 'can': 18}
-GAPS = {'power': 1.4, 'mcu': 1.4, 'mpi': 0.9, 'drivers': 1.2, 'can': 1.2}
+COLW = {'power': 24, 'mcu': 32, 'mpi': 30, 'drivers': 22, 'can': 18, 'oi': 27}
+GAPS = {'power': 1.4, 'mcu': 1.4, 'mpi': 0.9, 'drivers': 1.2, 'can': 1.2, 'oi': 1.0}
 FIXED = {  # ref-note -> (x, y, rot)
     'MCM connector A': (5, 14, 0), 'MCM connector B': (5, 72, 0),
     'MCM connector C': (140, 14, 0), 'MCM connector E': (140, 66, 0),
-    'OI mini JP1 socket': (50, 45, 90), 'OI mini JP2 socket': (50, 103.42, 90),
 }
 
 
@@ -91,7 +91,7 @@ def build(variant, uuids, outdir):
         pads = {pad.GetNumber() for pad in fp.Pads() if pad.GetNumber()}
         want = set(p['pins'])
         import symlib
-        sympins = {q['num'] for q in symlib.pins(symlib.get(p['lib'], [design.ESP_LIB]))}
+        sympins = {q['num'] for q in symlib.pins(symlib.get(p['lib'], design.LIBS))}
         if pads != sympins and not (pads <= sympins or sympins <= pads):
             mismatches.append((p['ref'], p['fp'], sorted(sympins - pads), sorted(pads - sympins)))
         for pad in fp.Pads():
@@ -299,7 +299,7 @@ def write_project_rules(outdir, variant):
             "microvia_diameter": 0.3, "microvia_drill": 0.1, "diff_pair_width": 0.2, "diff_pair_gap": 0.25,
             "diff_pair_via_gap": 0.25, "wire_width": 6, "bus_width": 12, "line_style": 0, "pcb_color": "rgba(0, 0, 0, 0.000)", "schematic_color": "rgba(0, 0, 0, 0.000)"}]
     data = {"meta": {"filename": os.path.basename(pro), "version": 1},
-            "board": {"design_settings": {"rules": {"min_clearance": 0.15, "min_track_width": 0.2, "min_via_diameter": 0.5,
+            "board": {"design_settings": {"rules": {"min_clearance": 0.15, "min_track_width": 0.15, "min_via_diameter": 0.5,
                                                     "min_through_hole_diameter": 0.3, "min_copper_edge_clearance": 0.3,
                                                     "min_hole_clearance": 0.25, "min_hole_to_hole": 0.25,
                                                     "min_silk_clearance": 0.0, "min_text_height": 0.8, "min_text_thickness": 0.08}}},

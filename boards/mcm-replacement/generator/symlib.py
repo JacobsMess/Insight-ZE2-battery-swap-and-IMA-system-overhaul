@@ -93,6 +93,9 @@ def pins(sym):
     for u in find(sym, 'symbol'):
         parts = u[1].rsplit('_', 2)
         unit = int(parts[-2]) if len(parts) >= 3 and parts[-2].isdigit() else 0
+        style = int(parts[-1]) if len(parts) >= 3 and parts[-1].isdigit() else 1
+        if style not in (0, 1):      # De Morgan alternate body: same pins again
+            continue
         for p in find(u, 'pin'):
             at = first(p, 'at')
             num = first(p, 'number')[1]

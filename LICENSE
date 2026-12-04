@@ -1,7 +1,12 @@
-Hardware (boards/mcm-spoof/hw/, including the scripts that generate the board, and the images in
-boards/mcm-spoof/docs/img/; boards/mcm-replacement/, including the generator that produces it):
+Hardware, option A (boards/mcm-spoof/hw/, including the scripts that generate the board, and the images in
+boards/mcm-spoof/docs/img/):
   CERN Open Hardware Licence Version 2 - Permissive (CERN-OHL-P-2.0), see LICENSES/CERN-OHL-P-2.0.txt
-  The project-local Espressif symbol and footprint in boards/mcm-replacement/*/lib/ come from
+Hardware, option B (boards/mcm-replacement/, including the generator that produces it):
+  Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0),
+  https://creativecommons.org/licenses/by-sa/4.0/
+  The board contains the OpenInverter mini mainboard circuit, (c) Johannes Huebner / openinverter.org,
+  github.com/jsphuebner/inverter-hardware, licensed CC BY-SA 4.0; option B is a derivative of it, hence the
+  same licence. The project-local Espressif symbol and footprint in boards/mcm-replacement/*/lib/ come from
   github.com/espressif/kicad-libraries (CC-BY-SA 4.0 with the KiCad library exception).
 Software (boards/mcm-spoof/tests/, boards/mcm-spoof/docs/schematic.py and the render scripts):
   MIT, see LICENSES/MIT.txt
