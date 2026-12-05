@@ -43,7 +43,7 @@ LCSC = {
     ('100k', 'R_0603_1608Metric'): 'C25803',
     ('243k', 'R_0603_1608Metric'): 'C7467321',
     # magnetics, protection, crystals
-    ('22u', 'L_Bourns_SRR1260'): 'C693888',            # YSLF1265-220M 12.5x12.5 3.5A (SRR1260 not stocked)
+    ('22u', 'L_Bourns_SRR1260'): 'C3224283',           # Bourns SRR1260-220M, the footprint's own part
     ('600R@100MHz', 'L_0805_2012Metric'): 'C1017',     # Sunlord GZ2012D601TF, basic
     ('PTC 3A hold', 'Fuse_2920_7451Metric'): 'C42441132',  # KUU KLSMD300/33, 33V 3A hold
     ('8MHz', 'Crystal_SMD_3225-4Pin_3.2x2.5mm'): 'C518154',   # 10pF CL
@@ -65,12 +65,12 @@ LCSC = {
     ('MMBT3904', 'SOT-23'): 'C7420353',
     ('BSS84', 'SOT-23'): 'C7420340',
     # ICs
-    ('TPS54360DDA', 'TI_SO-PowerPAD-8_ThermalVias'): 'C465733',
+    ('TPS54360DDA', 'TI_SO-PowerPAD-8_ThermalVias'): 'C44377',   # TPS54360DDAR (reel; the tube C465733 is out)
     ('AMS1117-3.3', 'SOT-223-3_TabPin2'): 'C6186',
     ('BTS5090-1EJA', 'Infineon_PG-DSO-8-43'): 'C534811',
     ('TJA1051T/3', 'SOIC-8_3.9x4.9mm_P1.27mm'): 'C38695',   # genuine NXP
     ('74HCT244', 'SOIC-20W_7.5x12.8mm_P1.27mm'): 'C5978',
-    ('STM32G474RET6', 'LQFP-64_10x10mm_P0.5mm'): 'C521608',
+    ('STM32G474RBT3', 'LQFP-64_10x10mm_P0.5mm'): 'C1235414',  # 128 KB flash, -40..125 C; RET6 C521608 is pre-order only
     ('ESP32-C6-WROOM-1U-N8', 'ESP32-C6-WROOM-1U'): 'C18212191',
     ('MCP2518FD-H/QBB', 'DFN-14-1EP_3x4.5mm_P0.65mm_EP1.65x4.25mm'): 'C621396',
     ('TCA9535DBR', 'SSOP-24_5.3x8.2mm_P0.65mm'): 'C2652322',
@@ -97,7 +97,7 @@ LCSC = {
     ('10u', 'L_0805_2012Metric'): 'C162582',              # Murata LQM21FN100M80L, 100 mA (CAN transceiver feed)
     ('XC6206P332MR', 'SOT-23'): 'C5446',
     ('LM2901', 'SOIC-14_3.9x8.7mm_P1.27mm'): 'C7932',
-    ('74LVC1G10', 'SOT-363_SC-70-6'): 'C548234',
+    ('74LVC1G10', 'SOT-363_SC-70-6'): 'C485078',   # TI SN74LVC1G10DCKR; A/B swapped vs NXP GW, harmless on a NAND
     ('STM32F103RCT6', 'LQFP-64_10x10mm_P0.5mm'): 'C8323',
     ('TDA2822', 'SOIC-8_3.9x4.9mm_P1.27mm'): 'C668663',
     ('SN65HVD230', 'SOIC-8_3.9x4.9mm_P1.27mm'): 'C12084',

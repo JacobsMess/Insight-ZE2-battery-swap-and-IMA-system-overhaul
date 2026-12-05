@@ -110,7 +110,7 @@ def oi_net(n):
     return OI_EXT.get(n) or 'OI_' + n.split('/')[0].replace('$', '')
 
 
-# Controller signal -> STM32G474RET6 pin (validated against ST open pin data)
+# Controller signal -> STM32G474RBT3 pin (validated against ST open pin data)
 STM32_MAP = {
     'PA11': 'IMA_RXD', 'PA12': 'IMA_TXD',          # FDCAN1
     'PB12': 'FCAN_RXD', 'PB13': 'FCAN_TXD',        # FDCAN2
@@ -460,7 +460,7 @@ def mcu_stm32(d):
     conns = {k: v for k, v in STM32_MAP.items()}
     conns.update({'VDD': '+3V3', 'VSS': 'GND', 'VBAT': '+3V3', 'VDDA': 'VDDA', 'VSSA': 'GND',
                   'VREF+': 'VDDA'})
-    d.add('U', 'MCU_ST_STM32G4:STM32G474RETx', None, 'STM32G474RET6', conns, s, mpn='STM32G474RET6')
+    d.add('U', 'MCU_ST_STM32G4:STM32G474RETx', None, 'STM32G474RBT3', conns, s, mpn='STM32G474RBT3')
     for _ in range(4):
         d.C('+3V3', 'GND', '100n', s)
     d.C('+3V3', 'GND', '4u7', s)

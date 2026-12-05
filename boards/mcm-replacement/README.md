@@ -95,7 +95,7 @@ Deliberate differences from upstream, all part substitutions or pin-compatible:
 | Upstream | Here | Why |
 |---|---|---|
 | STM32F103RBT6 | STM32F103RCT6 | Same pinout, more flash, in stock at JLC; runs the same stm32-sine build |
-| NC7SZ10 (SC70-6) | 74LVC1G10GW | Same function and pinout, stocked |
+| NC7SZ10 (SC70-6) | SN74LVC1G10DCKR | Same function; A/B inputs swapped, irrelevant on a 3-input NAND; stocked |
 | TXC 7A 8 MHz crystal, 20 pF caps | 3225 8 MHz (10 pF CL), 12 pF caps | Same crystal as the controller; caps matched to its load capacitance |
 | 4.7 uH L2825P | YNR4018-4R7M (4 x 4 mm, 1.2 A) | Stocked, rated for the RT8259 |
 | 10 uF 0603 | 10 uF 25 V 0603 | Some sit on the 12 V input |
@@ -149,8 +149,8 @@ headers salvaged from a donor MCM, the 2.54 mm headers (OI SWD and OI Wi-Fi on b
 SWD and UART headers on the STM32 version) and, on the ESP32 version, the BOOT/RESET buttons (TL3342 has no LCSC stock, and the C6's native USB
 resets into the bootloader without them).
 
-Parts worth a second look on JLC's preview: L1 is a YJYCOIN YSLF1265-220M (12.5 mm, 3.5 A) in place of the
-Bourns SRR1260-220M, which JLC doesn't stock, so check its pads against the SRR1260 footprint. F1 is a KUU
+Parts worth a second look on JLC's preview: the STM32 is a G474**RBT3** (128 KB flash, 125 C grade), pin-identical
+to the RET6, which JLC only has on pre-order. F1 is a KUU
 KLSMD300/33 (33 V, 3 A hold). Stock moves daily, so re-match on the day you order.
 
 **First power-up of the OI circuit.** Its STM32F103 arrives blank. Flash the OpenInverter bootloader and
