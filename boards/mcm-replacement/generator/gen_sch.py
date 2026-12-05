@@ -159,8 +159,8 @@ def write_project(variant, outdir):
                            ['instances', ['project', Str(proj), ['path', Str(f'/{root_uuid}'), ['page', Str(str(i + 2))]]]]])
     root = ['kicad_sch', ['version', '20230121'], ['generator', 'eeschema'], ['uuid', Str(root_uuid)],
             ['paper', Str('A3')],
-            ['title_block', ['title', Str('Oversight: Honda Insight ZE2 MCM replacement board')], ['rev', Str('0.1')],
-             ['company', Str('J. Clifford')], ['comment', 1, Str(f'Variant: {variant}. Controller + integrated OpenInverter mini mainboard')],
+            ['title_block', ['title', Str(f'{design.NAME}: Honda Insight ZE2 MCM replacement board')], ['rev', Str(design.VERSION)],
+             ['company', Str('J. Clifford')], ['comment', 1, Str(f'Variant: {variant}. Controller + integrated OpenInverter mini mainboard with forum rail fixes')],
              ['comment', 2, Str('Harness connectors are placeholders until the OEM headers are measured')],
              ['comment', 3, Str('Sheet oi: OpenInverter mini mainboard by J. Huebner / openinverter.org, CC BY-SA 4.0')]],
             ['lib_symbols']] + root_items + [['sheet_instances', ['path', Str('/'), ['page', Str('1')]]]]

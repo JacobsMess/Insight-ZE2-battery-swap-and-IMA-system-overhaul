@@ -34,7 +34,7 @@ if ses:
     print('power tracks widened', gen_pcb.widen_power(board))
 gen_pcb.add_zone(board, netmap, pcbnew.F_Cu, prio=1)
 gen_pcb.add_zone(board, netmap, pcbnew.B_Cu, prio=1)
-print('bottom silk at', silk.add(board, variant))
+print('bottom silk at', silk.add(board, variant.upper(), 'v' + design.VERSION))
 pcb = os.path.join(outdir, f'mcm_replacement_{variant}.kicad_pcb')
 board.Save(pcb)
 board = pcbnew.LoadBoard(pcb)  # reload so connectivity and project settings are initialised

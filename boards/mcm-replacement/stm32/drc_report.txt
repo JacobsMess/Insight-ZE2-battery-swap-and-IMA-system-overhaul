@@ -1,7 +1,7 @@
-** Drc report for /home/claude/ze2-captur-mcm-spoof/boards/mcm-replacement/stm32/mcm_replacement_stm32.kicad_pcb **
-** Created on 2026-12-04 14:47:49 **
+** Drc report for ../stm32/mcm_replacement_stm32.kicad_pcb **
+** Created on 2026-12-05 09:12:01 **
 
-** Found 343 DRC violations **
+** Found 349 DRC violations **
 [silk_overlap]: Silkscreen overlap
     Rule: board setup constraints silk; Severity: warning
     @(51.7250 mm, 101.7650 mm): Line on F.Silkscreen
@@ -362,6 +362,12 @@
     Rule: board setup constraints silk; Severity: warning
     @(93.2650 mm, 54.4750 mm): Reference 'C102'
     @(91.8200 mm, 50.9650 mm): Line on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; Severity: warning
+    @(108.0000 mm, 99.5000 mm): PCB Text 'OPEN-SIGHT' on B.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; Severity: warning
+    @(108.0000 mm, 105.0000 mm): PCB Text 'Insight ZE2 MCM replacement  v0.2 ...' on B.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; Severity: warning
     @(118.2350 mm, 87.2400 mm): Reference 'R107'
@@ -1131,6 +1137,22 @@
     Rule: board setup constraints silk; Severity: warning
     @(0.0000 mm, 0.0000 mm): Line on Edge.Cuts
     @(4.0000 mm, -0.2000 mm): Reference 'H1'
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1812 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(41.8000 mm, 76.2000 mm): Via [OI_N9] on F.Cu - B.Cu
+    @(41.8463 mm, 77.0800 mm): Via [PRE_OUT] on F.Cu - B.Cu
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1812 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(41.8000 mm, 76.2000 mm): Via [OI_N9] on F.Cu - B.Cu
+    @(41.8463 mm, 77.0800 mm): Via [PRE_OUT] on F.Cu - B.Cu
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1812 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(41.8000 mm, 76.2000 mm): Via [OI_N9] on F.Cu - B.Cu
+    @(41.8463 mm, 77.0800 mm): Via [PRE_OUT] on F.Cu - B.Cu
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1812 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(41.8000 mm, 76.2000 mm): Via [OI_N9] on F.Cu - B.Cu
+    @(41.8463 mm, 77.0800 mm): Via [PRE_OUT] on F.Cu - B.Cu
 
 ** Found 0 unconnected pads **
 

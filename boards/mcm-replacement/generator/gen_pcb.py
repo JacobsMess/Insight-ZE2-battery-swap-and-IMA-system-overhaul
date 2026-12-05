@@ -131,7 +131,7 @@ def build(variant, uuids, outdir):
             buck.setdefault('CIN', []).append(f)
         elif 'BUCK_BOOT' in nets:
             buck['CB'] = f
-        elif v == '22u 16V':
+        elif v == '22u' and p['lib'] == 'Device:C' and '+5V' in nets:
             buck.setdefault('COUT', []).append(f)
         elif nets & {'BUCK_RT', 'BUCK_COMP', 'BUCK_CC', 'BUCK_FB'}:
             buck.setdefault('SMALL', []).append(f)

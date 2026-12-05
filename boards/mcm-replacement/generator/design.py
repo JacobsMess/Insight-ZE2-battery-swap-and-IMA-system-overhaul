@@ -16,7 +16,7 @@ LIBS = [ESP_LIB, OI_LIB]
 
 FP = dict(
     R='Resistor_SMD:R_0603_1608Metric', C='Capacitor_SMD:C_0603_1608Metric',
-    C1206='Capacitor_SMD:C_1206_3216Metric', C1210='Capacitor_SMD:C_1210_3225Metric',
+    C1206='Capacitor_SMD:C_1206_3216Metric',
     CPE='Capacitor_SMD:CP_Elec_6.3x7.7', SOT23='Package_TO_SOT_SMD:SOT-23',
     SOD323='Diode_SMD:D_SOD-323', SOD123='Diode_SMD:D_SOD-123', SMA='Diode_SMD:D_SMA',
     SMB='Diode_SMD:D_SMB', SMC='Diode_SMD:D_SMC', FUSE='Fuse:Fuse_2920_7451Metric',
@@ -219,8 +219,8 @@ def power(d):
     d.add('L', 'Device:L', FP['L22'], '22u', {1: 'BUCK_SW', 2: '+5V'}, s, mpn='Bourns SRR1260-220M')
     d.R('+5V', 'BUCK_FB', '53k6', s)
     d.R('BUCK_FB', 'GND', '10k2', s)
-    d.C('+5V', 'GND', '22u 16V', s, FP['C1210'])
-    d.C('+5V', 'GND', '22u 16V', s, FP['C1210'])
+    d.C('+5V', 'GND', '22u', s, FP['C1206'])
+    d.C('+5V', 'GND', '22u', s, FP['C1206'])
     d.add('U', 'Regulator_Linear:AMS1117-3.3', None, 'AMS1117-3.3', {'VI': '+5V', 'VO': '+3V3', 'GND': 'GND'}, s)
     d.C('+5V', 'GND', '10u', s, FP['C1206'])
     d.C('+3V3', 'GND', '22u', s, FP['C1206'])
@@ -354,6 +354,8 @@ def mpi(d):
     d.C('MINI12', 'GND', '10u 50V', s, FP['C1206'])
     d.add('J', 'Connector_Generic:Conn_01x04', FP['H4'], 'OI web/Wi-Fi module',
           {1: 'MINI_VCC', 2: 'GND', 3: 'MINI_TX', 4: 'MINI_RX'}, s)
+    d.add('C', 'Device:C', FP['C1206'], '22u', {1: 'MINI_VCC', 2: 'GND'}, s, note='OIU Wi-Fi supply')
+    d.add('C', 'Device:C', FP['C'], '100n', {1: 'MINI_VCC', 2: 'GND'}, s, note='OIU Wi-Fi supply')
 
 
 # Upstream Eagle part kind -> (symbol, footprint, {Eagle pad: symbol pin}). None = pads map 1:1.
@@ -400,7 +402,7 @@ def oi_value(ref, kind, v):
     if kind.startswith('L-EU'):
         return {'4.7uH': '4u7', '100uH': '100u', '10uH': '10u'}[v]
     if kind.startswith('LED'):
-        return 'green'
+        return 'red'
     if kind.startswith('BAT20'):
         return '1N5819WS'
     if kind.startswith('STM32'):
@@ -430,11 +432,21 @@ def oi_order(parts):
     return order + left
 
 
+NAME, VERSION = 'Open-sight', '0.2'  # board name (silk, schematic, docs) and revision
+
+
+# Upstream parts left out on purpose, each replaced by an OI_UPDATES part (notes 'OIU ...').
+OI_REMOVED = {'L3': 'CAN transceiver gets its own 3V3 LDO (openinverter.org forum, mini rail-noise fix)'}
+
+
 def oi(d):
-    """The OpenInverter mini mainboard circuit, part for part (CC BY-SA 4.0, see oi_mini.py)."""
+    """The OpenInverter mini mainboard circuit, part for part (CC BY-SA 4.0, see oi_mini.py), plus the
+    rail fixes from the openinverter.org forum thread on the mini (OI_REMOVED / oi_updates)."""
     import oi_mini
     s = 'oi'
     for ref in oi_order(oi_mini.PARTS):
+        if ref in OI_REMOVED:
+            continue
         p = oi_mini.PARTS[ref]
         lib, fp, padmap = OI_KINDS[p['kind']]
         conns = {(padmap[pad] if padmap else pad): oi_net(net) for pad, net in p['pads'].items()}
@@ -442,6 +454,19 @@ def oi(d):
             conns.update({'2': 'GND', '4': 'GND'})
         d.add(OI_PREFIX.get(lib, 'U'), lib, fp, oi_value(ref, p['kind'], p['value']),
               conns, s, note=f'OI {ref}')
+    oi_updates(d, s)
+
+
+def oi_updates(d, s):
+    """Forum fix: SN65HVD230 (OI IC6, net N$16) on a dedicated LDO from the 5 V rail, 1u in and out,
+    22u + 100n at the transceiver. Upstream fed it from VCCIO through L3 and the shared rail upset Udc/current."""
+    note = 'OIU CAN LDO'
+    d.add('U', 'Regulator_Linear:XC6206PxxxMR', FP['SOT23_3'], 'XC6206P332MR',
+          {1: 'GND', 2: 'OI_N16', 3: 'MINI_VCC'}, s, note=note)
+    d.add('C', 'Device:C', FP['C'], '1u', {1: 'MINI_VCC', 2: 'GND'}, s, note=note)
+    d.add('C', 'Device:C', FP['C'], '1u', {1: 'OI_N16', 2: 'GND'}, s, note=note)
+    d.add('C', 'Device:C', FP['C1206'], '22u', {1: 'OI_N16', 2: 'GND'}, s, note=note)
+    d.add('C', 'Device:C', FP['C'], '100n', {1: 'OI_N16', 2: 'GND'}, s, note=note)
 
 
 def harness(d):
@@ -477,7 +502,7 @@ def mcu_stm32(d):
     d.add('J', 'Connector_Generic:Conn_01x04', FP['H4'], 'UART / Wi-Fi bridge',
           {1: '+3V3', 2: 'GND', 3: 'DBG_TX', 4: 'DBG_RX'}, s)
     d.R('LED_DRV', 'LED_A', '1k', s)
-    d.add('D', 'Device:LED', FP['LED'], 'green', {2: 'LED_A', 1: 'GND'}, s)
+    d.add('D', 'Device:LED', FP['LED'], 'red', {2: 'LED_A', 1: 'GND'}, s)
 
 
 def mcu_esp32(d):
@@ -535,7 +560,7 @@ def mcu_esp32(d):
     d.R('+3V3', 'ADC_REF', '10R', s)
     d.C('ADC_REF', 'GND', '1u', s)
     d.R('+3V3', 'LED_A', '1k', s)
-    d.add('D', 'Device:LED', FP['LED'], 'green', {2: 'LED_A', 1: 'LED_SINK'}, s)
+    d.add('D', 'Device:LED', FP['LED'], 'red', {2: 'LED_A', 1: 'LED_SINK'}, s)
 
 
 def build(variant):

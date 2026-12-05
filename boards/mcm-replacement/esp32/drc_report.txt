@@ -1,7 +1,7 @@
-** Drc report for /home/claude/ze2-captur-mcm-spoof/boards/mcm-replacement/esp32/mcm_replacement_esp32.kicad_pcb **
-** Created on 2026-12-04 16:31:56 **
+** Drc report for ../esp32/mcm_replacement_esp32.kicad_pcb **
+** Created on 2026-12-05 09:12:08 **
 
-** Found 341 DRC violations **
+** Found 360 DRC violations **
 [silk_overlap]: Silkscreen overlap
     Rule: board setup constraints silk; Severity: warning
     @(86.1250 mm, 45.5000 mm): Reference 'C88'
@@ -360,7 +360,10 @@
     @(-1.1625 mm, -1.5100 mm): Polygon on F.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; Severity: warning
-    @(108.0000 mm, 106.5000 mm): PCB Text 'OVERSIGHT' on B.Silkscreen
+    @(108.0000 mm, 103.0000 mm): PCB Text 'Insight ZE2 MCM replacement  v0.2 ...' on B.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; Severity: warning
+    @(108.0000 mm, 97.5000 mm): PCB Text 'OPEN-SIGHT' on B.Silkscreen
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; Severity: warning
     @(52.3000 mm, 13.0000 mm): Reference 'C10'
@@ -1122,6 +1125,78 @@
     Rule: board setup constraints silk; Severity: warning
     @(0.0000 mm, 0.0000 mm): Line on Edge.Cuts
     @(4.0000 mm, -0.2000 mm): Reference 'H1'
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1942 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(75.8273 mm, 46.2128 mm): Via [GND] on F.Cu - B.Cu
+    @(75.4000 mm, 45.8000 mm): Track [MINI12] on In2.Cu, length 0.2828 mm
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1941 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(75.8273 mm, 46.2128 mm): Via [GND] on F.Cu - B.Cu
+    @(75.6000 mm, 45.6000 mm): Track [MINI12] on In2.Cu, length 0.2828 mm
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1937 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(68.0000 mm, 78.8000 mm): Track [MINI12] on F.Cu, length 0.2000 mm
+    @(67.9090 mm, 79.3937 mm): Via [OI_PB5] on F.Cu - B.Cu
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1886 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(71.2000 mm, 80.2000 mm): Track [MINI12] on F.Cu, length 0.2000 mm
+    @(69.8767 mm, 78.4377 mm): Track [OI_PA3] on F.Cu, length 1.9481 mm
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1886 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(71.2000 mm, 80.2000 mm): Track [MINI12] on F.Cu, length 0.2000 mm
+    @(71.2542 mm, 79.8152 mm): Track [OI_PA3] on F.Cu, length 0.5374 mm
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1849 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(72.0000 mm, 80.2000 mm): Track [MINI12] on F.Cu, length 0.2000 mm
+    @(71.7916 mm, 79.8152 mm): Track [OI_PA3] on F.Cu, length 1.0551 mm
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1849 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(72.0000 mm, 80.2000 mm): Track [MINI12] on F.Cu, length 0.2000 mm
+    @(71.2542 mm, 79.8152 mm): Track [OI_PA3] on F.Cu, length 0.5374 mm
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1848 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(71.8000 mm, 80.2000 mm): Track [MINI12] on F.Cu, length 0.2000 mm
+    @(71.7916 mm, 79.8152 mm): Track [OI_PA3] on F.Cu, length 1.0551 mm
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1848 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(71.8000 mm, 80.2000 mm): Track [MINI12] on F.Cu, length 0.2000 mm
+    @(71.2542 mm, 79.8152 mm): Track [OI_PA3] on F.Cu, length 0.5374 mm
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1761 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(67.6000 mm, 78.8000 mm): Track [MINI12] on F.Cu, length 0.2000 mm
+    @(66.7950 mm, 78.3650 mm): Pad 5 [OI_PA3] of RN3 on F.Cu
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1848 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(71.4000 mm, 80.2000 mm): Track [MINI12] on F.Cu, length 0.2000 mm
+    @(69.8767 mm, 78.4377 mm): Track [OI_PA3] on F.Cu, length 1.9481 mm
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1848 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(71.4000 mm, 80.2000 mm): Track [MINI12] on F.Cu, length 0.2000 mm
+    @(71.2542 mm, 79.8152 mm): Track [OI_PA3] on F.Cu, length 0.5374 mm
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1758 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(67.4000 mm, 78.8000 mm): Track [MINI12] on F.Cu, length 0.2828 mm
+    @(66.7950 mm, 78.3650 mm): Pad 5 [OI_PA3] of RN3 on F.Cu
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1848 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(71.6000 mm, 80.2000 mm): Track [MINI12] on F.Cu, length 0.2000 mm
+    @(71.2542 mm, 79.8152 mm): Track [OI_PA3] on F.Cu, length 0.5374 mm
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1657 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(74.2000 mm, 71.0000 mm): Via [MINI12] on F.Cu - B.Cu
+    @(74.8000 mm, 70.8000 mm): Track [OI_PC5] on F.Cu, length 0.2828 mm
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1657 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(74.2000 mm, 71.0000 mm): Via [MINI12] on F.Cu - B.Cu
+    @(74.6000 mm, 70.6000 mm): Track [OI_PC5] on F.Cu, length 0.2828 mm
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1657 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(74.6000 mm, 55.8000 mm): Track [MINI12] on B.Cu, length 0.2828 mm
+    @(74.2000 mm, 55.4000 mm): Via [OI_PB12] on F.Cu - B.Cu
+[clearance]: Clearance violation (netclass 'Power' clearance 0.2000 mm; actual 0.1657 mm)
+    Rule: netclass 'Power'; Severity: error
+    @(74.8000 mm, 55.6000 mm): Track [MINI12] on B.Cu, length 0.2828 mm
+    @(74.2000 mm, 55.4000 mm): Via [OI_PB12] on F.Cu - B.Cu
 
 ** Found 0 unconnected pads **
 

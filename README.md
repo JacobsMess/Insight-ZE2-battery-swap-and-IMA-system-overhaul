@@ -14,7 +14,7 @@ CAN analysis they rest on, and the tools used to get it.
 
 ## The options
 
-| | A. MCM spoof board | B. MCM replacement board ("Oversight") | C. ZombieVerter + Toyota/Lexus inverter |
+| | A. MCM spoof board | B. MCM replacement board ("Open-sight") | C. ZombieVerter + Toyota/Lexus inverter |
 |---|---|---|---|
 | Folder | [`boards/mcm-spoof`](boards/mcm-spoof) | [`boards/mcm-replacement`](boards/mcm-replacement) | stage 2 of A; plan in [`TODO.md`](TODO.md) |
 | Idea | Keep the stock MCM; feed it believable cell taps, temperatures and current-sensor offset from the real pack | Replace the MCM: an on-board OpenInverter mini mainboard circuit drives the stock MPI, a controller speaks for the MCM on IMA-CAN and F-CAN | Replace the MCM and MPI: ZombieVerter VCU plus a Toyota/Lexus inverter with an OpenInverter logic board |
@@ -22,7 +22,7 @@ CAN analysis they rest on, and the tools used to get it.
 | Stock parts kept | everything | harness, MPI, DC-DC, junction board and contactors, relays | harness, PCM, dash |
 | Power | stock MCM limits (~10 kW), more with voltage spoofing | set by the MPI, motor and fuse, not by MCM calibration | up to ~40 kW target |
 | What's hard | the MCM's hidden logic: SoC resets, voltage cross-checks | motor control on OI firmware; MPI interface details | new inverter and DC-DC packaging; more wiring |
-| Status | v0.11 design, firmware and tests; unbuilt | v0.2 routed (OI mini built in), STM32 and ESP32-C6 versions; unbuilt | planning, CAN groundwork done |
+| Status | v0.11 design, firmware and tests; unbuilt | v0.2 routed with the OI mini built in, v0.1 with it socketed; STM32 and ESP32-C6 of each; unbuilt | planning, CAN groundwork done |
 
 **Current lean: option B.** One board in the MCM's place, using the car's own connectors and wiring, no spoofing of
 a module that's still trying to manage the pack, and motor control kept on proven OpenInverter hardware. Option A
@@ -47,7 +47,7 @@ analysis/               CAN log analysis
 tools/                  logger firmware
 boards/
   mcm-spoof/            option A: hw/ (KiCad + generators), firmware/, docs/, tests/
-  mcm-replacement/      option B, "Oversight": stm32/ and esp32/ KiCad projects with fab/ outputs, generator/, pin map
+  mcm-replacement/      option B, "Open-sight": stm32/ and esp32/ (OI built in), socketed/ (OI mini plug-in), generator/, pin map
 ```
 
 Each board folder is self-contained: its README covers how it works, ordering and building from source.

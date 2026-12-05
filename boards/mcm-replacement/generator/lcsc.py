@@ -21,8 +21,7 @@ LCSC = {
     ('10u', 'C_1206_3216Metric'): 'C13585',            # 50V X5R, basic
     ('10u 50V', 'C_1206_3216Metric'): 'C13585',
     ('4u7 50V', 'C_1206_3216Metric'): 'C29823',        # 50V X7R, basic
-    ('22u', 'C_1206_3216Metric'): 'C12891',            # 25V, on +3V3
-    ('22u 16V', 'C_1210_3225Metric'): 'C52306',        # 25V X5R
+    ('22u', 'C_1206_3216Metric'): 'C12891',            # 25V X5R, basic: +3V3, +5V, OI CAN LDO, Wi-Fi header
     ('47u 35V', 'CP_Elec_6.3x7.7'): 'C5266061',        # Lelon VZH470M1VTR-0607L
     # resistors (0603 1%, all basic)
     ('0R', 'R_0603_1608Metric'): 'C21189',
@@ -58,7 +57,7 @@ LCSC = {
     ('BAT54S', 'SOT-23'): 'C7420333',
     ('BAT54WS', 'D_SOD-323'): 'C7502694',
     ('NUP2105L', 'SOT-23'): 'C284104',
-    ('green', 'LED_0603_1608Metric'): 'C2986030',
+    ('red', 'LED_0603_1608Metric'): 'C2286',            # KT-0603R, basic
     ('USBLC6-2SC6', 'SOT-23-6'): 'C7519',
     # transistors
     ('2N7002', 'SOT-23'): 'C8545',
@@ -94,7 +93,6 @@ LCSC = {
     ('1N5819WS', 'D_SOD-323'): 'C191023',
     ('4u7', 'L_Taiyo-Yuden_NR-40xx'): 'C340369',          # YJYCOIN YNR4018-4R7M, 1.2 A
     ('100u', 'L_0805_2012Metric'): 'C223179',             # Taiyo Yuden CB2012T101M, VDDA filter
-    ('10u', 'L_0805_2012Metric'): 'C162582',              # Murata LQM21FN100M80L, 100 mA (CAN transceiver feed)
     ('XC6206P332MR', 'SOT-23'): 'C5446',
     ('LM2901', 'SOIC-14_3.9x8.7mm_P1.27mm'): 'C7932',
     ('74LVC1G10', 'SOT-363_SC-70-6'): 'C485078',   # TI SN74LVC1G10DCKR; A/B swapped vs NXP GW, harmless on a NAND

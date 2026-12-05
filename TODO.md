@@ -10,6 +10,9 @@ This is the running list for the whole conversion (the MCM replacement board, an
 
 - [ ] (new) Donor IPU checks and measurements: [`docs/measurements.md`](docs/measurements.md). Items 1-4 and 8 can change the board.
 - [ ] (new) Replace the placeholder harness connectors, outline and mounting holes with the measured ones, re-place and re-route.
+- [ ] (new) On the spare MCM, unpowered: trace connector C gate pins to their driver (push-pull or open-collector, any pull-up and its rail), and note the MPI-side input type (optocoupler or logic). Ohms across IMA-CAN and F-CAN H/L at the MCM end to decide termination. Note how SCIMD and IPUA are driven and pulled up. These answers remove the 18 board solder jumpers.
+- [ ] (new) v0.3 layout, one re-route: the jumper cuts, the forum rail fixes and basic-part swaps already in `design.py`, the measured connectors and outline, and the 12 V spots inside the 0.2 mm Power rule.
+- [ ] (new) After first power-up of the OI circuit, set `uax` to the measured VCCIO (3.30 V, not 3.33 V).
 - [ ] (new) Pick the controller (STM32G474 recommended) and get JLC quotes from `boards/mcm-replacement/*/fab/`.
 - [ ] (new) Controller firmware: MCM emulation on IMA-CAN and F-CAN, Captur BMS, contactors, IPUA decode to the OI circuit's UDC.
 
