@@ -1,0 +1,141 @@
+"""Honda Insight ZE2 MCM PCB: outline / hole / connector-pin check plate.
+
+Single source for the stock MCM board geometry (also what the replacement board outline will be built from).
+Coordinates: x from the left edge along the connector (front) edge, y from the connector edge into the board,
+seen from the component side with the connector at the top. All mm.
+
+Sources: J's calipers and sketch (2026-12-06) for the outline, holes, screws and connector positions; the
+solder-side photos for which pin positions are filled in each row.
+
+    python3 mcm_outline.py        # writes mcm_outline_check.{step,FCStd,3mf,stl,svg}
+"""
+import zipfile
+from pathlib import Path
+
+import cadquery as cq
+from OCP.BRepTools import BRepTools
+
+W, L, T = 153.0, 150.0, 1.6     # board, and plate thickness
+ENGRAVE = 0.6                   # label depth (two 0.3 mm layers)
+FONT = '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'
+
+# outline cut-outs: name, x0, y0, x1, y1
+CUTS = [
+    ('N1', 0,     0,      1,  5),       # front-left step, 5 x 1
+    ('N2', W - 6, 75.5,   W,  121.5),   # right side, 46 x 6
+    ('N3', W - 6, L - 8,  W,  L),       # back-right corner, 8 x 6
+    ('N4', 0,     L - 8,  6,  L),       # back-left corner, 8 x 6
+    ('N5', 0,     35.5,   1,  77.5),    # left, 42 x 1, between H1 and H2 (scaled from the sketch)
+    ('N6', 0,     91,     1,  126),     # left, 35 x 1, between H2 and H3 (scaled from the sketch)
+]
+
+# mounting holes, 4 mm, 4 mm from their edge
+HOLE_D = 4.0
+HOLES = [
+    ('H1', 4, 27.5), ('H2', 4, 83.5), ('H3', 4, 133.5),
+    ('H4', W - 4, 27.5), ('H5', W - 4, 72), ('H6', W - 4, 136),   # H5 = H4 + 44.5 (sketch), H6 = H5 + 64
+    ('H7', 65, L - 4),
+]
+
+# connector screws from the solder side
+SCREW_D = 4.0
+SCREWS = [('S1', 24, 6), ('S2', 69, 6), ('S3', 134, 6)]
+
+# connector pins: 2.5 mm pitch, three rows; row 1 nearest the connector edge
+PITCH = 2.5
+PIN_D = 1.6                     # clearance over ~0.64 mm square pins
+ROW_Y = (10.7, 14.5, 18.2)
+W3 = 18.8 / 6 / PITCH           # wide spacing of the 7-pin row-3 run on A and E, in pitches
+ROW3_AE = [0.12, 1.35] + [10.96 - i * W3 for i in range(6, -1, -1)]
+FULL12 = list(range(12))
+# name, caliper distance from the right edge to the group's nearest row-2 pin, row-2 span in pitches,
+# then filled positions (in pitches from the group's leftmost row-2 pin) for rows 1, 2, 3.
+GROUPS = [
+    ('E', 113,  11, [0, 1, 2, 3, 4, 6, 7, 9, 10, 11], FULL12,         ROW3_AE),
+    ('C', 70.5, 7,  [0, 1, 3, 4, 5, 6, 7],            list(range(8)), [0, 1, 2, 3, 4, 6, 7]),
+    ('B', 44,   8,  [0, 1, 2, 3, 4, 6, 7, 8],         list(range(9)), [0, 1.13, 3.27, 4.45, 5.74, 6.92, 8.02]),
+    ('A', 10.7, 11, [0, 1, 2, 3, 4, 6, 7, 9, 10, 11], FULL12,         ROW3_AE),
+]
+
+
+def pins():
+    """(x, y) of every connector pin."""
+    out = []
+    for _, from_right, span, *rows in GROUPS:
+        x0 = W - from_right - span * PITCH
+        out += [(x0 + c * PITCH, ROW_Y[r]) for r, cols in enumerate(rows) for c in cols]
+    return out
+
+
+def plate():
+    yv = lambda y: L - y   # into CadQuery's y-up frame, so the model reads correctly from above
+    body = cq.Workplane('XY').box(W, L, T, centered=False)
+    for _, x0, y0, x1, y1 in CUTS:
+        body = body.cut(cq.Workplane('XY').box(x1 - x0, y1 - y0, T + 2, centered=False)
+                        .translate((x0, yv(y1), -1)))
+    holes = [(x, yv(y), d) for d, pts in ((HOLE_D, HOLES), (SCREW_D, SCREWS)) for _, x, y in pts]
+    holes += [(x, yv(y), PIN_D) for x, y in pins()]
+    for x, y, d in holes:
+        body = body.cut(cq.Workplane('XY').circle(d / 2).extrude(T + 2).translate((x, y, -1)))
+
+    labels = [(n, x + (7 if x < W / 2 else -7) if y > 20 else x, y if y > 20 else y + 6, 2.5) for n, x, y in HOLES]
+    labels += [(n, x + 5.5, y, 2.5) for n, x, y in SCREWS]
+    labels += [(n, x1 + 5 if x0 < W / 2 else x0 - 5, (y0 + y1) / 2, 2.5) for n, x0, y0, x1, y1 in CUTS]
+    labels += [(f'{n} {len(r1) + len(r2) + len(r3)}', W - fr - s * PITCH / 2, ROW_Y[2] + 4.5, 2.5)
+               for n, fr, s, r1, r2, r3 in GROUPS]
+    labels += [('CONNECTOR EDGE / COMPONENT SIDE UP', W / 2, 30, 3.5),
+               ('MCM outline check v6', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
+    for s, x, y, size in labels:
+        txt = (cq.Workplane('XY').workplane(offset=T - ENGRAVE)
+               .text(s, size, ENGRAVE + 0.01, fontPath=FONT, halign='center', valign='center', combine=False)
+               .translate((x, yv(y), 0)))
+        body = body.cut(txt)
+    # 50 mm scale bar with 10 mm ticks, to check the print scale
+    bar = cq.Workplane('XY').box(50, 1, ENGRAVE + 0.01, centered=False).translate((W / 2 - 25, yv(85), T - ENGRAVE))
+    for t in range(0, 51, 10):
+        bar = bar.union(cq.Workplane('XY').box(0.6, 3, ENGRAVE + 0.01, centered=False)
+                        .translate((W / 2 - 25 + t - 0.3, yv(85) - 2, T - ENGRAVE)))
+    return body.cut(bar)
+
+
+def write_fcstd(shape, path, label):
+    """Minimal FreeCAD document: one Part::Feature holding the B-rep."""
+    brep = path.with_suffix('.brp')
+    BRepTools.Write_s(shape.wrapped, str(brep))
+    doc = f"""<?xml version='1.0' encoding='utf-8'?>
+<Document SchemaVersion="4" ProgramVersion="1.0" FileVersion="1">
+    <Properties Count="1">
+        <Property name="Label" type="App::PropertyString"><String value="{label}"/></Property>
+    </Properties>
+    <Objects Count="1" Dependencies="1">
+        <Object type="Part::Feature" name="Plate" id="1" />
+    </Objects>
+    <ObjectData Count="1">
+        <Object name="Plate">
+            <Properties Count="2">
+                <Property name="Label" type="App::PropertyString"><String value="{label}"/></Property>
+                <Property name="Shape" type="Part::PropertyPartShape"><Part file="PartShape.brp"/></Property>
+            </Properties>
+        </Object>
+    </ObjectData>
+</Document>
+"""
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('Document.xml', doc)
+        z.write(brep, 'PartShape.brp')
+    brep.unlink()
+
+
+if __name__ == '__main__':
+    out = Path(__file__).with_name('mcm_outline_check')
+    n_pins = len(pins())
+    assert n_pins == 108, n_pins   # A 31 + B 24 + C 22 + E 31, as in the connector tables
+    model = plate()
+    shape = model.val()
+    cq.exporters.export(model, str(out.with_suffix('.step')))
+    cq.exporters.export(model, str(out.with_suffix('.stl')), tolerance=0.01, angularTolerance=0.1)
+    cq.exporters.export(model, str(out.with_suffix('.3mf')), tolerance=0.01, angularTolerance=0.1)
+    cq.exporters.export(model, str(out.with_suffix('.svg')),
+                        opt={'projectionDir': (0, 0, 1), 'showHidden': False, 'width': 900, 'height': 900})
+    write_fcstd(shape, out.with_suffix('.FCStd'), 'MCM outline check')
+    print(f'{n_pins} pins, volume {shape.Volume():.0f} mm3, valid {shape.isValid()}')
