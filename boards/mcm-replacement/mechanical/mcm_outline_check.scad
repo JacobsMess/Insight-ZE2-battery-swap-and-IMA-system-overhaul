@@ -12,11 +12,10 @@ L      = 150;      // front to back
 
 // --- outline cut-outs: [x0, y0, x1, y1] rectangles removed from the board -------------------------
 // Ends scaled off the sketch (2026-12-06) between the dimensioned holes. The sketch puts the 5 x 1 step at the
-// front-left corner. N2 sits between the H5 and H6 tabs, which are 44.5 apart, so it comes out ~32 long, not the
-// 46 first measured: one of the two is off.
+// front-left corner. N2 is J's caliper figure: 46 long, starting 75.5 from the connector edge.
 CUTS = [
   [0,     0,      1,     5    ],  // N1 front-left step, 5 x 1
-  [W - 6, 83,     W,     115  ],  // N2 right side notch, 6 deep: from the H5 tab to the H6 tab (sketch)
+  [W - 6, 75.5,   W,     121.5],  // N2 right side notch, 46 x 6 (calipers)
   [W - 6, L - 8,  W,     L    ],  // N3 back-right corner, 8 x 6
   [0,     L - 8,  6,     L    ],  // N4 back-left corner, 8 x 6
   [0,     35.5,   1,     77.5 ],  // N5 left, 42 x 1, between H1 and H2 (sketch)
@@ -30,9 +29,9 @@ HOLES = [
   ["H1", 4,     27.5 ],   // left: 27.5 from the connector edge
   ["H2", 4,     83.5 ],   // left: +56
   ["H3", 4,     133.5],   // left: +50 (sketch figure partly overwritten: 50 or 53)
-  ["H4", W - 4, 15   ],   // right: 150 - 26.5 - 44.5 - 64
-  ["H5", W - 4, 79   ],   // right: +64
-  ["H6", W - 4, 123.5],   // right: +44.5, 26.5 from the back edge
+  ["H4", W - 4, 27.5 ],   // right: 27.5 from the connector edge (calipers)
+  ["H5", W - 4, 72   ],   // right: H4 + 44.5 (sketch), just short of N2
+  ["H6", W - 4, 136  ],   // right: H5 + 64 (calipers)
   ["H7", 65,    L - 4],   // back edge: 65 from the left edge
 ];
 
@@ -40,13 +39,21 @@ HOLES = [
 SCREW_D = 3.5;
 SCREWS = [["S1", 24, 6], ["S2", 69, 6], ["S3", 134, 6]];   // sketch: 24 / 45 / 65 from the left, 6 in
 
-PITCH  = 2.54;
-PIN_X0 = 1.06;                      // x of grid column 0
+// Pins, from solder-side photos with the ruler along the pins (2026-12-06), checked against S1-S3.
+// Four connectors in one shell, three rows each. Positions are in units of the pin pitch P from each group's
+// row-2 first pin. Row 3 of A, B and E has wider spacing (~1.24 P) than rows 1-2: that is what the photos show.
+PITCH  = 2.45;                      // measured 2.41-2.48: check with calipers over A row 2 (11 P)
 PIN_D  = 1.6;                       // clearance over ~0.64 mm square pins
-ROW_Y  = [10.7, 10.7 + PITCH, 10.7 + 2 * PITCH];   // row 1 seen in the photo; rows 2-3 assumed
-// grid columns with a pin in row 1 (from the underside photo); gaps are empty positions
-COLS = [3,4,5,6,7,9,10,12,13,14, 24,25,27,28,29,30,31, 34,35,36,37,38,40,41,42,
-        44,45,46,47,48,50,51,53,54,55];
+ROW_Y  = [10.7, 14.5, 18.2];        // row 1 nearest the connector edge
+ROW3_AE = [0.12, 1.35, 3.57, 4.82, 6.05, 7.31, 8.55, 9.78, 10.96];
+FULL12  = [0:11];
+// [name, x of row-2 first pin, row1, row2, row3]
+GROUPS = [
+  ["A 31", 12.8,  [0,1,2,3,4,6,7,9,10,11], FULL12,     ROW3_AE],
+  ["C 22", 64.35, [0,1,3,4,5,6,7],         [0:7],      [0,1,2,3,4,6,7]],
+  ["B 24", 88.4,  [0,1,2,3,4,6,7,8],       [0:8],      [0, 1.13, 3.27, 4.45, 5.74, 6.92, 8.02]],
+  ["E 31", 114.4, [0,1,2,3,4,6,7,9,10,11], FULL12,     ROW3_AE],
+];
 
 function Y(y) = L - y;
 
@@ -59,17 +66,17 @@ difference() {
   for (c = CUTS) translate([c[0], Y(c[3]), -1]) cube([c[2] - c[0], c[3] - c[1], T + 2]);
   for (h = HOLES)  translate([h[1], Y(h[2]), -1]) cylinder(d = HOLE_D,  h = T + 2, $fn = 40);
   for (s = SCREWS) translate([s[1], Y(s[2]), -1]) cylinder(d = SCREW_D, h = T + 2, $fn = 40);
-  for (r = [0 : len(ROW_Y) - 1], c = COLS)
-    translate([PIN_X0 + c * PITCH, Y(ROW_Y[r]), -1]) cylinder(d = PIN_D, h = T + 2, $fn = 16);
+  for (g = GROUPS, r = [0 : 2], c = g[2 + r])
+    translate([g[1] + c * PITCH, Y(ROW_Y[r]), -1]) cylinder(d = PIN_D, h = T + 2, $fn = 16);
 
   // labels: holes, screws, cut-outs, pin columns every 5, orientation
   for (h = HOLES)  label(h[0], h[1] + (h[2] < 20 ? 0 : h[1] < W / 2 ? 7 : -7), h[2] + (h[2] < 20 ? 6 : 0));
   for (s = SCREWS) label(s[0], s[1] + 5.5, s[2]);
   for (i = [0 : len(CUTS) - 1]) let(c = CUTS[i])
     label(CUT_NAMES[i], (c[0] < W / 2 ? c[2] + 5 : c[0] - 5), (c[1] + c[3]) / 2);
-  for (c = [0 : 5 : 55]) label(str(c), PIN_X0 + c * PITCH, ROW_Y[2] + 4, 1.8);
+  for (g = GROUPS) label(g[0], g[1] + 5 * PITCH, ROW_Y[2] + 4, 2.2);
   label("CONNECTOR EDGE  /  COMPONENT SIDE UP", W / 2, 27, 3.5);
-  label("MCM outline check v3 (sketch + photos)", W / 2, 75, 4);
+  label("MCM outline check v4 (calipers + photos)", W / 2, 75, 4);
   // 50 mm scale bar for checking print scaling
   translate([W / 2 - 25, Y(85), T - ENGR]) cube([50, 1, ENGR + 0.01]);
   for (t = [0 : 10 : 50]) translate([W / 2 - 25 + t - 0.3, Y(85) - 2, T - ENGR]) cube([0.6, 3, ENGR + 0.01]);
