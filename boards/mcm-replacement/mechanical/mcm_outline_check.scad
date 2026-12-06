@@ -34,15 +34,14 @@ HOLES = [
 
 // --- connector: screws from the solder side, and pins ---------------------------------------------
 SCREW_D = 3.5;
-SCREWS = [["S1", 22.0, 5.9], ["S2", 67.6, 5.9], ["S3", 133.9, 5.9]];
+SCREWS = [["S1", 19.1, 5.9], ["S2", 85.4, 5.9], ["S3", 131.0, 5.9]];
 
 PITCH  = 2.54;
-PIN_X0 = 1.06;                      // x of grid column 0
+PIN_X0 = 2.08;                      // x of grid column 0
 PIN_D  = 1.6;                       // clearance over ~0.64 mm square pins
 ROW_Y  = [10.7, 10.7 + PITCH, 10.7 + 2 * PITCH];   // row 1 seen in the photo; rows 2-3 assumed
 // grid columns with a pin in row 1 (from the underside photo); gaps are empty positions
-COLS = [3,4,5,6,7,9,10,12,13,14, 24,25,27,28,29,30,31, 34,35,36,37,38,40,41,42,
-        44,45,46,47,48,50,51,53,54,55];
+COLS = [4, 5, 6, 8, 9, 11, 12, 13, 14, 15, 17, 18, 19, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 34, 35, 45, 46, 47, 49, 50, 52, 53, 54, 55, 56];
 
 function Y(y) = L - y;
 
@@ -65,7 +64,7 @@ difference() {
     label(CUT_NAMES[i], (c[0] < W / 2 ? c[2] + 5 : c[0] - 5), (c[1] + c[3]) / 2);
   for (c = [0 : 5 : 55]) label(str(c), PIN_X0 + c * PITCH, ROW_Y[2] + 4, 1.8);
   label("CONNECTOR EDGE  /  COMPONENT SIDE UP", W / 2, 27, 3.5);
-  label("MCM outline check v1 (from photos)", W / 2, 75, 4);
+  label("MCM outline check v2 (from photos)", W / 2, 75, 4);
   // 50 mm scale bar for checking print scaling
   translate([W / 2 - 25, Y(85), T - ENGR]) cube([50, 1, ENGR + 0.01]);
   for (t = [0 : 10 : 50]) translate([W / 2 - 25 + t - 0.3, Y(85) - 2, T - ENGR]) cube([0.6, 3, ENGR + 0.01]);
