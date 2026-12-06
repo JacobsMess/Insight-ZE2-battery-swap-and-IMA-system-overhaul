@@ -11,15 +11,16 @@ W      = 153;      // along the connector edge
 L      = 150;      // front to back
 
 // --- outline cut-outs: [x0, y0, x1, y1] rectangles removed from the board -------------------------
-// Sketch 2026-12-06 puts the 5 x 1 step at the front-left corner. N2 sits between the H5 and H6 tabs: the
-// holes are 44.5 apart, so the notch is ~35 long, not the 46 first measured (see README / TODO).
+// Ends scaled off the sketch (2026-12-06) between the dimensioned holes. The sketch puts the 5 x 1 step at the
+// front-left corner. N2 sits between the H5 and H6 tabs, which are 44.5 apart, so it comes out ~32 long, not the
+// 46 first measured: one of the two is off.
 CUTS = [
   [0,     0,      1,     5    ],  // N1 front-left step, 5 x 1
-  [W - 6, 83.5,   W,     119  ],  // N2 right side notch, 6 deep, between the H5 and H6 tabs
+  [W - 6, 83,     W,     115  ],  // N2 right side notch, 6 deep: from the H5 tab to the H6 tab (sketch)
   [W - 6, L - 8,  W,     L    ],  // N3 back-right corner, 8 x 6
   [0,     L - 8,  6,     L    ],  // N4 back-left corner, 8 x 6
-  [0,     34.5,   1,     76.5 ],  // N5 left, 42 x 1, between H1 and H2
-  [0,     91,     1,     126  ],  // N6 left, 35 x 1, between H2 and H3
+  [0,     35.5,   1,     77.5 ],  // N5 left, 42 x 1, between H1 and H2 (sketch)
+  [0,     91,     1,     126  ],  // N6 left, 35 x 1, between H2 and H3 (sketch)
 ];
 CUT_NAMES = ["N1", "N2", "N3", "N4", "N5", "N6"];
 
