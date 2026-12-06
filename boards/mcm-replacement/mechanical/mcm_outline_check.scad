@@ -39,20 +39,22 @@ HOLES = [
 SCREW_D = 3.5;
 SCREWS = [["S1", 24, 6], ["S2", 69, 6], ["S3", 134, 6]];   // sketch: 24 / 45 / 65 from the left, 6 in
 
-// Pins, from solder-side photos with the ruler along the pins (2026-12-06), checked against S1-S3.
-// Four connectors in one shell, three rows each. Positions are in units of the pin pitch P from each group's
-// row-2 first pin. Row 3 of A, B and E has wider spacing (~1.24 P) than rows 1-2: that is what the photos show.
-PITCH  = 2.45;                      // measured 2.41-2.48: check with calipers over A row 2 (11 P)
+// Pins: row patterns from the solder-side photos (2026-12-06); group positions and pitch from calipers:
+// row 2 of A spans 27.5 (11 P), row-2 ends nearest the right edge (component side) at 10.7 / 44 / 70.5 / 113
+// for A / B / C / E, and A's 7-pin row-3 run spans 18.8. Order right to left A, B, C, E (31, 24, 22, 31 pins,
+// matching the connector tables). Positions in units of P from each group's leftmost row-2 pin.
+PITCH  = 2.5;
 PIN_D  = 1.6;                       // clearance over ~0.64 mm square pins
 ROW_Y  = [10.7, 14.5, 18.2];        // row 1 nearest the connector edge
-ROW3_AE = [0.12, 1.35, 3.57, 4.82, 6.05, 7.31, 8.55, 9.78, 10.96];
+W3 = 18.8 / 6 / PITCH;              // wide row-3 spacing, in P
+ROW3_AE = concat([0.12, 1.35], [for (i = [6 : -1 : 0]) 10.96 - i * W3]);
 FULL12  = [0:11];
-// [name, x of row-2 first pin, row1, row2, row3]
+// [name, x of leftmost row-2 pin, row1, row2, row3]  (x = W - caliper figure - row-2 span)
 GROUPS = [
-  ["A 31", 12.8,  [0,1,2,3,4,6,7,9,10,11], FULL12,     ROW3_AE],
-  ["C 22", 64.35, [0,1,3,4,5,6,7],         [0:7],      [0,1,2,3,4,6,7]],
-  ["B 24", 88.4,  [0,1,2,3,4,6,7,8],       [0:8],      [0, 1.13, 3.27, 4.45, 5.74, 6.92, 8.02]],
-  ["E 31", 114.4, [0,1,2,3,4,6,7,9,10,11], FULL12,     ROW3_AE],
+  ["E 31", W - 113  - 11 * PITCH, [0,1,2,3,4,6,7,9,10,11], FULL12, ROW3_AE],
+  ["C 22", W - 70.5 - 7  * PITCH, [0,1,3,4,5,6,7],         [0:7],  [0,1,2,3,4,6,7]],
+  ["B 24", W - 44   - 8  * PITCH, [0,1,2,3,4,6,7,8],       [0:8],  [0, 1.13, 3.27, 4.45, 5.74, 6.92, 8.02]],
+  ["A 31", W - 10.7 - 11 * PITCH, [0,1,2,3,4,6,7,9,10,11], FULL12, ROW3_AE],
 ];
 
 function Y(y) = L - y;
@@ -76,7 +78,7 @@ difference() {
     label(CUT_NAMES[i], (c[0] < W / 2 ? c[2] + 5 : c[0] - 5), (c[1] + c[3]) / 2);
   for (g = GROUPS) label(g[0], g[1] + 5 * PITCH, ROW_Y[2] + 4, 2.2);
   label("CONNECTOR EDGE  /  COMPONENT SIDE UP", W / 2, 27, 3.5);
-  label("MCM outline check v4 (calipers + photos)", W / 2, 75, 4);
+  label("MCM outline check v5 (calipers + photos)", W / 2, 75, 4);
   // 50 mm scale bar for checking print scaling
   translate([W / 2 - 25, Y(85), T - ENGR]) cube([50, 1, ENGR + 0.01]);
   for (t = [0 : 10 : 50]) translate([W / 2 - 25 + t - 0.3, Y(85) - 2, T - ENGR]) cube([0.6, 3, ENGR + 0.01]);
