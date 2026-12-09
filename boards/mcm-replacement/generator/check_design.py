@@ -34,7 +34,7 @@ for v in ('stm32', 'esp32'):
     d = design.build(v)
     probs = []
     for p in d.parts:
-        sym = symlib.get(p['lib'], [design.ESP_LIB])
+        sym = symlib.get(p['lib'], design.LIBS)
         for pin in symlib.pins(sym):
             if pin['type'] in ('power_in',) and not p['pins'].get(pin['num']):
                 probs.append(f"{p['ref']} {p['value']} power pin {pin['num']} {pin['name']} unconnected")
