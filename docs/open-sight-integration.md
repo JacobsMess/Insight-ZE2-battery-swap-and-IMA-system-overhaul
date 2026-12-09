@@ -9,9 +9,11 @@
 | No battery spoofing | **Yes** | Captur BMS on the private bus, with real limits. The board computes SOC and allowances from real data. |
 | Fans and pumps, contactors, run-on | **Yes** | The board's own outputs. |
 | **More EV cruise availability** | **Yes, the biggest win** | The PCM allows EV cruise only in SOC band 4 (≥50 % entry, <45 % exit). B reports a *mapped* SOC on `0x231`/`0x307`, holding the reported value in band 4 across most of the Captur's real window. 34S2P has about twice the NiMH's amp-hours, so there's real energy behind it. |
-| **Longer EV cruise episodes** | **Not directly** | The PCM ends EV cruise on rising driver demand. Fuel cut is its decision (`0x17D` D3 bit 0), and it exits with 9–47 Nm of headroom still available. So reporting a bigger `0x141` maximum doesn't hold it on its own. Only test can show whether the threshold scales with `0x141` max. A PCM recalibration is the only certain lever. |
-| More assist and regen | **Partly** | B sets `0x141` max/min from BMS and motor limits. The PCM clamps its `0x115` request to them. Whether the PCM's assist maps then ask for more is untested. Hardware bounds are the motor, MPI current and thermal limits, and the ~170 V ceiling. |
-| Torque beyond what the PCM requests | **Possible, but caution** | e.g. a gain on the request in EV cruise, which lowers pedal demand and so delays the exit. **The CVT reads `0x141` and `0x179` to set belt clamping**, so actual torque must be reported truthfully. A mismatch between request and actual may set a PCM fault. Bench and road testing only, with a small cap. |
+| **Longer EV cruise episodes** | **Not from the MCM side** | The PCM exits EV cruise when rpm drops to an **rpm floor** of about target idle + 100 (minimum 1000/950, cal `0xDE7C`); see the [J-series findings](../analysis/firmware-j-series/). Other permits: rpm < 3200, a possible speed ≥ 30/25 km/h, and motor target > 0. None of these come from the MCM. The lever is a **PCM calibration change**: lower the floor. That needs a reflash, with a spare PCM to work on. |
+| More assist and regen | **Partly** | The PCM's request = min(its own assist map, `0x261` B0B1, `0x141` B0B1). Regen is the same with B2B3 (verified, `0x8219C`). So B can lower the request but can only raise it up to the PCM's own maps. Beyond that, B adds torque itself (next row) or the PCM maps are recalibrated. Hardware bounds are the motor, MPI current and thermal limits, and the ~170 V ceiling. |
+| Torque beyond what the PCM requests | **Possible, but caution** | e.g. a gain on the request in EV cruise, which lowers pedal demand and so delays the exit. **The CVT sizes belt clamping from the larger of the `0x141` actual and the `0x115` request, plus a margin**, so actual torque must be reported truthfully. Peter's IMAC&C does a cruder version on CR-Z and G2 Insight. On an HCH2, injecting torque during cruise kept the engine in fuel cut. Bench and road testing only, with a small cap. |
+
+**Architecture note (verified):** inside the stock MCM the BECM is the I-CAN gateway; the DMCM talks to it over a 60-byte UART frame. A *BECM-only* replacement that keeps the Honda DMCM is now a credible stage 1 (see below).
 
 **Bottom line.** B is the right end state for J's goals. Its EV-cruise gain comes from SOC mapping, which is the same lever the cheap MITM tests. Run that test before ordering boards: it validates the strategy B depends on.
 
@@ -24,7 +26,7 @@
 | `0x111` | 10 ms | Motor rpm (from OI), DC-link V × 0.01, D6 0x88 running / 0x84 engine stopped |
 | `0x141` | 10 ms | Max/min available and actual torque × 0.02 Nm. Max/min are derived from BMS discharge/charge power ÷ speed, motor and MPI limits, then ramp-limited. Actual is OI's measured torque estimate, always truthful. D7 status bits: copy stock until the fault bits are mapped. |
 | `0x169` | 10 ms | Battery power s16 W (real), D3–D6 mirror `0x179` |
-| `0x179` | 10 ms | **Unknown meaning, read by the CVT.** Replay the stock pattern until decoded. Decode is a must-do item. |
+| `0x179` | 10 ms | **BECM power limits**: B0B1/B2B3 charge/discharge allowance, s16 W (verified in BECM, matches HCH2). The PCM caps it with `0x169` B4B5 at 13,000, and needs it above 2000/1500 to permit assist. The J-series CVT needs B2B3 ≥ 1500. Send the real BMS limits. |
 | `0x231` | 40 ms | Mapped SOC × 0.01 % in D3D4. D5D6 unknown (0–600): replay. |
 | `0x261` | 40 ms | ±100 Nm constant in all logs. Keep constant. |
 | `0x307` | 100 ms | Temp-like D2 (from the BMS), mapped SOC copy in D3D4 |
@@ -32,6 +34,8 @@
 **F-CAN.** `0x143` (constant) and `0x166` (temp-like) are received by the PCM. The MCM-unplugged capture confirms whether anything else is needed.
 
 **Diagnostics.** HDS UDS responses are optional. Without them HDS just shows the IMA as not responding.
+
+**Timeouts.** After 20 bad frames or a timeout, the PCM latches all MCM values to zero until the next key cycle. Never stop transmitting while the key is on.
 
 **Inputs to honour.** `0x115` mode (0x21 restart, 0x22 stopped, 0x23 auto-stop, 0x40 drive) and the torque request. `0x17D` fuel cut and rpm. `0x173` D1 bit 6, which gives 0.34 s warning of an EV exit and so time to pre-ramp torque.
 
@@ -78,6 +82,15 @@ What this means here:
 - **The G1 voltage results don't carry over to the ZE2 MPI.** It has different film capacitors and a different DC-DC. The ~170 V ceiling stands until Peter's G2 pack voltage is known.
 - The forum pages block automated reading, so the ZE2 and CR-Z threads still need to be read in full.
 
+## Staged route: BECM replacement first (new, 9 Dec)
+
+The J-series analysis shows the DMCM gets everything over the BECM's UART link: torque request, fuel cut, `0x318`, and the allowances. A board that replaces only the BECM would:
+- **keep Honda's motor control, resolver handling and DC-DC**, so no FOC, gate-drive or IMA-cranking work;
+- talk to the Captur BMS, send real allowances to the DMCM, own all seven I-CAN frames and the SOC mapping, and drive the fans and pumps;
+- still be capped at the DMCM table (10 kW assist, −14 kW regen at ≥134.4 V).
+
+It needs the 60-byte link decoded on the bench (baud is about 313 kbps, not yet confirmed) and the BECM physically bypassed on the MCM board. Open-sight (full replacement) stays the route past 10 kW. Most of the BECM-replacement firmware carries straight over to it.
+
 ## Engine start, DC-DC and other MCM jobs
 
 - **IMA cranking.** Auto-stop restarts (`0x115` mode 0x21) need crank torque from the motor at 0 rpm. That needs a good resolver offset (read from HDS) and tuned OI start-up current. Until it's proven, keep auto-stop disabled by reporting low SOC during the stop request. Cold starts use the 12 V starter if the car has one. Confirm this in the ETM.
@@ -98,7 +111,7 @@ Rules: never command torque that the PCM hasn't requested beyond a configured ca
 
 1. **SOC MITM test** (existing logger hardware). Fixed 40/60/75 % on `0x231`/`0x307`, plus an inflated `0x141` max. Proves the levers before money is spent.
 2. **MCM-unplugged capture and key-on/off capture** (both buses). Gives the PCM's reaction, the F-CAN frames and the start-up handshake.
-3. **Decode `0x179`, `0x231` D5D6 and the `0x141` D7 status bits.** Pulling sensors on the donor MCM on the bench produces the fault patterns.
+3. **Logic-analyse the BECM↔DMCM UART (60-byte frame) and the helper-chip SIO0 link on the donor MCM**; confirm `0x179` limits (done in firmware), `0x231` D5D6 and the `0x141` status bits. Pulling sensors on the donor MCM on the bench produces the fault patterns.
 4. **SCIMD/SCIDM DC-DC serial** (logic analyser on the car, MCM connected).
 5. **Bench measurements** from [`measurements.md`](measurements.md): outline, gate inputs, contactors, resolver pairing, IPUA.
 6. **Resolver offset from HDS**, plus motor parameters (pole pairs, Ld/Lq, flux) for OI.

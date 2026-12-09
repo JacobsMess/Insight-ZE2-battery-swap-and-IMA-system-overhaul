@@ -36,6 +36,7 @@ stays as the reference design and fallback, and option C as the route to more vo
 |---|---|
 | [`analysis/drive-logs-2026-12-01`](analysis/drive-logs-2026-12-01) | IMA-CAN and F-CAN drive logs synced to HDS video and narration; every ID decoded, DBC files for SavvyCAN; the 7 IMA-CAN frames the MCM sends |
 | [`analysis/pcm-firmware`](analysis/pcm-firmware) | PCM/CVT firmware CAN tables, SOC bands gating EV cruise, EV-exit sequence from raw logs, MITM and MCM-recal assessment |
+| [`analysis/firmware-j-series`](analysis/firmware-j-series) | JDM J-series PCM/CVT/DMCM/BECM firmware: BECM is the I-CAN gateway, `0x179` = BECM power limits, PCM torque clamp, EV rpm floor, CVT clamp torque; Peter Perkins' IMAC&C and HCH2 cross-check |
 | [`analysis/ima-firmware`](analysis/ima-firmware) | firmware comparisons and target Program IDs, measured assist envelope, electric-cruise findings and stock-MCM pack integration |
 | [`tools/insight-can-logger`](tools/insight-can-logger) | ESP32VWMITM firmware that logs F-CAN and IMA-CAN together, listen-only, and streams to SavvyCAN over Wi-Fi |
 | [`docs/route-recommendation.md`](docs/route-recommendation.md) | 9 Dec comparison of all routes against the firmware findings and the ~170 V MPI ceiling; recommends the stock MCM with a pack-input spoof and `0x231` SOC MITM |

@@ -5,6 +5,8 @@
 - Your repo's 1 Dec synced CSVs, `events.csv` and `id_map.md`.
 - `jamiejones85/honda-ima-reference`.
 
+> **Correction (9 Dec, later):** the J-series analysis ([../firmware-j-series](../firmware-j-series/)) shows the EV exit is an **rpm floor** of about target idle + 100 rpm (cal `0xDE7C`), not rising demand. The 1117–1157 rpm exits sit on that floor; the higher-rpm episodes didn't exit because it is a floor, not a ceiling. `0x173` D1 bit 6 is the fuel-cut state-transition flag.
+
 Addresses below refer to `37805-RBJ-3090` (PGM-FI) and `37806-RBJ-3090` (CVT) unless stated. Scripts are in this folder (`rwd.py` decrypts, `mbx2.py` traces CAN mailbox setup, `xref.py` finds RAM references, `dis.py` disassembles SH).
 
 ## 1. Verification
