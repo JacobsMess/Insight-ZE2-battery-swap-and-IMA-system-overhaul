@@ -1,6 +1,6 @@
 import sys
 import pandas as pd, numpy as np
-G=pd.read_pickle('sys.argv[1]')
+G=pd.read_pickle(sys.argv[1])
 fc=G.fc.values; t=G.t.values
 # EV episodes: fc=1 and treq>2 and rpm>500 for >=0.5s
 ev=(fc==1)&(G.treq.values>2)&(G.rpm.values>500)

@@ -1,6 +1,6 @@
 import sys
 import pandas as pd, numpy as np
-f=pd.read_pickle('sys.argv[1]')
+f=pd.read_pickle(sys.argv[1])
 f=f[~f.ext]
 grid=np.arange(0,f.t.max(),0.01)
 out={'t':grid}
@@ -18,4 +18,4 @@ G['V']=(G['111_D3']*256+G['111_D4'])*0.01; G['soc']=(G['231_D3']*256+G['231_D4']
 G['pw']=s16('169_D1','169_D2'); G['e12A']=s16('12F_D1','12F_D2'); G['e12B']=s16('12F_D3','12F_D4')
 G['b179a']=s16('179_D1','179_D2'); G['b179b']=s16('179_D3','179_D4')
 G['c13d']=s16('13D_D1','13D_D2'); G['gear']=G['13D_D5']//32
-G.to_pickle('sys.argv[2]'); print(G.shape)
+G.to_pickle(sys.argv[2]); print(G.shape)
