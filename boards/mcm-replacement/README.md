@@ -36,6 +36,13 @@ the generator as of commit `a58d6e0`) and only get part-number, silkscreen and B
 The two built-in boards are generated from one netlist ([`generator/design.py`](generator/design.py)), so they
 can't drift apart.
 
+> **v0.3 direction (9 Dec 2026): socketed STM32 is the target.** `design.build('socket')` is the STM32G474 VCU with
+> the OI mini mainboard on two 1x20 headers. Battery temperature inputs TB2/TB3 and the ISOCF fine-range current
+> input are gone, because the Captur BMS reports pack temperatures and ISOC is enough. TB1 is now the motor-casing NTC.
+> The remaining 17 solder jumpers resolve from `BENCH` in `design.py` after the bench tests in
+> [`docs/bench-tests-v0.3.md`](../../docs/bench-tests-v0.3.md): 234 parts drop to 185 (push-pull gates) or 203 (open-collector).
+> No v0.3 fab files until those readings and the measured connectors/outline are in.
+
 > **Pending layout (v0.3).** `design.py` already carries the forum rail fixes and two basic-part swaps (22 uF 1206
 > on 5 V, red KT-0603R LEDs), but the routed v0.2 files in `stm32/` and `esp32/` predate them. They will be laid
 > out together with the solder-jumper cuts once the MCM's gate, CAN, SCIMD and IPUA interfaces are measured, so

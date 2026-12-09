@@ -1,8 +1,13 @@
 """Single source of truth for the ZE2 MCM replacement board.
 
 build(variant) returns a Design with parts (symbol, footprint, value, MPN,
-sheet, pin->net) for variant 'stm32' or 'esp32'. Both the schematic and the PCB
-are generated from this, so they cannot drift apart.
+sheet, pin->net) for variant 'socket' (v0.3 target: STM32G474 VCU + OI mini mainboard on two
+1x20 headers), 'stm32' or 'esp32' (OI circuit built in, v0.2 line). The schematic
+and the PCB are generated from this, so they cannot drift apart.
+
+v0.3: BENCH holds the answers from the donor-IPU bench tests
+(docs/bench-tests-v0.3.md). Each None keeps the solder-jumper option for that
+unknown; setting it removes the jumper and the unused circuit.
 """
 from collections import defaultdict
 import symlib
@@ -34,7 +39,27 @@ FP = dict(
     SOIC8='Package_SO:SOIC-8_3.9x4.9mm_P1.27mm', SOIC14='Package_SO:SOIC-14_3.9x8.7mm_P1.27mm',
     SOT363='Package_TO_SOT_SMD:SOT-363_SC-70-6', SOT23_6='Package_TO_SOT_SMD:SOT-23-6',
     SOT23_3='Package_TO_SOT_SMD:SOT-23', LQFP64='Package_QFP:LQFP-64_10x10mm_P0.5mm',
+    HDR20='Connector_PinSocket_2.54mm:PinSocket_1x20_P2.54mm_Vertical',
 )
+
+# Bench-test answers (docs/bench-tests-v0.3.md). None = unknown: keep the jumper option.
+BENCH = dict(
+    gate=None,          # T1: 'pp' (MPI gate inputs are logic/opto driven high) or 'oc' (open-collector to a pull-up)
+    gate_pu=None,       # T1: '5V' or '12V' pull-up rail, only if gate == 'oc'
+    ima_term=None,      # T2: True if the MCM end of IMA-CAN must carry 120R (harness reads ~120R with MCM unplugged)
+    fcan_term=None,     # T2: True if the MCM terminated F-CAN (expected False: mid-bus node)
+    scimd_pu=None,      # T3: True if SCIMD needs our 1k pull-up to 12 V (DC-DC input is open-collector-driven)
+    ipua_pu=None,       # T4: True if IPUA is open-collector at the MPI and needs our 4k7 pull-up to 5 V
+    resolver=None,      # T5: {'S1': 'MINI_ENCA', 'S2': 'MINI_ENCB', 'S3': 'RES_BIAS', 'S4': 'RES_BIAS'} once paired
+)
+
+# OI mini mainboard headers JP1/JP2 (socket variant), from the v0.1 socketed board
+MINI_JP1 = {1: 'PCAN_H', 2: 'PCAN_L', 3: 'MINI_RX', 4: 'MINI_TX', 5: None, 6: 'G_UH', 7: 'G_UL',
+            8: 'G_VH', 9: 'G_VL', 10: 'G_WH', 11: 'G_WL', 12: 'RES_R2', 13: 'RES_R1',
+            14: 'MINI_ENCA', 15: 'MINI_ENCB', 16: 'RES_BIAS', 17: 'MINI_TMPHS', 18: 'MINI_UDC',
+            19: 'IUPH', 20: 'IVPH'}
+MINI_JP2 = {1: 'GND', 2: 'MINI12', 3: 'MINI_VCC', 9: 'MINI_EMCY', 13: 'GND', 14: 'MINI_MTEMP',
+            17: 'MINI_ERR_RAW'}
 
 # MCM harness connectors: KiCad placeholder footprints (2.54 mm 2-row) until the
 # real Honda headers are measured. MCM pin numbers map 1:1 to placeholder pads.
@@ -61,14 +86,14 @@ MCM_PINS = {
           6: ('PRE', 'PRE_OUT', 'Precharge (bypass) contactor drive, high-side'),
           7: ('NFAN', None, 'IPU fan signal (~5 V key-on) - left open, verify'),
           8: ('S1', 'RES_S1', 'Resolver winding'), 9: ('S3', 'RES_S3', 'Resolver winding'),
-          10: ('SGISOC', 'GND', 'Current sensor ground'), 12: ('ISOCF', 'ISOCF', 'Battery current sensor (fine range)'),
-          13: ('TBATT2', 'TB2', 'Spare temperature / analogue in'),
+          10: ('SGISOC', 'GND', 'Current sensor ground'), 12: ('ISOCF', None, 'Battery current sensor fine range: unused (v0.3)'),
+          13: ('TBATT2', None, 'Unused (NiMH pack temperature)'),
           14: ('CNT', 'CNT_OUT', 'Main contactor drive, high-side'),
           15: ('CNTPG', 'GND', 'Contactor power ground'),
           17: ('S2', 'RES_S2', 'Resolver winding'), 18: ('S4', 'RES_S4', 'Resolver winding'),
           19: ('SGTB', 'GND', 'Temperature sensor ground'),
-          20: ('TBATT1', 'TB1', 'Spare temperature / analogue in'),
-          21: ('TBATT3', 'TB3', 'Spare temperature / analogue in'),
+          20: ('TBATT1', 'TB1', 'Motor casing NTC (v0.3)'),
+          21: ('TBATT3', None, 'Unused (NiMH pack temperature)'),
           24: ('VCCISOC', 'VSENS_ISOC', 'Current sensor 5 V supply')},
     'C': {1: ('VCCIU', 'VSENS_U', 'U-phase sensor 5 V'), 2: ('IUPH', 'IUPH', 'U-phase current'),
           3: ('SGIU', 'GND', 'U-phase sensor ground'), 6: ('WH', 'MPI_WH', 'W high gate'),
@@ -116,8 +141,8 @@ STM32_MAP = {
     'PB12': 'FCAN_RXD', 'PB13': 'FCAN_TXD',        # FDCAN2
     'PA8': 'PCAN_RXD', 'PA15': 'PCAN_TXD',         # FDCAN3
     'PA4': 'DAC_UDC', 'PA5': 'DAC_TMPHS', 'PA6': 'DAC_MTEMP',   # DAC1_OUT1/2, DAC2_OUT1
-    'PC0': 'IW_ADC', 'PC1': 'ISOC_ADC', 'PC2': 'ISOCF_ADC', 'PC3': 'TB1_ADC',
-    'PA1': 'TB2_ADC', 'PB0': 'TB3_ADC', 'PB1': 'V12_SNS', 'PB2': 'SPAI_ADC',
+    'PC0': 'IW_ADC', 'PC1': 'ISOC_ADC', 'PC3': 'TB1_ADC',
+    'PB1': 'V12_SNS', 'PB2': 'SPAI_ADC',
     'PA0': 'IPUA_IN',                              # TIM2_CH1 capture
     'PA2': 'DBG_TX', 'PA3': 'DBG_RX',              # USART2
     'PB10': 'SCI_TX', 'PB11': 'SCI_RX',            # USART3
@@ -141,8 +166,8 @@ TCA_MAP = {'P00': 'CNT_EN', 'P01': 'PRE_EN', 'P02': 'MINI_PWR_EN', 'P03': 'BMS_P
            'P04': 'IGHLD_EN', 'P05': 'IGHLD2_EN', 'P06': 'GATE_EN', 'P07': 'EMCY_EN',
            'P10': 'LED_SINK', 'P11': 'SPIO1_MCU', 'P12': 'SPIO2_MCU', 'P13': 'IG1_SNS',
            'P14': 'IGA_SNS', 'P15': 'MINI_ERR'}
-ADS_MAP = {'CH0': 'IW_ADC', 'CH1': 'ISOC_ADC', 'CH2': 'ISOCF_ADC', 'CH3': 'TB1_ADC',
-           'CH4': 'TB2_ADC', 'CH5': 'TB3_ADC', 'CH6': 'V12_SNS', 'CH7': 'SPAI_ADC'}
+ADS_MAP = {'CH0': 'IW_ADC', 'CH1': 'ISOC_ADC', 'CH2': None, 'CH3': 'TB1_ADC',
+           'CH4': None, 'CH5': None, 'CH6': 'V12_SNS', 'CH7': 'SPAI_ADC'}
 
 
 class Design:
@@ -259,16 +284,22 @@ def drivers(d):
         d.add('Q', 'Transistor_FET:2N7002', None, '2N7002', {'G': en + '_G', 'S': 'GND', 'D': out}, s)
         if clamp:
             d.add('D', 'Device:D', FP['SOD123'], '1N4148W', {2: out, 1: 'V12'}, s)  # flyback; coil <115 mA (2N7002)
-    d.add('JP', 'Jumper:SolderJumper_2_Bridged', FP['JP2B'], 'SCIMD pull-up', {1: 'SCIMD', 2: 'SCIMD_PU'}, s)
-    d.R('SCIMD_PU', 'V12', '1k', s)
+    if BENCH['scimd_pu'] is None:
+        d.add('JP', 'Jumper:SolderJumper_2_Bridged', FP['JP2B'], 'SCIMD pull-up', {1: 'SCIMD', 2: 'SCIMD_PU'}, s)
+        d.R('SCIMD_PU', 'V12', '1k', s)
+    elif BENCH['scimd_pu']:
+        d.R('SCIMD', 'V12', '1k', s)
     # DC-DC serial RX and IPUA: NPN level shift (inverting; UART RX inverted in firmware)
     for src, dst in (('SCIDM', 'SCI_RX'), ('IPUA', 'IPUA_IN')):
         d.R(src, src + '_B', '22k', s)
         d.R(src + '_B', 'GND', '47k', s)
         d.add('Q', 'Transistor_BJT:MMBT3904', None, 'MMBT3904', {'B': src + '_B', 'E': 'GND', 'C': dst}, s)
         d.R(dst, '+3V3', '10k', s)
-    d.add('JP', 'Jumper:SolderJumper_2_Open', FP['JP2O'], 'IPUA pull-up', {1: 'IPUA', 2: 'IPUA_PU'}, s)
-    d.R('IPUA_PU', '+5V', '4k7', s)
+    if BENCH['ipua_pu'] is None:
+        d.add('JP', 'Jumper:SolderJumper_2_Open', FP['JP2O'], 'IPUA pull-up', {1: 'IPUA', 2: 'IPUA_PU'}, s)
+        d.R('IPUA_PU', '+5V', '4k7', s)
+    elif BENCH['ipua_pu']:
+        d.R('IPUA', '+5V', '4k7', s)
     # spare I/O on old tap wires
     for wire, mcu in (('SPIO1', 'SPIO1_MCU'), ('SPIO2', 'SPIO2_MCU')):
         d.R(wire, mcu, '1k', s)
@@ -276,11 +307,11 @@ def drivers(d):
     d.R('SPAI', 'SPAI_ADC', '47k', s)
     d.R('SPAI_ADC', 'GND', '10k', s)
     d.C('SPAI_ADC', 'GND', '100n', s)
-    for tb in ('TB1', 'TB2', 'TB3'):
+    for tb in ('TB1',):
         d.R(tb, tb + '_ADC', '1k', s)
         d.R(tb + '_ADC', '+3V3', '10k', s)
         d.C(tb + '_ADC', 'GND', '100n', s)
-    for src in ('ISOC', 'ISOCF'):
+    for src in ('ISOC',):
         d.R(src, src + '_ADC', '10k', s)
         d.R(src + '_ADC', 'GND', '20k', s)
         d.C(src + '_ADC', 'GND', '10n', s)
@@ -288,16 +319,22 @@ def drivers(d):
 
 def can(d):
     s = 'can'
-    for bus, term, label in (('IMA', True, 'IMA-CAN'), ('FCAN', False, 'F-CAN'), ('PCAN', True, 'Private CAN')):
+    for bus, term, label, known in (('IMA', True, 'IMA-CAN', BENCH['ima_term']),
+                                    ('FCAN', False, 'F-CAN', BENCH['fcan_term']),
+                                    ('PCAN', True, 'Private CAN', True)):
         d.add('U', 'Interface_CAN_LIN:TJA1051T-3', None, 'TJA1051T/3',
               {'TXD': bus + '_TXD', 'RXD': bus + '_RXD', 'VCC': '+5V', 'VIO': '+3V3', 'GND': 'GND',
                'CANH': bus + '_H', 'CANL': bus + '_L', 'S': 'GND'}, s, note=label)
         d.C('+5V', 'GND', '100n', s)
         d.C('+3V3', 'GND', '100n', s)
         d.add('D', 'Power_Protection:NUP2105L', None, 'NUP2105L', {1: bus + '_H', 2: bus + '_L', 3: 'GND'}, s)
-        jp = 'Jumper:SolderJumper_2_Bridged' if term else 'Jumper:SolderJumper_2_Open'
-        d.add('JP', jp, FP['JP2B' if term else 'JP2O'], f'{label} 120R term', {1: bus + '_H', 2: bus + '_TA'}, s)
-        d.R(bus + '_TA', bus + '_TM', '60R4', s)
+        if known is None:      # unknown: solder jumper, default as before
+            jp = 'Jumper:SolderJumper_2_Bridged' if term else 'Jumper:SolderJumper_2_Open'
+            d.add('JP', jp, FP['JP2B' if term else 'JP2O'], f'{label} 120R term', {1: bus + '_H', 2: bus + '_TA'}, s)
+        elif not known:        # measured: not terminated at this node
+            continue
+        ta = bus + '_TA' if known is None else bus + '_H'   # measured: fixed split termination
+        d.R(ta, bus + '_TM', '60R4', s)
         d.R(bus + '_TM', bus + '_L', '60R4', s)
         d.C(bus + '_TM', 'GND', '4n7', s)
 
@@ -315,28 +352,43 @@ def mpi(d):
     d.R('GATE_EN', 'GATE_EN_G', '100R', s)
     d.R('GATE_EN_G', 'GND', '100k', s)
     d.add('Q', 'Transistor_FET:2N7002', None, '2N7002', {'G': 'GATE_EN_G', 'S': 'GND', 'D': 'OE_N'}, s)
-    d.add('JP', 'Jumper:SolderJumper_3_Bridged12', FP['JP3'], 'Gate pull-up rail 5V/12V',
-          {1: '+5V', 2: 'GATE_PU', 3: 'V12'}, s)
+    gate, pu = BENCH['gate'], BENCH['gate_pu']
+    if gate is None:
+        d.add('JP', 'Jumper:SolderJumper_3_Bridged12', FP['JP3'], 'Gate pull-up rail 5V/12V',
+              {1: '+5V', 2: 'GATE_PU', 3: 'V12'}, s)
+    pu_net = 'GATE_PU' if gate is None else {'5V': '+5V', '12V': 'V12'}.get(pu)
     for ph in ('UH', 'UL', 'VH', 'VL', 'WH', 'WL'):
         out = 'MPI_' + ph
-        d.R('B_' + ph, 'PP_' + ph, '100R', s)
-        d.add('JP', 'Jumper:SolderJumper_2_Bridged', FP['JP2B'], 'push-pull', {1: 'PP_' + ph, 2: out}, s)
-        d.R('G_' + ph, 'OCG_' + ph, '100R', s)
-        d.R('OCG_' + ph, 'GND', '100k', s)
-        d.add('Q', 'Transistor_FET:2N7002', None, '2N7002', {'G': 'OCG_' + ph, 'S': 'GND', 'D': 'OC_' + ph}, s)
-        d.R('OC_' + ph, 'GATE_PU', '1k', s)
-        d.add('JP', 'Jumper:SolderJumper_2_Open', FP['JP2O'], 'open-collector', {1: 'OC_' + ph, 2: out}, s)
+        if gate in (None, 'pp'):     # 74HCT244 push-pull through 100R
+            pp = 'PP_' + ph if gate is None else out
+            d.R('B_' + ph, pp, '100R', s)
+            if gate is None:
+                d.add('JP', 'Jumper:SolderJumper_2_Bridged', FP['JP2B'], 'push-pull', {1: pp, 2: out}, s)
+        if gate in (None, 'oc'):     # 2N7002 open-collector to the pull-up rail
+            oc = 'OC_' + ph if gate is None else out
+            src = 'G_' + ph if gate is None else 'B_' + ph   # measured OC: drive the FET from the buffered, GATE_EN-gated signal
+            d.R(src, 'OCG_' + ph, '100R', s)
+            d.R('OCG_' + ph, 'GND', '100k', s)
+            d.add('Q', 'Transistor_FET:2N7002', None, '2N7002', {'G': 'OCG_' + ph, 'S': 'GND', 'D': oc}, s)
+            d.R(oc, pu_net, '1k', s)
+            if gate is None:
+                d.add('JP', 'Jumper:SolderJumper_2_Open', FP['JP2O'], 'open-collector', {1: oc, 2: out}, s)
         d.R(out, 'GND', '10k', s)
-        d.R(out, '+5V', '10k', s, dnp=True)
+        if gate is None:
+            d.R(out, '+5V', '10k', s, dnp=True)
     # phase current sensors: U and V go straight to the OI (it scales them itself), W to the controller
     d.R('IWPH', 'IW_ADC', '10k', s)
     d.R('IW_ADC', 'GND', '20k', s)
     d.C('IW_ADC', 'GND', '1n', s)
     # resolver: 0R links so winding pairing can be swapped
-    d.R('RES_S1', 'MINI_ENCA', '0R', s)
-    d.R('RES_S2', 'MINI_ENCB', '0R', s)
-    d.R('RES_S3', 'RES_BIAS', '0R', s)
-    d.R('RES_S4', 'RES_BIAS', '0R', s)
+    if BENCH['resolver'] is None:    # 0R links so winding pairing can be swapped
+        d.R('RES_S1', 'MINI_ENCA', '0R', s)
+        d.R('RES_S2', 'MINI_ENCB', '0R', s)
+        d.R('RES_S3', 'RES_BIAS', '0R', s)
+        d.R('RES_S4', 'RES_BIAS', '0R', s)
+    else:                            # measured pairing: the harness pins land on the right nets directly
+        for w, net in BENCH['resolver'].items():
+            RESOLVER_NET['RES_' + w] = net
     # analogue values the controller synthesises for the OI
     for dac, dst in (('DAC_UDC', 'MINI_UDC'), ('DAC_TMPHS', 'MINI_TMPHS'), ('DAC_MTEMP', 'MINI_MTEMP')):
         d.R(dac, dst, '1k', s)
@@ -469,6 +521,9 @@ def oi_updates(d, s):
     d.add('C', 'Device:C', FP['C'], '100n', {1: 'OI_N16', 2: 'GND'}, s, note=note)
 
 
+RESOLVER_NET = {}   # filled by mpi() once BENCH['resolver'] is known
+
+
 def harness(d):
     s = 'harness'
     for cid, (n, lib, fp, val) in CONN.items():
@@ -476,7 +531,8 @@ def harness(d):
         total = int(lib.split('_02x')[1][:2]) * 2
         for pin in range(1, total + 1):
             sig = MCM_PINS[cid].get(pin)
-            conns[pin] = sig[1] if sig else None
+            net = sig[1] if sig else None
+            conns[pin] = RESOLVER_NET.get(net, net)
         d.add('J', lib, fp, val, conns, s, note=f'MCM connector {cid}')
 
 
@@ -563,21 +619,31 @@ def mcu_esp32(d):
     d.add('D', 'Device:LED', FP['LED'], 'red', {2: 'LED_A', 1: 'LED_SINK'}, s)
 
 
+def mini_headers(d):
+    """socket variant: the OI mini mainboard plugs onto two 1x20 headers (its JP1/JP2).
+    Apply the forum rail fixes (CAN LDO, Wi-Fi supply caps) on the mini itself."""
+    s = 'oi'
+    for name, pins in (('JP1', MINI_JP1), ('JP2', MINI_JP2)):
+        d.add('J', 'Connector_Generic:Conn_01x20', FP['HDR20'], f'OI mini {name}',
+              {i: pins.get(i) for i in range(1, 21)}, s, note=f'OI mini {name} header')
+
+
 def build(variant):
     d = Design(variant)
+    RESOLVER_NET.clear()
     power(d)
     drivers(d)
     can(d)
     mpi(d)
     harness(d)
-    (mcu_stm32 if variant == 'stm32' else mcu_esp32)(d)
-    oi(d)
+    (mcu_esp32 if variant == 'esp32' else mcu_stm32)(d)
+    mini_headers(d) if variant == 'socket' else oi(d)
     return d
 
 
 if __name__ == '__main__':
     import sys
-    for v in ('stm32', 'esp32'):
+    for v in ('socket', 'stm32', 'esp32'):
         d = build(v)
         nets = d.nets()
         single = sorted(n for n, m in nets.items() if len(m) < 2)
