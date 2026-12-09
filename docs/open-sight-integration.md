@@ -42,6 +42,28 @@
 - Keep `0x231` and `0x307` identical, as stock does.
 - Tune the bands from the SOC MITM test results, not from this table.
 
+## Board-own torque (pedal top-up)
+
+The board can command torque the PCM didn't ask for, because it drives the motor. The signals available:
+
+| Signal | Where | Status |
+|---|---|---|
+| Accelerator pedal | F-CAN `0x13A` D2 (0 in fuel cut, about 53 in EV cruise) | Candidate; confirm with a pedal sweep. Or wire-tap the APP sensor directly. |
+| Gas pressed and brake switch | F-CAN `0x17C` D5 bit 7 and bit 0 | Confirmed |
+| Throttle plate | F-CAN `0x136` D4 | Strong candidate |
+| PCM demand | I-CAN `0x12F` A and B (engine-torque-like), `0x115` D2D3 IMA request | `0x12F` scale unknown |
+| Speed, gear | F-CAN `0x158`, I-CAN `0x13D` D5 | Confirmed |
+
+The safe form is **final torque = PCM request + a capped top-up from the pedal**. Use it in assist and EV cruise only. Brake, ABS or VSA activity, or any stale or implausible input, zeroes the top-up. Report the true total on `0x141` D5D6.
+
+It can't stop the PCM resuming fuel, because the exit trigger is pedal-derived. What it does is let the driver hold speed with a lighter pedal, which keeps the PCM below its exit threshold.
+
+Risks:
+- **CVT belt clamping.** This is unverified: the CVT reads `0x141`, but its use of the words isn't traced.
+- **PCM request-versus-actual plausibility faults.**
+- **Regen during ABS events.**
+- **Unintended acceleration** on a bad pedal decode.
+
 ## Engine start, DC-DC and other MCM jobs
 
 - **IMA cranking.** Auto-stop restarts (`0x115` mode 0x21) need crank torque from the motor at 0 rpm. That needs a good resolver offset (read from HDS) and tuned OI start-up current. Until it's proven, keep auto-stop disabled by reporting low SOC during the stop request. Cold starts use the 12 V starter if the car has one. Confirm this in the ETM.
