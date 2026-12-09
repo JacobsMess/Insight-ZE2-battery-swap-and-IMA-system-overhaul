@@ -5,7 +5,11 @@ Coordinates: x from the left edge along the connector (front) edge, y from the c
 seen from the component side with the connector at the top. All mm.
 
 Sources: J's calipers and sketch (2026-12-06) for the outline, holes, screws and connector positions; the
-solder-side photos for which pin positions are filled in each row.
+solder-side photos for which pin positions are filled in each row. v7 (2026-12-09): J's test-print corrections,
+measured from the solder side with the front pin row (row 1) as the reference: width 151.8, row 1 at 12.1 from
+the front edge, row 3 3.9 behind row 2, screws 4.2 in front of row 1, holes re-measured.
+Inconsistencies in those readings (kept to the front-edge reference): row 1 to rear edge 137.4 gives 149.5 (not
+150; H7 at 3.9 from the rear agrees with 150); hole edge offsets 3.5 + 144.2 + 3.9 = 151.6 (not 151.8).
 
     python3 mcm_outline.py        # writes mcm_outline_check.{step,FCStd,3mf,stl,svg}
 """
@@ -15,36 +19,40 @@ from pathlib import Path
 import cadquery as cq
 from OCP.BRepTools import BRepTools
 
-W, L, T = 153.0, 150.0, 1.6     # board, and plate thickness
+W, L, T = 151.8, 150.0, 1.6     # board, and plate thickness
 ENGRAVE = 0.6                   # label depth (two 0.3 mm layers)
 FONT = '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'
 
 # outline cut-outs: name, x0, y0, x1, y1
+DEEPER = 1.0   # v7: J asked for every edge cut-out 1 mm deeper (into the board from the side edge)
 CUTS = [
-    ('N1', 0,     0,      1,  5),       # front-left step, 5 x 1
-    ('N2', W - 6, 75.5,   W,  121.5),   # right side, 46 x 6
-    ('N3', W - 6, L - 8,  W,  L),       # back-right corner, 8 x 6
-    ('N4', 0,     L - 8,  6,  L),       # back-left corner, 8 x 6
-    ('N5', 0,     35.5,   1,  77.5),    # left, 42 x 1, between H1 and H2 (scaled from the sketch)
-    ('N6', 0,     91,     1,  126),     # left, 35 x 1, between H2 and H3 (scaled from the sketch)
+    ('N1', 0,              0,      1 + DEEPER,  5),       # front-left step, 5 x 1 (+1)
+    ('N2', W - 6 - DEEPER, 75.5,   W,  121.5),            # right side, 46 x 6 (+1)
+    ('N3', W - 6 - DEEPER, L - 8,  W,  L),                # back-right corner, 8 x 6 (+1 across)
+    ('N4', 0,              L - 8,  6 + DEEPER,  L),       # back-left corner, 8 x 6 (+1 across)
+    ('N5', 0,              35.5,   1 + DEEPER,  77.5),    # left, 42 x 1 (+1), between H1 and H2
+    ('N6', 0,              91,     1 + DEEPER,  126),     # left, 35 x 1 (+1), between H2 and H3
 ]
 
-# mounting holes, 4 mm, 4 mm from their edge
+# connector pin rows (row 1 nearest the connector edge); everything else is referenced to row 1
+ROW1 = 12.1
+ROW_Y = (ROW1, ROW1 + 3.8, ROW1 + 3.8 + 3.9)
+
+# mounting holes, 4 mm. y = row 1 + J's row-1-to-hole distance; x from J's edge offsets
 HOLE_D = 4.0
 HOLES = [
-    ('H1', 4, 27.5), ('H2', 4, 83.5), ('H3', 4, 133.5),
-    ('H4', W - 4, 27.5), ('H5', W - 4, 72), ('H6', W - 4, 136),   # H5 = H4 + 44.5 (sketch), H6 = H5 + 64
-    ('H7', 65, L - 4),
+    ('H1', 3.5, ROW1 + 16.7), ('H2', 3.5, ROW1 + 72.4), ('H3', 3.5, ROW1 + 122.2),
+    ('H4', W - 3.9, ROW1 + 14.0), ('H5', W - 3.9, ROW1 + 58.4), ('H6', W - 3.9, ROW1 + 121.3),
+    ('H7', 65, ROW1 + 133.9),     # 146.0; J: 3.9 from the rear edge (146.1). x not re-measured
 ]
 
 # connector screws from the solder side
 SCREW_D = 4.0
-SCREWS = [('S1', 24, 6), ('S2', 69, 6), ('S3', 134, 6)]
+SCREWS = [('S1', 24, ROW1 - 4.2), ('S2', 69, ROW1 - 4.2), ('S3', 134, ROW1 - 4.2)]   # x not re-measured
 
 # connector pins: 2.5 mm pitch, three rows; row 1 nearest the connector edge
 PITCH = 2.5
 PIN_D = 1.6                     # clearance over ~0.64 mm square pins
-ROW_Y = (10.7, 14.5, 18.2)
 W3 = 18.8 / 6 / PITCH           # wide spacing of the 7-pin row-3 run on A and E, in pitches
 ROW3_AE = [0.12, 1.35] + [10.96 - i * W3 for i in range(6, -1, -1)]
 FULL12 = list(range(12))
@@ -84,7 +92,7 @@ def plate():
     labels += [(f'{n} {len(r1) + len(r2) + len(r3)}', W - fr - s * PITCH / 2, ROW_Y[2] + 4.5, 2.5)
                for n, fr, s, r1, r2, r3 in GROUPS]
     labels += [('CONNECTOR EDGE / COMPONENT SIDE UP', W / 2, 30, 3.5),
-               ('MCM outline check v6', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
+               ('MCM outline check v7', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
     for s, x, y, size in labels:
         txt = (cq.Workplane('XY').workplane(offset=T - ENGRAVE)
                .text(s, size, ENGRAVE + 0.01, fontPath=FONT, halign='center', valign='center', combine=False)
