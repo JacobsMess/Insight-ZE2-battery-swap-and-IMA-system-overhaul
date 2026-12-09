@@ -1,5 +1,6 @@
 # PCM / CVT firmware and EV-cruise analysis (9 Dec 2026)
 
+- [independent-fuelling-trace.md](independent-fuelling-trace.md): verified archive inventory, PCM fuel-cut and cylinder-idle paths, and road-log cross-check.
 - [pcm-fuelling-and-mitm.md](pcm-fuelling-and-mitm.md): how the PCM gates and exits EV cruise, verification of earlier findings, and what a MCM-PCM MITM or MCM recalibration can achieve.
 - [ima-reference-assessment.md](ima-reference-assessment.md): review of jamiejones85/honda-ima-reference against this car's logs.
 
