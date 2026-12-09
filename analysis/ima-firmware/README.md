@@ -35,6 +35,22 @@ Original container SHA-256:
 - `37805-RBJ-3090-M1.RWD` — `79ac81ba945d196cc04feb27fa31617010fbd5e2fef2a82b2dff0dad1b4c38eb`
 - `37806-RBJ-3090-M1.RWD` — `b5bec94eb1f7b3f8bff0aa1bf39408f30c8ffa11cbedd5e00c40ef2296574c51`
 
+## 3090 engine and CVT code inspection
+
+Both images contain coherent big-endian SuperH code at the declared `0x8000` load address. The entry stub at `0x8008` calls `0x338EC` in PGM-FI and `0x1E870` in CVT. The PGM-FI image uses hardware floating-point instructions. The exact chip variants have not been established from the two files. All addresses below are CPU addresses.
+
+The CVT image has working receive-side paths for several IMA messages in the ZE2 capture. The routines call the receive helper at `0x26D3E`, then the nibble-checksum validator at `0x27340`. Each extracts the two-bit rolling counter and has an invalid or stale-data path.
+
+| I-CAN ID | CVT receive call site | What the CVT program decodes |
+|---|---|---|
+| `0x115` | `0x27D46–0x27D58` | Signed motor torque request from D2:D3, plus D6 bit 6. The signed word goes to `0xFFFF8080`; routine `0x47354` later reads it for a numeric calculation. The associated input and output units in that calculation remain open. |
+| `0x141` | `0x27FC6–0x27FE4` | Three signed big-endian words and six D7 status bits. The three words align with positive torque available, negative torque available and actual torque in the road-log decode. |
+| `0x17D` | `0x286E0–0x286F4` | The inspected decoder at `0x28770` reads D3 bits 7 and 6, six D5 status bits, and the D6:D7 word. It does not extract D3 bit 0, the road-correlated fuel-cut bit, in this routine. |
+| `0x318` | `0x28888–0x2889C` | A seven-byte message with several packed fields. Its decoded state is used beyond receipt, including by the path around `0x5F620`. The field meanings and any influence on fuel resume are still open. |
+| `0x179` | `0x2C58E–0x2C5B0` | The decoder at `0x285FC` sign-extends the first two big-endian words, retains status bits, and clears both stored words in its invalid-data path. This confirms signed decoding on the CVT side. It does not establish physical units for the two words. |
+
+The CVT program consumes torque and battery information and uses at least the motor request in a calculation. This establishes that the CVT has visibility into IMA operation. It does not establish that the CVT initiates the observed return to fuelling. The producer of the actual fuel-cut bit and the associated PCM exit condition remain the next targets. Identify the installed PGM-FI and CVT programs to carry the trace into the calibration actually used on the car.
+
 ## Latest drive and bench evidence
 
 - **Peak assist:** At video 2 around 06:59, the HDS available torque and motor speed correspond to a median **8.36 kW at the shaft**. Interpolating the J540 reference table at the logged speed and inverter bus voltage predicts **8.34 kW**. The median absolute difference was **39 W** over 58 samples. About **10 kW** was measured on the battery side during the pull. The installed MCM revision and any simultaneous independent limit remain open.
