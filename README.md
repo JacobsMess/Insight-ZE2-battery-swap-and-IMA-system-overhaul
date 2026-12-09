@@ -33,6 +33,7 @@ stays as the reference design and fallback, and option C as the route to more vo
 | Folder | Contents |
 |---|---|
 | [`analysis/drive-logs-2026-12-01`](analysis/drive-logs-2026-12-01) | IMA-CAN and F-CAN drive logs synced to HDS video and narration; every ID decoded, DBC files for SavvyCAN; the 7 IMA-CAN frames the MCM sends |
+| [`analysis/pcm-firmware`](analysis/pcm-firmware) | PCM/CVT firmware CAN tables, SOC bands gating EV cruise, EV-exit sequence from raw logs, MITM and MCM-recal assessment |
 | [`analysis/ima-firmware`](analysis/ima-firmware) | firmware comparisons and target Program IDs, measured assist envelope, electric-cruise findings and stock-MCM pack integration |
 | [`tools/insight-can-logger`](tools/insight-can-logger) | ESP32VWMITM firmware that logs F-CAN and IMA-CAN together, listen-only, and streams to SavvyCAN over Wi-Fi |
 | [`docs/measurements.md`](docs/measurements.md) | the measurements still needed before the swap, using a donor IPU on the bench and back-probing the running car |

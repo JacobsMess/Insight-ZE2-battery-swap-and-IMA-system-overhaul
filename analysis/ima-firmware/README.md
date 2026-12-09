@@ -5,6 +5,7 @@ Updated 2026-12-09. This is the working index for the stock-MCM investigation. T
 - [Firmware inventory, checksums and comparison](firmware-comparison.md)
 - [Drive logs and firmware correlation](drive-firmware-correlation.md)
 - [Existing CAN captures and signal maps](../drive-logs-2026-12-01/)
+- [PCM fuelling, EV-cruise gate and MITM assessment](../pcm-firmware/)
 - [External Honda IMA reference and diagnostic tools](https://github.com/jamiejones85/honda-ima-reference)
 
 ## Firmware to inspect next
