@@ -15,6 +15,8 @@
 
 J prefers option B (Open-sight), because it removes battery spoofing, owns the Captur BMS and fans/pumps, and leaves room for more power. That's a sound end state. The cost and effort comparison below still stands. Run the cheap SOC MITM test first either way: B's EV-cruise gain comes from the same SOC lever. The integration plan is in [`open-sight-integration.md`](open-sight-integration.md).
 
+**Later on 9 Dec:** the J-series firmware shows the BECM is the MCM's I-CAN gateway and the DMCM gets its inputs over a UART from it. So replacing only the BECM (keeping Honda motor control) is a credible stage 1 towards Open-sight. See [`../analysis/firmware-j-series`](../analysis/firmware-j-series/).
+
 ## The options
 
 | Route | What it is | Parts (est.) | Effort | Risk | Gives |
