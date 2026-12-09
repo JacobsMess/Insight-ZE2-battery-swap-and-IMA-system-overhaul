@@ -35,6 +35,20 @@ Original container SHA-256:
 - `37805-RBJ-3090-M1.RWD` — `79ac81ba945d196cc04feb27fa31617010fbd5e2fef2a82b2dff0dad1b4c38eb`
 - `37806-RBJ-3090-M1.RWD` — `b5bec94eb1f7b3f8bff0aa1bf39408f30c8ffa11cbedd5e00c40ef2296574c51`
 
+## PCM update families worth comparing
+
+The public [Honda calibration archive](https://github.com/bouletmarc/HondaCalibFiles/tree/main/CalibFiles) contains the following same-family comparison sets. PGM-FI uses `37805-RBJ`; CVT uses `37806-RBJ`. Use the installed Program IDs to pick the applicable family. Honda's [2010 Insight U0302 diagnostic](https://charm.li/Honda/2010/Insight%20L4-1.3L%20Hybrid/Repair%20and%20Diagnosis/A%20L%20%20Diagnostic%20Trouble%20Codes%20%28%20DTC%20%29/Testing%20and%20Inspection/U%20Code%20Charts/U0302/Advanced%20Diagnostics/) covers a mismatch between the FI and CVT program versions.
+
+| Family | Comparison sequence | Evidence |
+|---|---|---|
+| J5xx | `J540` → `3050` → `3150` | Both 3150 headers list J510–J550 and 3050. All six files checked passed verification. A [workshop report](https://auto56.pro/blog/obnovlenie-po-honda-pgm-fi-cvt-ima/) documents a direct J540-to-3150 engine and CVT update on an early JDM ZE2 and describes the changes as addressing cold vibration. Treat that as a workshop description, not a verified Honda change list. |
+| J6xx | `J650` → `3060` → `3160` | The 3160 PGM-FI header lists J610–J650 and 3060. The J650 and 3060 CVT images passed verification. The public copy of 3160 CVT failed the RWD container checksum and was excluded from the binary comparisons. |
+| A6xx | `A650` → `3090` | The 3090 engine and CVT files both list A610–A650. Their A650 predecessors also passed verification and give a comparison pair on the supplied 3090 branch. |
+
+Decoded PGM-FI 3050/3060 differ by six bytes. Decoded PGM-FI 3150/3160 also differ by six bytes, in the same locations apart from the relocated identity string. The 3050/3060 CVT pair differs by four bytes. One difference in each set is the displayed Program ID. Other differing bytes remain unlabelled, so the small cross-branch differences do not establish compatibility. The same-branch engine steps J540 to 3050 and 3050 to 3150 differ at hundreds of thousands of same-offset byte positions, so align functions before interpreting the changes.
+
+For a J5xx car, the highest-priority comparison is the two stages from J540 through 3150, tracing fuel cut, cylinder-idle conditions, motor torque request, and any CVT state involved at the recorded fuel-resume points. For a J6xx car, use the equivalent 3060/3160 comparison with a verified CVT source. No published update description or binary result so far establishes longer electric cruise. As a lower-priority comparison, [American Honda bulletin 12-012](https://static.nhtsa.gov/odi/tsbs/2012/SB-10043717-8446.pdf) documents A03/L03 programs for a low-range hold fault on certain 2012 cars.
+
 ## 3090 engine and CVT code inspection
 
 Both images contain coherent big-endian SuperH code at the declared `0x8000` load address. The entry stub at `0x8008` calls `0x338EC` in PGM-FI and `0x1E870` in CVT. The PGM-FI image uses hardware floating-point instructions. The exact chip variants have not been established from the two files. All addresses below are CPU addresses.
