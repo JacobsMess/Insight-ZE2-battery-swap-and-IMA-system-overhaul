@@ -45,7 +45,7 @@ Confidence: **verified** means read from code or data. **Inferred** means the ph
    - Regen floor = max(PCM regen map, `0x261` B2B3, `0x141` B2B3).
    - The EV motor target is clamped the same way.
    - The PCM's own maps cap the request regardless of what the MCM reports.
-6. **The EV-cruise exit is an rpm floor**: about the target idle plus 100 rpm, minimum 1000/950 (cal `0xDE7C`). This corrects the earlier "rising demand" reading.
+6. **EV cruise needs about 15 permits at once.** One is an rpm window from about target idle + 100 (minimum 1000/950, cal `0xDE7C`) up to 3200/3000. It's one condition among many, not *the* exit: J has held EV at 60 mph on a light throttle, well inside the window. The demand-side exit is probably among the unidentified permits (`45BA` ≥ 4390, the CVT permit in `0x13D` B4 b5, `7136`/`7139`/`713C`).
    - Logged exits were at 1117–1157 rpm.
    - EV ran up to 1533 rpm without exiting, so it's a floor, not a ceiling.
    - Other permits: rpm < 3200/3000, a word ≥ 3000/2500 (possibly speed in 0.01 km/h, so 30/25 km/h), and motor target > 0.
