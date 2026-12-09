@@ -64,6 +64,20 @@ Risks:
 - **Regen during ABS events.**
 - **Unintended acceleration** on a bad pedal decode.
 
+## Prior art: Peter Perkins (retepsnikrep)
+
+| Car | Method | Reported result | Source |
+|---|---|---|---|
+| G1 Insight | "Current hack": resistors in parallel with the BCM shunt and the MCM's eight current-sense lines make both read about 70 % of true current. Fuse goes from 100 A to 150 A. | About 40 % more current, about 14 kW. The 60 % version sets faults. | [Autopian](https://www.theautopian.com/honda-insight-owners-are-hacking-their-cars-for-more-power-with-super-cheap-components/comment-page-1/), [insightcentral](https://www.insightcentral.net/threads/40-current-hack.132323/) |
+| G1 Insight | Stock 600 V IGBT run at higher pack voltage with lithium | Tested to 250 V. 220 V is sensible because of the DC-DC. Peaks of about 22 kW. No motor failures reported, but there's no motor temperature sensing. | [insightcentral](https://www.insightcentral.net/threads/overdriving-the-ima-motor-for-ev-mode.125604/) |
+| CR-Z, ZE2 | Lithium conversion and boosted IMA; OBDIIC&C forces SOC low/med/high | Reported as about 30 kW assist on an Insight and a CR-Z. This is second-hand: the method and voltage haven't been read. | [GRM build thread](https://grassrootsmotorsports.com/forum/build-projects-and-project-cars/cr-z-si-building-the-real-hybrid-hot-hatch/190814/page1/), [ZE2 thread](https://www.insightcentral.net/threads/converting-my-nimh-insight-ze2-to-lithium-and-boosting-ima-performance.127274/), [CR-Z thread](https://www.crzforum.com/threads/converting-my-nimh-crz-to-lithium-cells-supercaps-and-boosting-ima-performance.94294/), [tuning thread](https://www.crzforum.com/threads/tuning-the-lithium-cars-for-more-ima-power.96444/), [manual IMA control](https://www.insightcentral.net/threads/manual-ima-control-for-the-cr-z-insight-g2-fit-hybrid-and-hch2-civic.129616/) |
+
+What this means here:
+- **The stock MCM's 10 kW clamp is a measurement limit, not a hardware limit.** If the MCM under-reads current, it delivers more. On the ZE2 that would mean scaling the MPI phase-current and battery Hall sensor signals. That's a stock-MCM fallback to Open-sight.
+- **Forcing SOC is the same lever as the `0x231` mapping.** Peter already does it on G2-era cars.
+- **The G1 voltage results don't carry over to the ZE2 MPI.** It has different film capacitors and a different DC-DC. The ~170 V ceiling stands until Peter's G2 pack voltage is known.
+- The forum pages block automated reading, so the ZE2 and CR-Z threads still need to be read in full.
+
 ## Engine start, DC-DC and other MCM jobs
 
 - **IMA cranking.** Auto-stop restarts (`0x115` mode 0x21) need crank torque from the motor at 0 rpm. That needs a good resolver offset (read from HDS) and tuned OI start-up current. Until it's proven, keep auto-stop disabled by reporting low SOC during the stop request. Cold starts use the 12 V starter if the car has one. Confirm this in the ETM.
