@@ -28,6 +28,8 @@ CAN analysis they rest on, and the tools used to get it.
 a module that's still trying to manage the pack, and motor control kept on proven OpenInverter hardware. Option A
 stays as the reference design and fallback, and option C as the route to more voltage and power.
 
+> **Update 9 Dec:** the firmware work and the ~170 V MPI ceiling favour the stock MCM on cost ([`docs/route-recommendation.md`](docs/route-recommendation.md)), but J has chosen option B. Its PCM integration plan is in [`docs/open-sight-integration.md`](docs/open-sight-integration.md).
+
 ## Shared groundwork
 
 | Folder | Contents |
@@ -36,6 +38,7 @@ stays as the reference design and fallback, and option C as the route to more vo
 | [`analysis/pcm-firmware`](analysis/pcm-firmware) | PCM/CVT firmware CAN tables, SOC bands gating EV cruise, EV-exit sequence from raw logs, MITM and MCM-recal assessment |
 | [`analysis/ima-firmware`](analysis/ima-firmware) | firmware comparisons and target Program IDs, measured assist envelope, electric-cruise findings and stock-MCM pack integration |
 | [`tools/insight-can-logger`](tools/insight-can-logger) | ESP32VWMITM firmware that logs F-CAN and IMA-CAN together, listen-only, and streams to SavvyCAN over Wi-Fi |
+| [`docs/route-recommendation.md`](docs/route-recommendation.md) | 9 Dec comparison of all routes against the firmware findings and the ~170 V MPI ceiling; recommends the stock MCM with a pack-input spoof and `0x231` SOC MITM |
 | [`docs/measurements.md`](docs/measurements.md) | the measurements still needed before the swap, using a donor IPU on the bench and back-probing the running car |
 | [`TODO.md`](TODO.md) | the running list of captures, decode work and build steps |
 
