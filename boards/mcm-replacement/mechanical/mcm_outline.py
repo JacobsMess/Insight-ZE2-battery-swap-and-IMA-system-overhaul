@@ -8,8 +8,8 @@ Sources: J's calipers and sketch (2026-12-06) for the outline, holes, screws and
 solder-side photos for which pin positions are filled in each row. v7 (2026-12-09): J's test-print corrections,
 measured from the solder side with the front pin row (row 1) as the reference: width 151.8, row 1 at 12.1 from
 the front edge, row 3 3.9 behind row 2, screws 4.2 in front of row 1, holes re-measured.
-Inconsistencies in those readings (kept to the front-edge reference): row 1 to rear edge 137.4 gives 149.5 (not
-150; H7 at 3.9 from the rear agrees with 150); hole edge offsets 3.5 + 144.2 + 3.9 = 151.6 (not 151.8).
+v8: row 1 to rear 137.9 (12.1 + 137.9 = 150), hole rows 144.5 apart in x (3.5 + 144.5 + 3.9 = 151.9, 0.1 over the
+151.8 width: edge offsets kept), H7 81.9 from H6 in x, connector screws from the H4-H6 edge.
 
     python3 mcm_outline.py        # writes mcm_outline_check.{step,FCStd,3mf,stl,svg}
 """
@@ -43,12 +43,12 @@ HOLE_D = 4.0
 HOLES = [
     ('H1', 3.5, ROW1 + 16.7), ('H2', 3.5, ROW1 + 72.4), ('H3', 3.5, ROW1 + 122.2),
     ('H4', W - 3.9, ROW1 + 14.0), ('H5', W - 3.9, ROW1 + 58.4), ('H6', W - 3.9, ROW1 + 121.3),
-    ('H7', 65, ROW1 + 133.9),     # 146.0; J: 3.9 from the rear edge (146.1). x not re-measured
+    ('H7', W - 3.9 - 81.9, ROW1 + 133.9),     # 81.9 from H6 in x; y 146.0 (3.9 from the rear edge: 146.1)
 ]
 
 # connector screws from the solder side
 SCREW_D = 4.0
-SCREWS = [('S1', 24, ROW1 - 4.2), ('S2', 69, ROW1 - 4.2), ('S3', 134, ROW1 - 4.2)]   # x not re-measured
+SCREWS = [('S1', W - 128.6, ROW1 - 4.2), ('S2', W - 84.6, ROW1 - 4.2), ('S3', W - 19.2, ROW1 - 4.2)]   # x from the H4-H6 edge
 
 # connector pins: 2.5 mm pitch, three rows; row 1 nearest the connector edge
 PITCH = 2.5
@@ -92,7 +92,7 @@ def plate():
     labels += [(f'{n} {len(r1) + len(r2) + len(r3)}', W - fr - s * PITCH / 2, ROW_Y[2] + 4.5, 2.5)
                for n, fr, s, r1, r2, r3 in GROUPS]
     labels += [('CONNECTOR EDGE / COMPONENT SIDE UP', W / 2, 30, 3.5),
-               ('MCM outline check v7', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
+               ('MCM outline check v8', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
     for s, x, y, size in labels:
         txt = (cq.Workplane('XY').workplane(offset=T - ENGRAVE)
                .text(s, size, ENGRAVE + 0.01, fontPath=FONT, halign='center', valign='center', combine=False)
