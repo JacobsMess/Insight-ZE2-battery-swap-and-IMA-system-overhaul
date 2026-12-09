@@ -11,6 +11,10 @@
 | The PCM decides fuel cut and EV cruise. EV cruise needs SOC band 4 (≥50 % entry, <45 % exit) and ends on rising demand, not on an rpm or MCM signal. | [PCM analysis](../analysis/pcm-firmware/pcm-fuelling-and-mitm.md) | **No MCM replacement can force more EV cruise.** The lever is the SOC reported on `0x231`, which travels on the external I-CAN harness and can be intercepted there. |
 | The BECM–DMCM link stays inside the MCM. The BECM reads the pack through the isolated 48-pin `0102N2T` helper. | J's board inspection and photos | A harness MITM can't touch `0x179`. The pack data enters the BECM through the helper's isolated link, or through the analogue taps upstream of it. |
 
+## Update: J's choice
+
+J prefers option B (Open-sight), because it removes battery spoofing, owns the Captur BMS and fans/pumps, and leaves room for more power. That's a sound end state. The cost and effort comparison below still stands. Run the cheap SOC MITM test first either way: B's EV-cruise gain comes from the same SOC lever. The integration plan is in [`open-sight-integration.md`](open-sight-integration.md).
+
 ## The options
 
 | Route | What it is | Parts (est.) | Effort | Risk | Gives |

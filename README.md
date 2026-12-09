@@ -28,7 +28,7 @@ CAN analysis they rest on, and the tools used to get it.
 a module that's still trying to manage the pack, and motor control kept on proven OpenInverter hardware. Option A
 stays as the reference design and fallback, and option C as the route to more voltage and power.
 
-> **Update 9 Dec:** the firmware work and the ~170 V MPI ceiling shift the balance towards keeping the stock MCM. See [`docs/route-recommendation.md`](docs/route-recommendation.md).
+> **Update 9 Dec:** the firmware work and the ~170 V MPI ceiling favour the stock MCM on cost ([`docs/route-recommendation.md`](docs/route-recommendation.md)), but J has chosen option B. Its PCM integration plan is in [`docs/open-sight-integration.md`](docs/open-sight-integration.md).
 
 ## Shared groundwork
 

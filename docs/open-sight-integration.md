@@ -1,0 +1,72 @@
+# Open-sight: integrating the replacement board with the stock PCM
+
+9 December 2026. J chose option B ([`boards/mcm-replacement`](../boards/mcm-replacement)) over spoofing. This doc sets out what the board can and can't change, what it must emulate, and what's still open. The frame decodes are in [`id_map.md`](../analysis/drive-logs-2026-12-01/id_map.md) and the PCM logic is in [`pcm-fuelling-and-mitm.md`](../analysis/pcm-firmware/pcm-fuelling-and-mitm.md).
+
+## What B wins, and where the PCM still decides
+
+| Goal | Can B do it? | How, and the limit |
+|---|---|---|
+| No battery spoofing | **Yes** | Captur BMS on the private bus, with real limits. The board computes SOC and allowances from real data. |
+| Fans and pumps, contactors, run-on | **Yes** | The board's own outputs. |
+| **More EV cruise availability** | **Yes, the biggest win** | The PCM allows EV cruise only in SOC band 4 (≥50 % entry, <45 % exit). B reports a *mapped* SOC on `0x231`/`0x307`, holding the reported value in band 4 across most of the Captur's real window. 34S2P has about twice the NiMH's amp-hours, so there's real energy behind it. |
+| **Longer EV cruise episodes** | **Not directly** | The PCM ends EV cruise on rising driver demand. Fuel cut is its decision (`0x17D` D3 bit 0), and it exits with 9–47 Nm of headroom still available. So reporting a bigger `0x141` maximum doesn't hold it on its own. Only test can show whether the threshold scales with `0x141` max. A PCM recalibration is the only certain lever. |
+| More assist and regen | **Partly** | B sets `0x141` max/min from BMS and motor limits. The PCM clamps its `0x115` request to them. Whether the PCM's assist maps then ask for more is untested. Hardware bounds are the motor, MPI current and thermal limits, and the ~170 V ceiling. |
+| Torque beyond what the PCM requests | **Possible, but caution** | e.g. a gain on the request in EV cruise, which lowers pedal demand and so delays the exit. **The CVT reads `0x141` and `0x179` to set belt clamping**, so actual torque must be reported truthfully. A mismatch between request and actual may set a PCM fault. Bench and road testing only, with a small cap. |
+
+**Bottom line.** B is the right end state for J's goals. Its EV-cruise gain comes from SOC mapping, which is the same lever the cheap MITM tests. Run that test before ordering boards: it validates the strategy B depends on.
+
+## Frames to emulate
+
+**I-CAN, to the PCM and CVT.** All need the Honda nibble checksum and 2-bit counter, at stock period. Start-up timing comes from the key-on capture.
+
+| ID | Period | Behaviour |
+|---|---|---|
+| `0x111` | 10 ms | Motor rpm (from OI), DC-link V × 0.01, D6 0x88 running / 0x84 engine stopped |
+| `0x141` | 10 ms | Max/min available and actual torque × 0.02 Nm. Max/min are derived from BMS discharge/charge power ÷ speed, motor and MPI limits, then ramp-limited. Actual is OI's measured torque estimate, always truthful. D7 status bits: copy stock until the fault bits are mapped. |
+| `0x169` | 10 ms | Battery power s16 W (real), D3–D6 mirror `0x179` |
+| `0x179` | 10 ms | **Unknown meaning, read by the CVT.** Replay the stock pattern until decoded. Decode is a must-do item. |
+| `0x231` | 40 ms | Mapped SOC × 0.01 % in D3D4. D5D6 unknown (0–600): replay. |
+| `0x261` | 40 ms | ±100 Nm constant in all logs. Keep constant. |
+| `0x307` | 100 ms | Temp-like D2 (from the BMS), mapped SOC copy in D3D4 |
+
+**F-CAN.** `0x143` (constant) and `0x166` (temp-like) are received by the PCM. The MCM-unplugged capture confirms whether anything else is needed.
+
+**Diagnostics.** HDS UDS responses are optional. Without them HDS just shows the IMA as not responding.
+
+**Inputs to honour.** `0x115` mode (0x21 restart, 0x22 stopped, 0x23 auto-stop, 0x40 drive) and the torque request. `0x17D` fuel cut and rpm. `0x173` D1 bit 6, which gives 0.34 s warning of an EV exit and so time to pre-ramp torque.
+
+## SOC mapping strategy
+
+- Report mapped SOC: real 30–85 % maps to reported 52–72 %, which is band 4 with margin. Below real 30 %, ramp the reported value down through 45 % so the PCM charges. Above real 85 %, ramp up through 80 % so the PCM stops charging.
+- Rate-limit reported SOC (for example 0.1 %/s) so the PCM never sees jumps, which the logs show it reacts to.
+- Keep `0x231` and `0x307` identical, as stock does.
+- Tune the bands from the SOC MITM test results, not from this table.
+
+## Engine start, DC-DC and other MCM jobs
+
+- **IMA cranking.** Auto-stop restarts (`0x115` mode 0x21) need crank torque from the motor at 0 rpm. That needs a good resolver offset (read from HDS) and tuned OI start-up current. Until it's proven, keep auto-stop disabled by reporting low SOC during the stop request. Cold starts use the 12 V starter if the car has one. Confirm this in the ETM.
+- **DC-DC (12 V).** The MCM commands the DC-DC over the SCIMD serial line and reads it on SCIDM. Without that, there's no 12 V charging. Decoding both is a must-do item.
+- **MPI interface.** Gate input type, IPUA content, current sensor scaling and over-current thresholds.
+
+## Faults and limp-home
+
+| Level | Trigger | Action |
+|---|---|---|
+| Derate | BMS limit, cell or MPI temperature, low or high SOC | Ramp `0x141` max/min toward 0 at no more than 50 Nm/s, keep frames alive |
+| IMA off | BMS fault, isolation fault, OI fault, `0x115` stale >50 ms, resolver fault | Torque command 0 now. Report max = min = actual = 0 with the stock fault status bits. Then open contactors once current is near 0. The engine keeps driving. |
+| Board silent | Controller crash or power loss | Watchdog holds the OI at zero torque (private CAN timeout) and drops contactors. The PCM's `0x141` timeout already zeroes the IMA torque and sets the IMA light. The car drives as a 1.3 petrol. |
+
+Rules: never command torque that the PCM hasn't requested beyond a configured cap. Never report anything other than the true torque on `0x141` D5D6. Contactors close only after precharge has been verified with the BMS, and open only at near-zero current unless the BMS demands otherwise.
+
+## Outstanding items, in order
+
+1. **SOC MITM test** (existing logger hardware). Fixed 40/60/75 % on `0x231`/`0x307`, plus an inflated `0x141` max. Proves the levers before money is spent.
+2. **MCM-unplugged capture and key-on/off capture** (both buses). Gives the PCM's reaction, the F-CAN frames and the start-up handshake.
+3. **Decode `0x179`, `0x231` D5D6 and the `0x141` D7 status bits.** Pulling sensors on the donor MCM on the bench produces the fault patterns.
+4. **SCIMD/SCIDM DC-DC serial** (logic analyser on the car, MCM connected).
+5. **Bench measurements** from [`measurements.md`](measurements.md): outline, gate inputs, contactors, resolver pairing, IPUA.
+6. **Resolver offset from HDS**, plus motor parameters (pole pairs, Ld/Lq, flux) for OI.
+7. **MPI non-destructive voltage checks** (~170 V ceiling, 34S2P).
+8. **v0.3 board layout**, then order.
+9. **Bench bring-up** with the donor MPI and motor: spin, torque, IMA crank at 0 rpm.
+10. **Car bring-up**: CAN emulation with zero torque first, then the derate path, then assist and regen, then the SOC map, then auto-stop.
