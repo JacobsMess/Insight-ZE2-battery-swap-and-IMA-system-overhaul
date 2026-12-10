@@ -48,9 +48,12 @@ ROW_Y = (ROW1, ROW1 + 3.8, ROW1 + 3.8 + 3.9 + 0.3)   # v10: row 3 0.3 further fr
 HOLE_D = 4.0
 CORNER_R = 0.8   # v10: corner radius on the outline and cut-outs
 HOLES = [
-    ('H1', 3.5, ROW1 + 16.7), ('H2', 3.5, ROW1 + 72.4), ('H3', 3.5, ROW1 + 122.2),
-    ('H4', W - 3.9, ROW1 + 14.0), ('H5', W - 3.9, ROW1 + 58.4), ('H6', W - 3.9, ROW1 + 121.3 + 1.0),   # v9: 1 mm further from the connector edge
-    ('H7', W - 3.9 - 81.9, ROW1 + 133.9),     # 81.9 from H6 in x; y 146.0 (3.9 from the rear edge: 146.1)
+    # v13 (J, solder-side view; down = away from the connector, left = toward the H4-H6 edge):
+    # H2/H3 down 0.5; H4/H5/H6 down 0.5 and left 0.5; H7 down 0.5 and left 0.1
+    ('H1', 3.5, ROW1 + 16.7), ('H2', 3.5, ROW1 + 72.4 + 0.5), ('H3', 3.5, ROW1 + 122.2 + 0.5),
+    ('H4', W - 3.4, ROW1 + 14.0 + 0.5), ('H5', W - 3.4, ROW1 + 58.4 + 0.5),
+    ('H6', W - 3.4, ROW1 + 121.3 + 1.0 + 0.5),
+    ('H7', W - 3.9 - 81.9 + 0.1, ROW1 + 133.9 + 0.5),     # 81.9 from H6 in x; y 146.0 (3.9 from the rear edge: 146.1)
 ]
 
 # connector screws from the solder side
@@ -59,7 +62,8 @@ SCREW_D = 4.0
 # 'Up' = toward the connector edge (-y). 'Left' from the solder side = toward the H4-H6 edge (+x here).
 # v10: all 0.3 further up (toward the connector edge); S3 0.8 right (away from the H4-H6 edge).
 SY = ROW1 - 4.2 - 1.0 - 0.3
-SCREWS = [('S1', W - 128.6 + 0.5, SY), ('S2', W - 84.6 + 1.0, SY), ('S3', W - 19.2 + 0.5 - 0.8, SY)]
+# v13: S1 0.2 right, S3 1 left
+SCREWS = [('S1', W - 128.6 + 0.5 - 0.2, SY), ('S2', W - 84.6 + 1.0, SY), ('S3', W - 19.2 + 0.5 - 0.8 + 1.0, SY)]
 
 # connector pins: 2.5 mm pitch, three rows; row 1 nearest the connector edge
 PITCH = 2.5
@@ -110,7 +114,7 @@ def plate():
     labels += [(f'{n} {len(r1) + len(r2) + len(r3)}', W - fr - s * PITCH / 2, ROW_Y[2] + 4.5, 2.5)
                for n, fr, s, r1, r2, r3 in GROUPS]
     labels += [('CONNECTOR EDGE / COMPONENT SIDE UP', W / 2, 30, 3.5),
-               ('MCM outline check v12', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
+               ('MCM outline check v13', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
     for s, x, y, size in labels:
         txt = (cq.Workplane('XY').workplane(offset=T - ENGRAVE)
                .text(s, size, ENGRAVE + 0.01, fontPath=FONT, halign='center', valign='center', combine=False)
