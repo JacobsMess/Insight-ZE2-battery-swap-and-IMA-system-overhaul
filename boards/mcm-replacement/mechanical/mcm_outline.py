@@ -73,6 +73,7 @@ ROW3_AE = [0.12, 1.35] + [10.96 - i * W3 for i in range(6, -1, -1)]
 FULL12 = list(range(12))
 # name, caliper distance from the right edge to the group's nearest row-2 pin, row-2 span in pitches,
 # then filled positions (in pitches from the group's leftmost row-2 pin) for rows 1, 2, 3.
+# (v16: row-3 positions now come from ROW3_GAPS below; the row-3 lists here only set the label pin count.)
 GROUPS = [
     ('E', 113,  11, [0, 1, 2, 3, 4, 6, 7, 9, 10, 11], FULL12,         ROW3_AE),
     ('C', 70.5, 7,  [0, 1, 3, 4, 5, 6, 7],            list(range(8)), [0, 1, 2, 3, 4, 6, 7]),
@@ -81,10 +82,30 @@ GROUPS = [
 ]
 
 
-# v14: J's caliper spans, first to last pin of each bottom row (row 3), 2026-12-10.
-# v15: J says the first pin of every row (leftmost seen from the solder side = highest x here) lines up,
-# so row 3 is anchored on the row-2 first-pin column and scaled away from it; rows 1 and 2 keep 2.5 mm pitch.
+# v16: J's solder-side readings, 2026-12-10. Bottom row (row 3) of each connector, from its first pin
+# (leftmost seen from the solder side = highest x here), which lines up with the first pin of rows 1 and 2.
+# GAPS are J's outside-to-outside readings between neighbouring pins; PIN_W turns them into centre-to-centre.
+# Chained pair readings add up to more than his single first-to-last span (ROW3_SPAN, also outside-to-outside),
+# so each row's gaps are scaled to that span; this lands C on the 2.5 mm grid of rows 1 and 2.
+PIN_W = 0.4
+ROW3_GAPS = {
+    'A': [3.7] * 6 + [5.8, 3.7],
+    'E': [3.7] * 6 + [6.0, 3.7],
+    'B': [3.2, 3.7, 3.7, 3.7, 5.7, 3.2],
+    'C': [3.3, 5.5] + [3.0] * 4,
+}
 ROW3_SPAN = {'A': 27.2, 'E': 27.2, 'B': 19.7, 'C': 17.9}
+
+
+def row3_offsets(name):
+    """Centre-to-centre distance of each row-3 pin from the first pin, in mm."""
+    cc = [g - PIN_W for g in ROW3_GAPS[name]]
+    k = (ROW3_SPAN[name] - PIN_W) / sum(cc)
+    out, d = [0.0], 0.0
+    for g in cc:
+        d += g * k
+        out.append(d)
+    return out
 
 
 def pins():
@@ -92,13 +113,10 @@ def pins():
     out = []
     for name, from_right, span, *rows in GROUPS:
         x0 = W - from_right - span * PITCH
-        for r, cols in enumerate(rows):
-            if r == 2:
-                lo, hi = min(cols), max(cols)
-                k = ROW3_SPAN[name] / ((hi - lo) * PITCH)
-                anchor = max(rows[1])
-                cols = [anchor - (hi - c) * k for c in cols]
+        for r, cols in enumerate(rows[:2]):
             out += [(x0 + c * PITCH, ROW_Y[r]) for c in cols]
+        first = x0 + max(rows[1]) * PITCH
+        out += [(first - d, ROW_Y[2]) for d in row3_offsets(name)]
     return out
 
 
@@ -126,7 +144,7 @@ def plate():
     labels += [(f'{n} {len(r1) + len(r2) + len(r3)}', W - fr - s * PITCH / 2, ROW_Y[2] + 4.5, 2.5)
                for n, fr, s, r1, r2, r3 in GROUPS]
     labels += [('CONNECTOR EDGE / COMPONENT SIDE UP', W / 2, 30, 3.5),
-               ('MCM outline check v15', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
+               ('MCM outline check v16', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
     for s, x, y, size in labels:
         txt = (cq.Workplane('XY').workplane(offset=T - ENGRAVE)
                .text(s, size, ENGRAVE + 0.01, fontPath=FONT, halign='center', valign='center', combine=False)
