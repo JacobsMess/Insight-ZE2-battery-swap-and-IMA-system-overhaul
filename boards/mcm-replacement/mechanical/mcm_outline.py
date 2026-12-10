@@ -81,12 +81,23 @@ GROUPS = [
 ]
 
 
+# v14: J's caliper spans, first to last pin of each bottom row (row 3), 2026-12-10. The row-3 positions
+# are scaled about the row's centre to match; rows 1 and 2 keep the 2.5 mm pitch.
+ROW3_SPAN = {'A': 27.2, 'E': 27.2, 'B': 19.7, 'C': 17.9}
+
+
 def pins():
     """(x, y) of every connector pin."""
     out = []
-    for _, from_right, span, *rows in GROUPS:
+    for name, from_right, span, *rows in GROUPS:
         x0 = W - from_right - span * PITCH
-        out += [(x0 + c * PITCH, ROW_Y[r]) for r, cols in enumerate(rows) for c in cols]
+        for r, cols in enumerate(rows):
+            if r == 2:
+                lo, hi = min(cols), max(cols)
+                k = ROW3_SPAN[name] / ((hi - lo) * PITCH)
+                mid = (lo + hi) / 2
+                cols = [mid + (c - mid) * k for c in cols]
+            out += [(x0 + c * PITCH, ROW_Y[r]) for c in cols]
     return out
 
 
@@ -114,7 +125,7 @@ def plate():
     labels += [(f'{n} {len(r1) + len(r2) + len(r3)}', W - fr - s * PITCH / 2, ROW_Y[2] + 4.5, 2.5)
                for n, fr, s, r1, r2, r3 in GROUPS]
     labels += [('CONNECTOR EDGE / COMPONENT SIDE UP', W / 2, 30, 3.5),
-               ('MCM outline check v13', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
+               ('MCM outline check v14', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
     for s, x, y, size in labels:
         txt = (cq.Workplane('XY').workplane(offset=T - ENGRAVE)
                .text(s, size, ENGRAVE + 0.01, fontPath=FONT, halign='center', valign='center', combine=False)
