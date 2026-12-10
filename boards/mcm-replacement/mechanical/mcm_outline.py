@@ -42,7 +42,7 @@ CUTS = [
 
 # connector pin rows (row 1 nearest the connector edge); everything else is referenced to row 1
 ROW1 = 12.1
-ROW_Y = (ROW1, ROW1 + 3.8, ROW1 + 3.8 + 3.9 + 0.3)   # v10: row 3 0.3 further from the connector edge
+ROW_Y = (ROW1, ROW1 + 3.8 - 0.2, ROW1 + 3.8 + 3.9 + 0.3)   # v17: row 2 up 0.2 (pin strip), row 3 kept
 
 # mounting holes, 4 mm. y = row 1 + J's row-1-to-hole distance; x from J's edge offsets
 HOLE_D = 4.0
@@ -95,6 +95,13 @@ ROW3_GAPS = {
     'C': [3.3, 5.5] + [3.0] * 4,
 }
 ROW3_SPAN = {'A': 27.2, 'E': 27.2, 'B': 19.7, 'C': 17.9}
+# v17: J's pin-strip fit check, per row-3 pin from the first, mm toward the solder-side left (= +x here).
+ROW3_NUDGE = {
+    'A': [0.2] * 7 + [-0.2] * 2,
+    'E': [0.2] * 7 + [-0.2] * 2,
+    'B': [0.2, 0, 0, 0, 0, -0.3, -0.3],
+    'C': [0.2, 0.2, 0, 0, 0, 0, 0],
+}
 
 
 def row3_offsets(name):
@@ -116,7 +123,7 @@ def pins():
         for r, cols in enumerate(rows[:2]):
             out += [(x0 + c * PITCH, ROW_Y[r]) for c in cols]
         first = x0 + max(rows[1]) * PITCH
-        out += [(first - d, ROW_Y[2]) for d in row3_offsets(name)]
+        out += [(first - d + n, ROW_Y[2]) for d, n in zip(row3_offsets(name), ROW3_NUDGE[name], strict=True)]
     return out
 
 
@@ -144,7 +151,7 @@ def plate():
     labels += [(f'{n} {len(r1) + len(r2) + len(r3)}', W - fr - s * PITCH / 2, ROW_Y[2] + 4.5, 2.5)
                for n, fr, s, r1, r2, r3 in GROUPS]
     labels += [('CONNECTOR EDGE / COMPONENT SIDE UP', W / 2, 30, 3.5),
-               ('MCM outline check v16', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
+               ('MCM outline check v17', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
     for s, x, y, size in labels:
         txt = (cq.Workplane('XY').workplane(offset=T - ENGRAVE)
                .text(s, size, ENGRAVE + 0.01, fontPath=FONT, halign='center', valign='center', combine=False)
