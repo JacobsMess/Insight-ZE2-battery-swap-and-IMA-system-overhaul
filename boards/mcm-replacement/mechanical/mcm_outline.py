@@ -24,9 +24,8 @@ W, L = 151.8, 150.0              # board
 # full 1.6 mm plate with labels and the 50 mm scale bar.
 FAST = True
 T = 0.9 if FAST else 1.6
-FRAME = 12.0                     # frame width round the edge; carries every hole and cut-out
-BAND = 32.0                      # solid band along the connector edge: pins and screws
-BAR_Y, BAR_W = 88.0, 8.0         # one cross bar for stiffness
+FRAME = 10.0                     # v12: frame round the edge; carries every hole and cut-out (deepest 7 mm)
+BAND = 24.0                      # v12: band along the connector edge, just past the pins and screws; middle open
 ENGRAVE = 0.6                   # label depth (two 0.3 mm layers)
 FONT = '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'
 
@@ -99,7 +98,7 @@ def plate():
     for x, y, d in holes:
         body = body.cut(cq.Workplane('XY').circle(d / 2).extrude(T + 2).translate((x, y, -1)))
     if FAST:
-        for y0, y1 in ((BAND, BAR_Y - BAR_W / 2), (BAR_Y + BAR_W / 2, L - FRAME)):
+        for y0, y1 in ((BAND, L - FRAME),):
             win = (cq.Workplane('XY').box(W - 2 * FRAME, y1 - y0, T + 2, centered=False)
                    .edges('|Z').fillet(3).translate((FRAME, yv(y1), -1)))
             body = body.cut(win)
@@ -111,7 +110,7 @@ def plate():
     labels += [(f'{n} {len(r1) + len(r2) + len(r3)}', W - fr - s * PITCH / 2, ROW_Y[2] + 4.5, 2.5)
                for n, fr, s, r1, r2, r3 in GROUPS]
     labels += [('CONNECTOR EDGE / COMPONENT SIDE UP', W / 2, 30, 3.5),
-               ('MCM outline check v11', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
+               ('MCM outline check v12', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
     for s, x, y, size in labels:
         txt = (cq.Workplane('XY').workplane(offset=T - ENGRAVE)
                .text(s, size, ENGRAVE + 0.01, fontPath=FONT, halign='center', valign='center', combine=False)
