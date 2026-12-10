@@ -36,10 +36,11 @@ CUTS = [
 
 # connector pin rows (row 1 nearest the connector edge); everything else is referenced to row 1
 ROW1 = 12.1
-ROW_Y = (ROW1, ROW1 + 3.8, ROW1 + 3.8 + 3.9)
+ROW_Y = (ROW1, ROW1 + 3.8, ROW1 + 3.8 + 3.9 + 0.3)   # v10: row 3 0.3 further from the connector edge
 
 # mounting holes, 4 mm. y = row 1 + J's row-1-to-hole distance; x from J's edge offsets
 HOLE_D = 4.0
+CORNER_R = 0.8   # v10: corner radius on the outline and cut-outs
 HOLES = [
     ('H1', 3.5, ROW1 + 16.7), ('H2', 3.5, ROW1 + 72.4), ('H3', 3.5, ROW1 + 122.2),
     ('H4', W - 3.9, ROW1 + 14.0), ('H5', W - 3.9, ROW1 + 58.4), ('H6', W - 3.9, ROW1 + 121.3 + 1.0),   # v9: 1 mm further from the connector edge
@@ -50,12 +51,13 @@ HOLES = [
 SCREW_D = 4.0
 # x from the H4-H6 edge. v9 (J, solder-side view): S1/S3 up 1, left 0.5; S2 up 1, left 1.
 # 'Up' = toward the connector edge (-y). 'Left' from the solder side = toward the H4-H6 edge (+x here).
-SCREWS = [('S1', W - 128.6 + 0.5, ROW1 - 4.2 - 1.0), ('S2', W - 84.6 + 1.0, ROW1 - 4.2 - 1.0),
-          ('S3', W - 19.2 + 0.5, ROW1 - 4.2 - 1.0)]
+# v10: all 0.3 further up (toward the connector edge); S3 0.8 right (away from the H4-H6 edge).
+SY = ROW1 - 4.2 - 1.0 - 0.3
+SCREWS = [('S1', W - 128.6 + 0.5, SY), ('S2', W - 84.6 + 1.0, SY), ('S3', W - 19.2 + 0.5 - 0.8, SY)]
 
 # connector pins: 2.5 mm pitch, three rows; row 1 nearest the connector edge
 PITCH = 2.5
-PIN_D = 1.6 + 2.0               # v9: J asked for +2 mm (holes now merge into slots along each 2.5 mm-pitch row)
+PIN_D = 1.6 * 1.2               # v10: the original 1.6 mm + 20 % (v9's +2 mm merged the holes)
 W3 = 18.8 / 6 / PITCH           # wide spacing of the 7-pin row-3 run on A and E, in pitches
 ROW3_AE = [0.12, 1.35] + [10.96 - i * W3 for i in range(6, -1, -1)]
 FULL12 = list(range(12))
@@ -84,6 +86,7 @@ def plate():
     for _, x0, y0, x1, y1 in CUTS:
         body = body.cut(cq.Workplane('XY').box(x1 - x0, y1 - y0, T + 2, centered=False)
                         .translate((x0, yv(y1), -1)))
+    body = body.edges('|Z').fillet(CORNER_R)   # v10: every outline and cut-out corner rounded
     holes = [(x, yv(y), d) for d, pts in ((HOLE_D, HOLES), (SCREW_D, SCREWS)) for _, x, y in pts]
     holes += [(x, yv(y), PIN_D) for x, y in pins()]
     for x, y, d in holes:
@@ -95,7 +98,7 @@ def plate():
     labels += [(f'{n} {len(r1) + len(r2) + len(r3)}', W - fr - s * PITCH / 2, ROW_Y[2] + 4.5, 2.5)
                for n, fr, s, r1, r2, r3 in GROUPS]
     labels += [('CONNECTOR EDGE / COMPONENT SIDE UP', W / 2, 30, 3.5),
-               ('MCM outline check v9', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
+               ('MCM outline check v10', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
     for s, x, y, size in labels:
         txt = (cq.Workplane('XY').workplane(offset=T - ENGRAVE)
                .text(s, size, ENGRAVE + 0.01, fontPath=FONT, halign='center', valign='center', combine=False)
