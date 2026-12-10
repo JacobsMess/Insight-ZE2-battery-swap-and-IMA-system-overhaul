@@ -81,8 +81,9 @@ GROUPS = [
 ]
 
 
-# v14: J's caliper spans, first to last pin of each bottom row (row 3), 2026-12-10. The row-3 positions
-# are scaled about the row's centre to match; rows 1 and 2 keep the 2.5 mm pitch.
+# v14: J's caliper spans, first to last pin of each bottom row (row 3), 2026-12-10.
+# v15: J says the first pin of every row (leftmost seen from the solder side = highest x here) lines up,
+# so row 3 is anchored on the row-2 first-pin column and scaled away from it; rows 1 and 2 keep 2.5 mm pitch.
 ROW3_SPAN = {'A': 27.2, 'E': 27.2, 'B': 19.7, 'C': 17.9}
 
 
@@ -95,8 +96,8 @@ def pins():
             if r == 2:
                 lo, hi = min(cols), max(cols)
                 k = ROW3_SPAN[name] / ((hi - lo) * PITCH)
-                mid = (lo + hi) / 2
-                cols = [mid + (c - mid) * k for c in cols]
+                anchor = max(rows[1])
+                cols = [anchor - (hi - c) * k for c in cols]
             out += [(x0 + c * PITCH, ROW_Y[r]) for c in cols]
     return out
 
@@ -125,7 +126,7 @@ def plate():
     labels += [(f'{n} {len(r1) + len(r2) + len(r3)}', W - fr - s * PITCH / 2, ROW_Y[2] + 4.5, 2.5)
                for n, fr, s, r1, r2, r3 in GROUPS]
     labels += [('CONNECTOR EDGE / COMPONENT SIDE UP', W / 2, 30, 3.5),
-               ('MCM outline check v14', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
+               ('MCM outline check v15', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
     for s, x, y, size in labels:
         txt = (cq.Workplane('XY').workplane(offset=T - ENGRAVE)
                .text(s, size, ENGRAVE + 0.01, fontPath=FONT, halign='center', valign='center', combine=False)
