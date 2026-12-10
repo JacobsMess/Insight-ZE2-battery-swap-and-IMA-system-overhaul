@@ -42,17 +42,20 @@ ROW_Y = (ROW1, ROW1 + 3.8, ROW1 + 3.8 + 3.9)
 HOLE_D = 4.0
 HOLES = [
     ('H1', 3.5, ROW1 + 16.7), ('H2', 3.5, ROW1 + 72.4), ('H3', 3.5, ROW1 + 122.2),
-    ('H4', W - 3.9, ROW1 + 14.0), ('H5', W - 3.9, ROW1 + 58.4), ('H6', W - 3.9, ROW1 + 121.3),
+    ('H4', W - 3.9, ROW1 + 14.0), ('H5', W - 3.9, ROW1 + 58.4), ('H6', W - 3.9, ROW1 + 121.3 + 1.0),   # v9: 1 mm further from the connector edge
     ('H7', W - 3.9 - 81.9, ROW1 + 133.9),     # 81.9 from H6 in x; y 146.0 (3.9 from the rear edge: 146.1)
 ]
 
 # connector screws from the solder side
 SCREW_D = 4.0
-SCREWS = [('S1', W - 128.6, ROW1 - 4.2), ('S2', W - 84.6, ROW1 - 4.2), ('S3', W - 19.2, ROW1 - 4.2)]   # x from the H4-H6 edge
+# x from the H4-H6 edge. v9 (J, solder-side view): S1/S3 up 1, left 0.5; S2 up 1, left 1.
+# 'Up' = toward the connector edge (-y). 'Left' from the solder side = toward the H4-H6 edge (+x here).
+SCREWS = [('S1', W - 128.6 + 0.5, ROW1 - 4.2 - 1.0), ('S2', W - 84.6 + 1.0, ROW1 - 4.2 - 1.0),
+          ('S3', W - 19.2 + 0.5, ROW1 - 4.2 - 1.0)]
 
 # connector pins: 2.5 mm pitch, three rows; row 1 nearest the connector edge
 PITCH = 2.5
-PIN_D = 1.6                     # clearance over ~0.64 mm square pins
+PIN_D = 1.6 + 2.0               # v9: J asked for +2 mm (holes now merge into slots along each 2.5 mm-pitch row)
 W3 = 18.8 / 6 / PITCH           # wide spacing of the 7-pin row-3 run on A and E, in pitches
 ROW3_AE = [0.12, 1.35] + [10.96 - i * W3 for i in range(6, -1, -1)]
 FULL12 = list(range(12))
@@ -92,7 +95,7 @@ def plate():
     labels += [(f'{n} {len(r1) + len(r2) + len(r3)}', W - fr - s * PITCH / 2, ROW_Y[2] + 4.5, 2.5)
                for n, fr, s, r1, r2, r3 in GROUPS]
     labels += [('CONNECTOR EDGE / COMPONENT SIDE UP', W / 2, 30, 3.5),
-               ('MCM outline check v8', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
+               ('MCM outline check v9', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
     for s, x, y, size in labels:
         txt = (cq.Workplane('XY').workplane(offset=T - ENGRAVE)
                .text(s, size, ENGRAVE + 0.01, fontPath=FONT, halign='center', valign='center', combine=False)
