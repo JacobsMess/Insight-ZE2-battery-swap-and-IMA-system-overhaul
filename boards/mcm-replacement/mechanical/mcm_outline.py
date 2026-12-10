@@ -19,7 +19,14 @@ from pathlib import Path
 import cadquery as cq
 from OCP.BRepTools import BRepTools
 
-W, L, T = 151.8, 150.0, 1.6     # board, and plate thickness
+W, L = 151.8, 150.0              # board
+# v11 fast print: a 0.9 mm (3 x 0.3 mm layers) open frame, no engraving. FAST = False gives the
+# full 1.6 mm plate with labels and the 50 mm scale bar.
+FAST = True
+T = 0.9 if FAST else 1.6
+FRAME = 12.0                     # frame width round the edge; carries every hole and cut-out
+BAND = 32.0                      # solid band along the connector edge: pins and screws
+BAR_Y, BAR_W = 88.0, 8.0         # one cross bar for stiffness
 ENGRAVE = 0.6                   # label depth (two 0.3 mm layers)
 FONT = '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'
 
@@ -91,6 +98,12 @@ def plate():
     holes += [(x, yv(y), PIN_D) for x, y in pins()]
     for x, y, d in holes:
         body = body.cut(cq.Workplane('XY').circle(d / 2).extrude(T + 2).translate((x, y, -1)))
+    if FAST:
+        for y0, y1 in ((BAND, BAR_Y - BAR_W / 2), (BAR_Y + BAR_W / 2, L - FRAME)):
+            win = (cq.Workplane('XY').box(W - 2 * FRAME, y1 - y0, T + 2, centered=False)
+                   .edges('|Z').fillet(3).translate((FRAME, yv(y1), -1)))
+            body = body.cut(win)
+        return body
 
     labels = [(n, x + (7 if x < W / 2 else -7) if y > 20 else x, y if y > 20 else y + 6, 2.5) for n, x, y in HOLES]
     labels += [(n, x + 5.5, y, 2.5) for n, x, y in SCREWS]
@@ -98,7 +111,7 @@ def plate():
     labels += [(f'{n} {len(r1) + len(r2) + len(r3)}', W - fr - s * PITCH / 2, ROW_Y[2] + 4.5, 2.5)
                for n, fr, s, r1, r2, r3 in GROUPS]
     labels += [('CONNECTOR EDGE / COMPONENT SIDE UP', W / 2, 30, 3.5),
-               ('MCM outline check v10', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
+               ('MCM outline check v11', W / 2, 75, 4.5), ('50 mm', W / 2, 90, 2.5)]
     for s, x, y, size in labels:
         txt = (cq.Workplane('XY').workplane(offset=T - ENGRAVE)
                .text(s, size, ENGRAVE + 0.01, fontPath=FONT, halign='center', valign='center', combine=False)
