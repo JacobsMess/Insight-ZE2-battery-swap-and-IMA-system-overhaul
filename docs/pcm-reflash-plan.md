@@ -29,14 +29,14 @@ All of these are checked against the stock files; `tools/pcm-flash` rebuilds the
 | Accepted versions | The 3150 RWD installs over J510–J550, 3050 and 3150. 3160 has its own list. J580 installs over J560–J580 | A patched 3150 still identifies as 3150, so **the stock 3150 RWD can always be flashed back over it** |
 | Header 4 | 6 bytes of per-version security data | Kept verbatim |
 | **Header 1** | A 32-bit tag that changes with every release (2060C858 in 3150, 2462C456 in 3160). It isn't a CRC32 or sum of the image that I could find | **The one unknown.** If the bootloader checks it against the content, it rejects a modified file. The canary flash (step T2) tests exactly this on the bench |
-| PCM families | 1 MB: J5x0, J6x0, 3050, 3150, 3160 (same code). 2 MB: J040 (different code) | The patch sets are for 3150/3160 only, and `patch_rwd.py` refuses anything else |
+| PCM families | 1 MB: J5x0, J6x0, 3050, 3150, 3160 (same code). 2 MB: J040 (different code) | The patch sets are written for 3150/3160. `patch_rwd.py --ref` relocates them onto any 1 MB J-series version with identical stock tables; it refuses the 2 MB family |
 
 ## 3. Backup strategy
 
 1. **Calibration ID first.** `pcm_diag.py ident` reads VIN (F190) and the calibration ID (F181). Read-only.
 2. **Stock RWD = exact backup of everything a flash can change.** `pcm_diag.py backup --rwd-dir …` finds the RWD that installs that ID and stores it with SHA-256 in `backups/`.
    - If the car reports 3150 or 3160, we already have the exact file.
-   - If it reports an older J5x0, we don't have that RWD, but 3150 is Honda's own update for it. Returning to stock then means "stock 3150", which is what a dealer would install.
+   - Any other J-series version: its exact stock RWD is in `insight/rwd-library` (HondaCalibFiles, 11 Dec), so stock means that exact file. Patch that version directly with `patch_rwd.py --ref 37805-RBJ-3150-M1.RWD …` instead of upgrading to 3150 first.
 3. **Try a full read** with HondaReflashTool "Read ROM" on the bench PCM. It would also capture the bootloader. It's a bonus, and nothing depends on it.
 4. **The bench PCM (eBay 37820-RBJ-E76) is the safety net.** All first flashes go onto it.
 
