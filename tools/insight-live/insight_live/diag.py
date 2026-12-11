@@ -302,7 +302,7 @@ def ima_datalist(tp: IsoTp) -> list[tuple[str, str, str]]:
 # ---- module discovery: which 18DAxxF1 addresses answer on F-CAN ----
 
 FUNCTIONAL = 0x18DB33F1
-KNOWN_ADDRS = {0x01: "HCH2 BCM", 0x02: "HCH2 MCM", 0x03: "IMA battery side (BECM)", 0x04: "IMA motor side (DMCM)",
+KNOWN_ADDRS = {0x0E: "PCM, 2 MB family (RWD header)", 0x01: "HCH2 BCM", 0x02: "HCH2 MCM", 0x03: "IMA battery side (BECM)", 0x04: "IMA motor side (DMCM)",
                0x10: "PCM (CR-Z per Peter)", 0x11: "PCM", 0x1D: "CVT"}
 DISCOVER_BLOCK = 8   # rx IDs added to the board's subscription at a time; keeps the sub line under its limits
 
