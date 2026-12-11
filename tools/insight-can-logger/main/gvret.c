@@ -2,7 +2,9 @@
 #include <string.h>
 
 enum {
-    CMD_BUILD_CAN_FRAME = 0x00,   // host -> device: transmit (ignored here); device -> host: received frame
+    CMD_BUILD_CAN_FRAME = 0x00,   // host -> device: transmit (always ignored: SavvyCAN never transmits through
+                                  // this board; diag requests go through the control port's guard)
+                                  // device -> host: received frame
     CMD_TIME_SYNC = 0x01,
     CMD_GET_DIG_INPUTS = 0x02,
     CMD_GET_ANALOG_INPUTS = 0x03,
@@ -37,6 +39,7 @@ void gvret_init(gvret_t *g, const uint32_t bitrate[GVRET_NUM_BUSES])
     for (int i = 0; i < GVRET_NUM_BUSES; i++) {
         g->bitrate[i] = bitrate[i];
         g->enabled[i] = true;
+        g->listen_only[i] = true;
     }
 }
 
@@ -87,7 +90,7 @@ static size_t reply(const gvret_t *g, uint8_t cmd, uint32_t now_us, uint8_t *o)
         return n + 9;
     case CMD_GET_CANBUS_PARAMS:
         for (int i = 0; i < GVRET_NUM_BUSES; i++) {
-            o[n++] = (g->enabled[i] ? 1 : 0) | (1 << 4);   // bit 4: listen-only, always
+            o[n++] = (g->enabled[i] ? 1 : 0) | (g->listen_only[i] ? 1 << 4 : 0);   // bit 4: listen-only
             put32(o + n, g->bitrate[i]);
             n += 4;
         }
@@ -161,7 +164,7 @@ gvret_event_t gvret_feed(gvret_t *g, uint8_t b, uint32_t now_us, uint8_t *out, s
                 r->enabled = false;
                 r->bitrate = 0;
             } else {
-                // bit 31: flags present, bit 30: enable, bit 29: listen-only (ignored: always listen-only)
+                // bit 31: flags present, bit 30: enable, bit 29: listen-only (ignored: the board mode decides)
                 r->enabled = (w & 0x80000000u) ? (w & 0x40000000u) != 0 : true;
                 r->bitrate = w & 0xFFFFF;
                 if (r->bitrate > 1000000) {

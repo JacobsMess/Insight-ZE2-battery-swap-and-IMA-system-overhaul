@@ -138,12 +138,12 @@ const char *mcp2515_result_str(mcp2515_result_t r)
     case MCP_ERR_TIMING: return "no exact bit timing for that bitrate";
     case MCP_ERR_NO_REPLY: return "MCP2515 not answering on SPI (chip, solder joints, 3.3 V rail)";
     case MCP_ERR_SELFTEST: return "MCP2515 loopback self-test failed (crystal not oscillating, or chip)";
-    case MCP_ERR_MODE: return "MCP2515 would not enter listen-only mode";
+    case MCP_ERR_MODE: return "MCP2515 would not enter its operating mode";
     }
     return "?";
 }
 
-mcp2515_result_t mcp2515_start(uint32_t bitrate, uint32_t osc_hz)
+mcp2515_result_t mcp2515_start(uint32_t bitrate, uint32_t osc_hz, bool normal)
 {
     if (!s_spi) {
         spi_bus_config_t bus = {.mosi_io_num = PIN_SPI_MOSI, .miso_io_num = PIN_SPI_MISO,
@@ -183,13 +183,15 @@ mcp2515_result_t mcp2515_start(uint32_t bitrate, uint32_t osc_hz)
     write_reg(REG_CANINTF, 0);
     write_reg(REG_EFLG, 0);
     write_reg(REG_CANINTE, INTF_RX0 | INTF_RX1 | INTF_ERR);
-    if (!set_mode(BENCH_LOOP_TEST ? MODE_NORMAL : MODE_LISTEN)) {
+    normal = normal || BENCH_LOOP_TEST;
+    if (!set_mode(normal ? MODE_NORMAL : MODE_LISTEN)) {
         return MCP_ERR_MODE;
     }
     ulTaskNotifyTake(pdTRUE, 0);   // drop any notification left by the self-test
     s_last_error_poll = esp_timer_get_time();
-    ESP_LOGI(TAG, "self-test passed; listen-only at %lu bit/s assuming a %lu MHz crystal (%u TQ, sample point %u %%)",
-             (unsigned long)bitrate, (unsigned long)(osc_hz / 1000000), t.tq, t.sample_pct);
+    ESP_LOGI(TAG, "self-test passed; %s at %lu bit/s assuming a %lu MHz crystal (%u TQ, sample point %u %%)",
+             normal ? "normal mode" : "listen-only", (unsigned long)bitrate, (unsigned long)(osc_hz / 1000000), t.tq,
+             t.sample_pct);
     return MCP_OK;
 }
 
@@ -261,6 +263,40 @@ bool mcp2515_send(uint16_t id, const uint8_t *data, uint8_t len)
     uint8_t rts = INS_RTS_TX0;
     xfer(&rts, NULL, 1);
     return true;
+}
+
+void mcp2515_wake(void)
+{
+    if (s_waiter) {
+        xTaskNotifyGive(s_waiter);
+    }
+}
+
+bool mcp2515_send_frame(const can_frame_t *f)
+{
+    static const uint8_t ctrl[3] = {0x30, 0x40, 0x50}, rts[3] = {0x81, 0x82, 0x84};
+    for (int b = 0; b < 3; b++) {
+        if (read_reg(ctrl[b]) & TXREQ) {
+            continue;
+        }
+        uint8_t len = f->len > 8 ? 8 : f->len;
+        uint8_t tx[7 + 8] = {INS_WRITE, (uint8_t)(ctrl[b] + 1)};
+        if (f->ext) {
+            tx[2] = (uint8_t)(f->id >> 21);
+            tx[3] = (uint8_t)(((f->id >> 18) & 7) << 5 | 0x08 | ((f->id >> 16) & 3));
+            tx[4] = (uint8_t)(f->id >> 8);
+            tx[5] = (uint8_t)f->id;
+        } else {
+            tx[2] = (uint8_t)(f->id >> 3);
+            tx[3] = (uint8_t)((f->id & 7) << 5);
+        }
+        tx[6] = len;
+        memcpy(tx + 7, f->data, len);
+        xfer(tx, NULL, 7 + len);
+        xfer(&rts[b], NULL, 1);
+        return true;
+    }
+    return false;
 }
 
 void mcp2515_get_stats(mcp2515_stats_t *s)

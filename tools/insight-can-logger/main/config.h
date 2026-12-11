@@ -27,6 +27,7 @@
 #define WIFI_PASS "insight-can"   // at least 8 characters (WPA2)
 #define WIFI_CHANNEL 6
 #define GVRET_TCP_PORT 23
+#define CTRL_TCP_PORT 2323        // GUI control port (tools/insight-live); also spoken on the USB serial console
 
 // Bench loop test (idf.py -DBENCH=1 build): both controllers go to NORMAL mode and TRANSMIT. With pins 5-6 and
 // 2-3 bridged and one terminator fitted, bus 0 sends 0x7E5 to bus 1 and bus 1 sends 0x7E6 to bus 0 every
@@ -38,4 +39,7 @@
 #define BENCH_ID_BUS1 0x7E6
 
 #define FRAME_QUEUE_LEN 2048      // ~0.5 s of both buses fully loaded at 500 kbit/s
+#define CTRL_QUEUE_LEN 512        // frames for the GUI's control port (it subscribes to a few IDs only)
+#define FWD_QUEUE_LEN 64          // inline mode: bus 0 -> bus 1 frames waiting for the MCP2515
+#define TWAI_TX_QUEUE_LEN 32      // inline forwarding and diag requests on bus 0
 #define STATS_PERIOD_MS 10000     // counters to the USB serial console

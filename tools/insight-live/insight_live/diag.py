@@ -1,0 +1,298 @@
+"""Read-only diagnostics over the board's bus 0 (F-CAN, also the OBD port): ISO-TP, OBD-II and UDS reads.
+
+The board must be in diag mode. Its firmware only lets through read services (OBD 01/02/03/07/09/0A, UDS 19/22/3E),
+the two clear-DTC services and ISO-TP flow control; see diag_tx_allowed() in main/ctrl.c.
+"""
+from __future__ import annotations
+
+import queue
+import struct
+import time
+from dataclasses import dataclass
+
+from .link import Frame, Link
+
+
+@dataclass(frozen=True)
+class Ecu:
+    name: str
+    tx: int
+    rx: int
+
+
+ECUS = [
+    Ecu("PCM, OBD-II (7E0)", 0x7E0, 0x7E8),
+    Ecu("PCM, Honda 29-bit (11)", 0x18DA11F1, 0x18DAF111),
+    Ecu("CVT (1D)", 0x18DA1DF1, 0x18DAF11D),
+    Ecu("IMA 03, battery side (HDS)", 0x18DA03F1, 0x18DAF103),
+    Ecu("IMA 04, motor side (HDS)", 0x18DA04F1, 0x18DAF104),
+]
+ECU_BY_NAME = {e.name: e for e in ECUS}
+DIAG_RX_IDS = {e.rx for e in ECUS}
+
+
+class DiagError(RuntimeError):
+    pass
+
+
+class IsoTp:
+    """Minimal ISO 15765-2 client: single/multi-frame requests and replies, 8-byte frames padded with 00."""
+
+    def __init__(self, link: Link, timeout: float = 1.0):
+        self.link, self.timeout = link, timeout
+        self._q: queue.Queue[Frame] = queue.Queue()
+        self._rx: int | None = None
+
+    def _listen(self, f: Frame):
+        if f.id == self._rx and f.flag == "r":
+            self._q.put(f)
+
+    def _send(self, can_id: int, payload: bytes):
+        self.link.command(f"tx 0 {can_id:X} {payload.ljust(8, b'\0').hex().upper()}")
+
+    def _next(self, deadline: float) -> Frame:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise DiagError("no reply")
+        try:
+            return self._q.get(timeout=left)
+        except queue.Empty:
+            raise DiagError("no reply") from None
+
+    def request(self, ecu: Ecu, payload: bytes) -> bytes:
+        """Send a request, return the positive reply payload. Waits through 7F xx 78 (response pending)."""
+        self._rx = ecu.rx
+        while not self._q.empty():
+            self._q.get_nowait()
+        self.link.add_frame_listener(self._listen)
+        try:
+            self._send_payload(ecu, payload)
+            deadline = time.monotonic() + self.timeout
+            while True:
+                reply = self._receive(ecu, deadline)
+                if len(reply) >= 3 and reply[0] == 0x7F and reply[2] == 0x78:
+                    deadline = time.monotonic() + 5.0
+                    continue
+                if reply[:1] == b"\x7f":
+                    raise DiagError(f"negative reply {reply.hex(' ')} ({NRC.get(reply[2], 'unknown')})")
+                if reply[0] != payload[0] + 0x40:
+                    raise DiagError(f"unexpected reply {reply.hex(' ')}")
+                return reply
+        finally:
+            self.link.remove_frame_listener(self._listen)
+
+    def _send_payload(self, ecu: Ecu, p: bytes):
+        if len(p) <= 7:
+            self._send(ecu.tx, bytes([len(p)]) + p)
+            return
+        self._send(ecu.tx, bytes([0x10 | (len(p) >> 8), len(p) & 0xFF]) + p[:6])
+        fc = self._next(time.monotonic() + self.timeout)
+        if fc.data[0] >> 4 != 3:
+            raise DiagError(f"expected flow control, got {fc.data.hex(' ')}")
+        st_min = fc.data[2] / 1000 if fc.data[2] <= 0x7F else 0
+        sn, rest = 1, p[6:]
+        while rest:
+            time.sleep(st_min)
+            self._send(ecu.tx, bytes([0x20 | (sn & 0xF)]) + rest[:7])
+            rest, sn = rest[7:], sn + 1
+
+    def _receive(self, ecu: Ecu, deadline: float) -> bytes:
+        f = self._next(deadline)
+        pci = f.data[0] >> 4
+        if pci == 0:
+            return f.data[1:1 + (f.data[0] & 0xF)]
+        if pci != 1:
+            raise DiagError(f"unexpected frame {f.data.hex(' ')}")
+        total = (f.data[0] & 0xF) << 8 | f.data[1]
+        buf = bytearray(f.data[2:])
+        self._send(ecu.tx, b"\x30\x00\x00")   # flow control: send everything, no gap
+        sn = 1
+        while len(buf) < total:
+            c = self._next(time.monotonic() + self.timeout)
+            if c.data[0] >> 4 != 2 or (c.data[0] & 0xF) != (sn & 0xF):
+                raise DiagError("consecutive frame out of sequence")
+            buf += c.data[1:]
+            sn += 1
+        return bytes(buf[:total])
+
+
+NRC = {0x10: "general reject", 0x11: "service not supported", 0x12: "sub-function not supported",
+       0x13: "wrong length", 0x22: "conditions not correct", 0x31: "request out of range",
+       0x33: "security access denied", 0x7F: "service not supported in this session"}
+
+
+# ---- OBD-II mode 01 ----
+
+def _u16(d: bytes) -> int:
+    return d[0] << 8 | d[1]
+
+
+PIDS: dict[int, tuple[str, str, int, object]] = {
+    0x04: ("Calculated load", "%", 1, lambda d: d[0] * 100 / 255),
+    0x05: ("Coolant temperature", "°C", 1, lambda d: d[0] - 40),
+    0x06: ("Short-term fuel trim B1", "%", 1, lambda d: d[0] * 100 / 128 - 100),
+    0x07: ("Long-term fuel trim B1", "%", 1, lambda d: d[0] * 100 / 128 - 100),
+    0x0B: ("Intake manifold pressure", "kPa", 1, lambda d: d[0]),
+    0x0C: ("Engine speed", "rpm", 2, lambda d: _u16(d) / 4),
+    0x0D: ("Vehicle speed", "km/h", 1, lambda d: d[0]),
+    0x0E: ("Ignition timing advance", "°", 1, lambda d: d[0] / 2 - 64),
+    0x0F: ("Intake air temperature", "°C", 1, lambda d: d[0] - 40),
+    0x10: ("Mass air flow", "g/s", 2, lambda d: _u16(d) / 100),
+    0x11: ("Throttle position", "%", 1, lambda d: d[0] * 100 / 255),
+    0x1F: ("Run time since start", "s", 2, lambda d: _u16(d)),
+    0x2F: ("Fuel level", "%", 1, lambda d: d[0] * 100 / 255),
+    0x33: ("Barometric pressure", "kPa", 1, lambda d: d[0]),
+    0x42: ("Control module voltage", "V", 2, lambda d: _u16(d) / 1000),
+    0x45: ("Relative throttle position", "%", 1, lambda d: d[0] * 100 / 255),
+    0x46: ("Ambient air temperature", "°C", 1, lambda d: d[0] - 40),
+    0x49: ("Accelerator pedal position D", "%", 1, lambda d: d[0] * 100 / 255),
+    0x5B: ("Hybrid battery pack remaining life", "%", 1, lambda d: d[0] * 100 / 255),
+    0x5C: ("Engine oil temperature", "°C", 1, lambda d: d[0] - 40),
+}
+
+
+def supported_pids(tp: IsoTp, ecu: Ecu) -> list[int]:
+    out, base = [], 0x00
+    while base <= 0xA0:
+        try:
+            r = tp.request(ecu, bytes([0x01, base]))
+        except DiagError:
+            break
+        mask = int.from_bytes(r[2:6], "big")
+        out += [base + i + 1 for i in range(32) if mask & (1 << (31 - i))]
+        if not mask & 1:
+            break
+        base += 0x20
+    return [p for p in out if p % 0x20]
+
+
+def read_pids(tp: IsoTp, ecu: Ecu, pids: list[int] | None = None) -> list[tuple[str, str, str]]:
+    """(name, value, unit) for each supported PID; unknown PIDs are shown raw."""
+    rows = []
+    for pid in pids if pids is not None else supported_pids(tp, ecu):
+        try:
+            r = tp.request(ecu, bytes([0x01, pid]))[2:]
+        except DiagError as e:
+            rows.append((f"PID {pid:02X}", str(e), ""))
+            continue
+        if pid in PIDS:
+            name, unit, n, fn = PIDS[pid]
+            rows.append((f"{pid:02X} {name}", f"{fn(r[:n]):.2f}".rstrip("0").rstrip("."), unit))
+        else:
+            rows.append((f"{pid:02X}", r.hex(" "), "raw"))
+    return rows
+
+
+# ---- DTCs ----
+
+def dtc_name(hi: int, lo: int) -> str:
+    return "PCBU"[hi >> 6] + f"{(hi >> 4) & 3}{hi & 0xF:X}{lo:02X}"
+
+
+def obd_dtcs(tp: IsoTp, ecu: Ecu) -> list[tuple[str, str]]:
+    rows = []
+    for mode, kind in ((0x03, "stored"), (0x07, "pending"), (0x0A, "permanent")):
+        try:
+            r = tp.request(ecu, bytes([mode]))
+        except DiagError as e:
+            rows.append((kind, str(e)))
+            continue
+        body = r[2:] if len(r) % 2 == 0 else r[1:]   # CAN replies carry a count byte
+        codes = [dtc_name(body[i], body[i + 1]) for i in range(0, len(body) - 1, 2) if body[i] | body[i + 1]]
+        rows += [(kind, c) for c in codes] or [(kind, "none")]
+    return rows
+
+
+def uds_dtcs(tp: IsoTp, ecu: Ecu) -> list[tuple[str, str]]:
+    r = tp.request(ecu, b"\x19\x02\xFF")
+    recs = [r[i:i + 4] for i in range(3, len(r) - 3, 4)]
+    return [(f"status {x[3]:02X}", f"{dtc_name(x[0], x[1])}-{x[2]:02X}") for x in recs] or [("", "none")]
+
+
+def clear_dtcs(tp: IsoTp, ecu: Ecu) -> str:
+    if ecu.tx in (0x7E0, 0x7DF):
+        tp.request(ecu, b"\x04")
+    else:
+        tp.request(ecu, b"\x14\xFF\xFF\xFF")
+    return "cleared"
+
+
+# ---- identification ----
+
+UDS_IDS = {0xF187: "Part number", 0xF18A: "Supplier", 0xF18C: "Serial number", 0xF190: "VIN",
+           0xF181: "Software / calibration ID", 0xF188: "ECU software number", 0xF191: "Hardware number",
+           0xF195: "Software version", 0xF197: "System name"}
+OBD_INFO = {0x02: "VIN", 0x04: "Calibration ID", 0x06: "Calibration verification number", 0x0A: "ECU name"}
+
+
+def _text(b: bytes) -> str:
+    t = b.rstrip(b"\0 ").decode("ascii", "replace")
+    return t if t.isprintable() and t else b.hex(" ")
+
+
+def read_ids(tp: IsoTp, ecu: Ecu) -> list[tuple[str, str]]:
+    rows = []
+    if ecu.tx in (0x7E0, 0x7DF):
+        for pid, name in OBD_INFO.items():
+            try:
+                r = tp.request(ecu, bytes([0x09, pid]))
+                rows.append((name, _text(r[3:]) if pid != 0x06 else r[3:].hex(" ")))
+            except DiagError as e:
+                rows.append((name, str(e)))
+        return rows
+    for did, name in UDS_IDS.items():
+        try:
+            r = tp.request(ecu, struct.pack(">BH", 0x22, did))
+            rows.append((f"{did:04X} {name}", _text(r[3:])))
+        except DiagError as e:
+            rows.append((f"{did:04X} {name}", str(e)))
+    return rows
+
+
+# ---- the HDS IMA data list (grouped 0x22 reads, decoded in analysis/drive-logs-2026-12-01/hds_uds_decode.py) ----
+
+IMA_REQ_03 = bytes.fromhex("22 2012 2001 2010 2013 2020")
+IMA_REQ_04 = bytes.fromhex("22 2112 2113 2101")
+
+
+def _s16(p: bytes, i: int) -> int:
+    return struct.unpack_from(">h", p, i)[0]
+
+
+def decode_03(p: bytes) -> dict[str, tuple[float, str]]:
+    return {
+        "SOC": (p[8], "%"),
+        "Engine speed": (_u16(p[45:47]) / 4, "rpm"),
+        "Vehicle speed": (p[47], "km/h"),
+        "MCM supply": (_u16(p[48:50]) / 1000, "V"),
+        "DC-DC target": (_u16(p[50:52]) / 1000, "V"),
+        "Coolant": (p[52] - 40, "°C"),
+        "Battery current": (_s16(p, 83) / 100, "A"),
+        "Battery voltage": (_u16(p[85:87]) / 100, "V"),
+        "Inverter voltage": (_u16(p[121:123]) / 100, "V"),
+        "Torque target": (_s16(p, 125) * 0.02, "Nm"),
+        "Torque actual": (_s16(p, 127) * 0.02, "Nm"),
+        "Battery module power": (_s16(p, 129), "W"),
+        "Charge/discharge amount": (struct.unpack_from(">b", p, 132)[0], "%"),
+        "Brake switch": ((p[136] >> 2) & 1, ""),
+    }
+
+
+def decode_04(p: bytes) -> dict[str, tuple[float, str]]:
+    return {
+        "Fuel cut": (p[28] & 1, ""),
+        "Possible max torque": (_u16(p[29:31]) * 0.01, "Nm"),
+        "Possible min torque": (_s16(p, 31) * 0.01, "Nm"),
+        "Motor speed (MCM)": (_u16(p[50:52]), "rpm"),
+    }
+
+
+def ima_datalist(tp: IsoTp) -> list[tuple[str, str, str]]:
+    rows = []
+    for ecu, req, n, dec in ((ECUS[3], IMA_REQ_03, 191, decode_03), (ECUS[4], IMA_REQ_04, 142, decode_04)):
+        p = tp.request(ecu, req)
+        if len(p) != n:
+            rows.append((ecu.name, f"reply is {len(p)} bytes, layout expects {n}", ""))
+            continue
+        rows += [(k, f"{v:.2f}".rstrip("0").rstrip("."), u) for k, (v, u) in dec(p).items()]
+    return rows
