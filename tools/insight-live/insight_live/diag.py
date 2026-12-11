@@ -26,6 +26,7 @@ ECUS = [
     Ecu("CVT (1D)", 0x18DA1DF1, 0x18DAF11D),
     Ecu("IMA 03, battery side (HDS)", 0x18DA03F1, 0x18DAF103),
     Ecu("IMA 04, motor side (HDS)", 0x18DA04F1, 0x18DAF104),
+    Ecu("PCM, CR-Z address (10)", 0x18DA10F1, 0x18DAF110),   # Peter's CR-Z list; ZE2 not yet confirmed
 ]
 ECU_BY_NAME = {e.name: e for e in ECUS}
 DIAG_RX_IDS = {e.rx for e in ECUS}
@@ -296,3 +297,56 @@ def ima_datalist(tp: IsoTp) -> list[tuple[str, str, str]]:
             continue
         rows += [(k, f"{v:.2f}".rstrip("0").rstrip("."), u) for k, (v, u) in dec(p).items()]
     return rows
+
+
+# ---- module discovery: which 18DAxxF1 addresses answer on F-CAN ----
+
+FUNCTIONAL = 0x18DB33F1
+KNOWN_ADDRS = {0x0E: "PCM, 2 MB family (RWD header)", 0x01: "HCH2 BCM", 0x02: "HCH2 MCM", 0x03: "IMA battery side (BECM)", 0x04: "IMA motor side (DMCM)",
+               0x10: "PCM (CR-Z per Peter)", 0x11: "PCM", 0x1D: "CVT"}
+DISCOVER_BLOCK = 8   # rx IDs added to the board's subscription at a time; keeps the sub line under its limits
+
+
+def _ecu_at(a: int) -> Ecu:
+    return Ecu(f"{a:02X}", 0x18DA00F1 | a << 8, 0x18DAF100 | a)
+
+
+def discover(tp: IsoTp, addrs=range(0x40), probe_timeout: float = 0.15) -> list[tuple[str, str, str]]:
+    """TesterPresent (3E 00) to the functional ID, then to each physical address that stayed quiet; any reply,
+    negative included, means a module is there. Each one found is asked for F181. Read-only: 3E and 22 only."""
+    link, addrs = tp.link, list(addrs)
+    how: dict[int, str] = {}
+
+    def heard(f: Frame):
+        if f.flag == "r" and (f.id & 0xFFFFFF00) == 0x18DAF100 and (f.id & 0xFF) in block:
+            how.setdefault(f.id & 0xFF, "functional")
+
+    quick = IsoTp(link, timeout=probe_timeout)
+    try:
+        for i in range(0, len(addrs), DISCOVER_BLOCK):
+            block = addrs[i:i + DISCOVER_BLOCK]
+            link.set_interest("diag", DIAG_RX_IDS | {0x18DAF100 | a for a in block})
+            link.add_frame_listener(heard)
+            try:
+                tp._send(FUNCTIONAL, b"\x02\x3e\x00")
+                time.sleep(0.25)
+            finally:
+                link.remove_frame_listener(heard)
+            for a in block:
+                if a in how:
+                    continue
+                try:
+                    quick.request(_ecu_at(a), b"\x3e\x00")
+                    how[a] = "physical"
+                except DiagError as e:
+                    if str(e).startswith("negative"):
+                        how[a] = "physical (negative reply)"
+            for a in block:
+                if a in how:
+                    try:
+                        how[a] += ", F181 " + _text(tp.request(_ecu_at(a), b"\x22\xf1\x81")[3:])
+                    except DiagError as e:
+                        how[a] += f", F181 {e}"
+    finally:
+        link.set_interest("diag", DIAG_RX_IDS)
+    return [(f"18DA{a:02X}F1  {KNOWN_ADDRS.get(a, 'unknown')}", v, "") for a, v in sorted(how.items())]

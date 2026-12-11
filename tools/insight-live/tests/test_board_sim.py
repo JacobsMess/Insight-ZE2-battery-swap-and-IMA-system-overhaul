@@ -93,6 +93,18 @@ def test_diag_reads(board):
     assert all(d[0] >> 4 in (0, 1, 2, 3) for _, d in b.sent)
 
 
+def test_discover_modules(board):
+    link, b, _ = board
+    link.command("mode diag")
+    link.set_interest("diag", diag.DIAG_RX_IDS)
+    rows = {r[0].split()[0]: r[1] for r in diag.discover(diag.IsoTp(link), addrs=range(0x20), probe_timeout=0.05)}
+    assert set(rows) == {"18DA03F1", "18DA04F1", "18DA11F1", "18DA1DF1"}
+    assert rows["18DA11F1"].startswith("functional") and "37805-RBJ-3150" in rows["18DA11F1"]
+    assert rows["18DA1DF1"].startswith("physical")
+    assert {d[1] for _, d in b.sent if d[0] >> 4 == 0} <= {0x3E, 0x22}       # read-only services only
+    assert any(i == diag.FUNCTIONAL for i, _ in b.sent)
+
+
 def test_diag_requests_pass_the_firmware_guard(board):
     """Replay what the GUI sends through the C guard's rules (mirrored): read services only."""
     link, b, _ = board

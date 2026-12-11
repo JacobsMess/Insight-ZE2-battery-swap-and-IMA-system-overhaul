@@ -7,7 +7,7 @@ and SavvyCAN still uses GVRET on port 23.
 | Tab | What it does | Wiring it needs |
 |---|---|---|
 | Live data | Decodes every frame in the repo's DBCs (`analysis/drive-logs-2026-12-01/ima_can.dbc`, `fcan.dbc`): 0x111, 0x115, 0x141, 0x169, 0x179, 0x231, 0x261 and the rest, plus F-CAN speed, rpm, brake and gear | Current backprobe (tap mode) |
-| Diagnostics | OBD-II PIDs, DTCs (stored, pending, permanent), mode 09 IDs; UDS 0x22 identifiers (F190 VIN, F181 calibration ID and others) and 0x19 DTCs on the PCM (11), CVT (1D) and IMA (03, 04); the HDS IMA data list (SOC, pack V and A, torque target and actual, MCM max/min torque); clear DTCs after a confirm | Backprobe, board in diag mode |
+| Diagnostics | OBD-II PIDs, DTCs (stored, pending, permanent), mode 09 IDs; UDS 0x22 identifiers (F190 VIN, F181 calibration ID and others) and 0x19 DTCs on the PCM (11, and 10 as the CR-Z address), CVT (1D) and IMA (03, 04); **Discover modules**: TesterPresent to the functional 18DB33F1 and then to each 18DA00–3FF1, listing every address that answers with its F181; the HDS IMA data list (SOC, pack V and A, torque target and actual, MCM max/min torque); clear DTCs after a confirm | Backprobe, board in diag mode |
 | Calibration | Opens a PCM RWD (read-only) and lays out the tables from `analysis/firmware-j-series`: EV power budgets 1BE6C/1BE80, SOC bands, EV permits, assist and regen power caps, SOC factors, cruise-assist and regen maps, with axes and units | None (offline) |
 | Mode and overrides | Board mode, and the board's own overrides: SOC remap (0x231/0x307), 0x141 limit rewrite, 0x115 assist request gain. **F12 or the red button turns every override off at once** | Inline (IMA-CAN cut), see below |
 

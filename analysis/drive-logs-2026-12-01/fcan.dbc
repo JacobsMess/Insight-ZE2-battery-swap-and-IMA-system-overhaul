@@ -95,6 +95,7 @@ BO_ 401 GearboxCVT_191: 7 PCM
  SG_ SelectedN : 2|1@0+ (1,0) [0|1] "" XXX
  SG_ SelectedD : 3|1@0+ (1,0) [0|1] "" XXX
  SG_ SelectedS : 4|1@0+ (1,0) [0|1] "" XXX
+ SG_ SelectedL : 5|1@0+ (1,0) [0|1] "" XXX
  SG_ ForwardRange : 6|1@0+ (1,0) [0|1] "" XXX
  SG_ ForwardDrivingMode : 23|1@0+ (1,0) [0|1] "" XXX
  SG_ RatioLike_D4D5 : 31|16@0+ (1,0) [0|65535] "" XXX
@@ -260,6 +261,7 @@ BO_ 1729 Unk_6C1: 1 XXX
  SG_ Checksum : 3|4@0+ (1,0) [0|15] "" XXX
 
 CM_ "Honda F-CAN, Insight ZE2, 2026-12-01 log. All 40 periodic standard IDs. Every frame passes the Honda nibble checksum; all but 0x1D0 carry a 2-bit counter in the last byte (0x1D0 uses those bits for the fourth wheel speed). Named signals are verified against HDS/UDS data unless the comment says opendbc. HDS diagnostics: 18DA03F1/18DAF103 and 18DA04F1/18DAF104 (see hds_uds_decode.py).";
+CM_ SG_ 401 SelectedL "Bit 5 = L on the HCH2 (Sondair, crzforum IMACAN dumping thread #59). Not yet observed on the ZE2.";
 CM_ BO_ 344 "Speed verified against HDS VSS (r=1.000). Odometer: 444 steps over 4452 m of integrated speed, so 10 m per step (wraps at 256).";
 CM_ BO_ 380 "EngineSpeed verified (r=1.000). BrakeSwitch matches the HDS brake indicator 99.6% and the HDS brake bit 99.7%. GasPressed per opendbc, consistent with 0x13A. PEDAL_GAS (opendbc D1) and D6 are always 0 on this car.";
 CM_ BO_ 310 "ThrottleRaw = HDS 03 p54 (r=0.994). Rises during EV cruise (median 27 vs 9 fuelled), so possibly throttle plate rather than pedal. Throttle2Raw nonzero only with GasPressed.";

@@ -70,7 +70,7 @@ Names marked opendbc come from comma.ai's opendbc Honda files. The rest are this
 | 0x166 | 4 B, 10 ms | D2D3 climbs from 4772 to 8856 over the drive. It is temp-like. |
 | 0x17C | 10 ms | **D3D4 engine rpm** ✔. **D5 bit0 brake switch** ✔: it matches the HDS brake light 99.6 % and the HDS brake bit 99.7 %. D5 bit7 is gas pressed, consistent with 0x13A. D1, D2 and D6 are always 0. |
 | 0x18E | 3 B, 10 ms | D1 is 0–2. D2 unknown. |
-| 0x191 | 7 B, 10 ms | **D1 bits0–3 = P/R/N/D** ✔: every narrated change matches within 1 s. Bit4 is probably S (D1 = 0x50). Bit6 means a forward range is selected. D3 bit7 is forward drive. D4D5 is ratio-like. |
+| 0x191 | 7 B, 10 ms | **D1 bits0–3 = P/R/N/D** ✔: every narrated change matches within 1 s. Bit4 is probably S (D1 = 0x50). Bit5 = L on the HCH2 (Sondair, CR-Z forum); not yet seen on the ZE2. Bit6 means a forward range is selected. D3 bit7 is forward drive. D4D5 is ratio-like. |
 | 0x1A4 | 20 ms | D3 is 0x10 or 0x30. D3 bit5 matches 0x1B0 D6 bit1: both are high for five short stationary periods, a narrower condition than standstill. |
 | 0x1AA | 20 ms | **D6D7 brake pressure candidate**, read as one value: 103 every time the brake is off, median 160 and up to 523 with it on. Units unknown. D1/D2 are 0x7FFF. |
 | 0x1B0 | 7 B, 20 ms | D6 is 1 or 3. See 0x1A4. |
