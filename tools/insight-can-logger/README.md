@@ -2,8 +2,23 @@
 
 Firmware for Jamie Jones' [ESP32VWMITM](https://github.com/jamiejones85/ESP32VWMITM) v1.1 board that logs two
 CAN buses at once (on the Insight: F-CAN and IMA-CAN) and streams both to SavvyCAN over Wi-Fi. It runs entirely
-from the ESP32 board's USB port, and it never transmits: both controllers are in listen-only mode, so it can't
-acknowledge, raise error frames or upset the car.
+from the ESP32 board's USB port. In the default **tap** mode it never transmits: both controllers are in
+listen-only mode, so it can't acknowledge, raise error frames or upset the car.
+
+It also serves the [Insight Live](../insight-live) GUI on a second port, and has two more modes for it:
+
+| Mode | Bus 0 (pins 5/2) | Bus 1 (pins 6/3) | Wiring |
+|---|---|---|---|
+| **tap** (default) | F-CAN, listen-only | IMA-CAN, listen-only | Current backprobe |
+| **diag** | F-CAN, normal mode: sends the GUI's OBD/UDS read requests | IMA-CAN, listen-only | Current backprobe |
+| **inline** | IMA-CAN, PCM side | IMA-CAN, MCM side | IMA-CAN cut at the MCM; the board forwards every frame both ways and applies the overrides |
+
+The mode is stored and survives a reset (inline must forward from power-up). Overrides are never stored. In diag
+mode the firmware lets through only OBD-II/UDS read services (plus clear-DTC and ISO-TP flow control) to the
+diagnostic IDs; session control, security access, memory and routine services are refused in the firmware itself
+(`diag_tx_allowed()` in `main/ctrl.c`). SavvyCAN's own transmit requests are still discarded in every mode.
+Inline mode needs bus 1's crystal confirmed first (one tap-mode session with IMA-CAN connected); see
+[Insight Live](../insight-live/README.md#backprobe-or-cut-wires) for the inline wiring and bypass.
 
 ## Hardware
 
@@ -48,8 +63,8 @@ draws about 150 mA, with Wi-Fi peaks around 300 mA, inside a USB port's 500 mA.
 
 ## Using it
 
-1. Flash it (below), plug the DevKitC into the laptop, and open a serial monitor at 115200 baud if you want the
-   counters.
+1. Flash it (below), plug the DevKitC into the laptop, and open a serial monitor at **921600** baud if you want
+   the counters (the GUI's USB link shares this port).
 2. Join Wi-Fi **InsightCAN**, password **insight-can** (change both in `main/config.h`).
 3. SavvyCAN: Connection > Open Connection Window > Add New Device Connection > **Network Connection (GVRET)**,
    IP **192.168.4.1** (the board also announces itself, so it may already be listed). Bus 0 = F-CAN, bus 1 =
@@ -117,7 +132,8 @@ From source, with ESP-IDF 5.4:
     idf.py set-target esp32
     idf.py build flash monitor
 
-Host tests for the GVRET protocol, the MCP2515 bit timing and the bus diagnosis: `make -C test`.
+Host tests for the GVRET protocol, the MCP2515 bit timing, the bus diagnosis, the overrides and the control
+protocol: `make -C test`. Checked to build with ESP-IDF 5.4 (normal and bench builds).
 
 ## Design
 
@@ -127,6 +143,9 @@ Host tests for the GVRET protocol, the MCP2515 bit timing and the bus diagnosis:
 - **Timestamps** are taken when each frame is read (microseconds since boot), so both buses share one clock.
 - **GVRET** is the binary protocol ESP32RET and M2RET speak (checked against SavvyCAN's `gvretserial.cpp`).
   Transmit requests from SavvyCAN are read and discarded.
+- **Inline forwarding** runs inside the capture tasks: bus 1 frames go straight to the TWAI transmit queue, bus 0
+  frames through a short queue to the MCP2515's three transmit buffers. The overrides are applied to the copy on
+  its way; the original is what SavvyCAN and the GUI see as received, and the GUI also gets the rewritten copy.
 
 | File | Job |
 |---|---|
@@ -136,4 +155,7 @@ Host tests for the GVRET protocol, the MCP2515 bit timing and the bus diagnosis:
 | `main/diag.c` | the one-line warnings and the bus 1 crystal search (host tested) |
 | `main/gvret.c` | GVRET encoder and command parser (no ESP-IDF code: host tested) |
 | `main/net.c` | Wi-Fi access point, GVRET TCP server on port 23, discovery beacon on UDP 17222 |
+| `main/ctrl.c` | GUI control protocol: commands, subscriptions, the diagnostic transmit guard (host tested) |
+| `main/ctrl_net.c` | control protocol on TCP port 2323 and on the USB serial console; stored mode and crystal |
+| `main/rewrite.c` | inline overrides: SOC remap, 0x141 limits, 0x115 request gain, Honda checksum (host tested) |
 | `main/main.c` | start-up and the serial counters |

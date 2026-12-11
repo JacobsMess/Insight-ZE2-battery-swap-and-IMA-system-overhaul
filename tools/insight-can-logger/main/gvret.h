@@ -30,6 +30,7 @@ typedef struct {
     // state the replies are built from (owned by the application)
     uint32_t bitrate[GVRET_NUM_BUSES];
     bool enabled[GVRET_NUM_BUSES];
+    bool listen_only[GVRET_NUM_BUSES];   // reported to SavvyCAN; true unless the board is in diag or inline mode
     // last setup request (valid after GVRET_EV_SETUP_BUSES)
     gvret_bus_req_t req[GVRET_NUM_BUSES];
     // parser state

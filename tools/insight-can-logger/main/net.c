@@ -71,8 +71,10 @@ static void serve(int sock)
         // keep the replies in step with what the capture tasks are actually doing
         capture_stats_t st;
         capture_get_stats(&st);
+        board_mode_t mode = capture_get_mode();
         for (int i = 0; i < GVRET_NUM_BUSES; i++) {
             g.enabled[i] = st.up[i];
+            g.listen_only[i] = mode == MODE_TAP || (mode == MODE_DIAG && i == 1);
             if (st.bitrate[i]) {
                 g.bitrate[i] = st.bitrate[i];
             }

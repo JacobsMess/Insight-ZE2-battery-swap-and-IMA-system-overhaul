@@ -1,9 +1,12 @@
-// Host tests for the pure-C parts: GVRET protocol, MCP2515 bit timing, bus diagnosis and crystal search.  make -C test
+// Host tests for the pure-C parts: GVRET protocol, MCP2515 bit timing, bus diagnosis, crystal search, the inline
+// overrides and the GUI control protocol.  make -C test
 #include <stdio.h>
 #include <string.h>
+#include "ctrl.h"
 #include "diag.h"
 #include "gvret.h"
 #include "mcp2515_timing.h"
+#include "rewrite.h"
 
 static int fails;
 #define CHECK(c, msg)                                                   \
@@ -168,6 +171,225 @@ static void test_osc_search(void)
     CHECK(diag_osc_step(0, 0, OSC_WINDOW_MS * 4) == OSC_WAIT, "silent bus: no evidence, keep guess");
 }
 
+// ---- overrides ----
+
+static can_frame_t mk(uint32_t id, uint8_t len, const uint8_t *d)
+{
+    can_frame_t f = {.id = id, .len = len};
+    memcpy(f.data, d, len);
+    f.data[len - 1] = (uint8_t)((f.data[len - 1] & 0xF0) | honda_checksum(id, f.data, len));
+    return f;
+}
+
+static void test_checksum(void)
+{
+    // 0x231, SOC 52.34 %, counter 2 (bits 5:4): checksum computed by hand from the nibble rule
+    uint8_t d[7] = {0x30, 0x00, 0x14, 0x72, 0x00, 0x00, 0x20};
+    unsigned s = 2 + 3 + 1 + 3 + 0 + 0 + 0 + 0 + 1 + 4 + 7 + 2 + 0 + 0 + 0 + 0 + 2;
+    CHECK(honda_checksum(0x231, d, 7) == ((8 - s) & 0xF), "nibble rule");
+}
+
+static void test_rewrite_off_is_transparent(void)
+{
+    rewrite_cfg_t c;
+    rewrite_defaults(&c);
+    c.soc_on = c.lim_on = c.req_on = true;   // rules armed, master off
+    rewrite_state_t st = {0};
+    can_frame_t f = mk(0x231, 7, (const uint8_t[]){0x30, 0, 0x0B, 0xB8, 0, 0, 0x10});
+    can_frame_t g = f;
+    CHECK(!rewrite_frame(&c, &st, &g, true, 0) && !memcmp(&f, &g, sizeof f), "master off: byte for byte");
+}
+
+static void test_rewrite_soc(void)
+{
+    rewrite_cfg_t c;
+    rewrite_defaults(&c);
+    c.on = c.soc_on = true;   // 30-85 % -> 52-72 %
+    rewrite_state_t st = {0};
+    struct { uint16_t real, want; } v[] = {{1000, 5200}, {3000, 5200}, {5750, 6200}, {8500, 7200}, {9900, 7200}};
+    for (size_t i = 0; i < sizeof v / sizeof v[0]; i++) {
+        uint8_t d[7] = {0x30, 0, (uint8_t)(v[i].real >> 8), (uint8_t)v[i].real, 0x01, 0x23, 0x20};
+        can_frame_t f = mk(0x231, 7, d);
+        rewrite_frame(&c, &st, &f, true, 0);
+        CHECK((f.data[2] << 8 | f.data[3]) == v[i].want, "soc mapped");
+        CHECK((f.data[6] & 0x30) == 0x20, "counter kept");
+        CHECK((f.data[6] & 0xF) == honda_checksum(0x231, f.data, 7), "checksum fixed");
+        CHECK(f.data[4] == 0x01 && f.data[5] == 0x23, "other bytes kept");
+    }
+    can_frame_t g = mk(0x307, 5, (const uint8_t[]){0, 0xB5, 0x0B, 0xB8, 0x10});
+    rewrite_frame(&c, &st, &g, true, 0);
+    CHECK((g.data[2] << 8 | g.data[3]) == 5200, "0x307 copy mapped too");
+    can_frame_t wrong_dir = mk(0x231, 7, (const uint8_t[]){0x30, 0, 0x0B, 0xB8, 0, 0, 0x10});
+    CHECK(!rewrite_frame(&c, &st, &wrong_dir, false, 0), "PCM-side 0x231 untouched");
+}
+
+static void test_rewrite_limits_and_request(void)
+{
+    rewrite_cfg_t c;
+    rewrite_defaults(&c);
+    c.on = c.lim_on = c.req_on = true;
+    c.lim_max = 4500;
+    c.lim_min = -4000;
+    c.req_gain = 320;   // 1.25
+    rewrite_state_t st = {0};
+
+    // MCM 0x141: max 80 Nm (4000), min -90 Nm, actual 20 Nm (1000)
+    can_frame_t m = mk(0x141, 8, (const uint8_t[]){0x0F, 0xA0, 0xEE, 0x6C, 0x03, 0xE8, 0x01, 0x10});
+    rewrite_frame(&c, &st, &m, true, 1000);
+    CHECK((m.data[0] << 8 | m.data[1]) == 4500 && (int16_t)(m.data[2] << 8 | m.data[3]) == -4000, "limits set");
+    CHECK((m.data[4] << 8 | m.data[5]) == 1000, "actual torque never touched");
+    CHECK(st.mcm_max == 4000, "real MCM max remembered, not the rewritten one");
+
+    // PCM 0x115 drive, request 40 Nm (2000) -> 50 Nm
+    can_frame_t r = mk(0x115, 8, (const uint8_t[]){0x40, 0x07, 0xD0, 0, 0, 0x01, 0x10, 0x20});
+    CHECK(rewrite_frame(&c, &st, &r, false, 2000), "request scaled");
+    CHECK((r.data[1] << 8 | r.data[2]) == 2500, "x1.25");
+    // request 76 Nm (3800) x1.25 = 4750 -> capped at the MCM's own 4000
+    r = mk(0x115, 8, (const uint8_t[]){0x40, 0x0E, 0xD8, 0, 0, 0x01, 0x10, 0x20});
+    rewrite_frame(&c, &st, &r, false, 3000);
+    CHECK((r.data[1] << 8 | r.data[2]) == 4000, "capped at real 0x141 max");
+    // regen request untouched; idle mode untouched; stale MCM ceiling untouched
+    r = mk(0x115, 8, (const uint8_t[]){0x40, 0xF8, 0x30, 0, 0, 0x01, 0x10, 0x20});
+    CHECK(!rewrite_frame(&c, &st, &r, false, 3000), "regen untouched");
+    r = mk(0x115, 8, (const uint8_t[]){0x22, 0x07, 0xD0, 0, 0, 0x01, 0x10, 0x20});
+    CHECK(!rewrite_frame(&c, &st, &r, false, 3000), "idle mode untouched");
+    r = mk(0x115, 8, (const uint8_t[]){0x40, 0x07, 0xD0, 0, 0, 0x01, 0x10, 0x20});
+    CHECK(!rewrite_frame(&c, &st, &r, false, 1000 + RW_MAX_STALE_US), "stale ceiling: untouched");
+}
+
+static void test_rewrite_check(void)
+{
+    rewrite_cfg_t c;
+    rewrite_defaults(&c);
+    CHECK(rewrite_check(&c) == NULL, "defaults valid");
+    c.lim_max = 6000;
+    CHECK(rewrite_check(&c) != NULL, "above 100 Nm refused");
+    rewrite_defaults(&c);
+    c.req_gain = 400;
+    CHECK(rewrite_check(&c) != NULL, "gain above 1.30 refused");
+    rewrite_defaults(&c);
+    c.soc_in_lo = c.soc_in_hi;
+    CHECK(rewrite_check(&c) != NULL, "empty soc input range refused");
+}
+
+// ---- control protocol ----
+
+static board_mode_t t_mode = MODE_TAP;
+static rewrite_cfg_t t_cfg;
+static can_frame_t t_last_tx;
+static int t_tx_count;
+static bool t_osc_ok = true;
+static board_mode_t h_get_mode(void) { return t_mode; }
+static bool h_set_mode(board_mode_t m) { if (m == MODE_INLINE && !t_osc_ok) return false; t_mode = m; return true; }
+static void h_get_cfg(rewrite_cfg_t *c) { *c = t_cfg; }
+static void h_set_cfg(const rewrite_cfg_t *c) { t_cfg = *c; }
+static int h_tx(const can_frame_t *f) { t_last_tx = *f; t_tx_count++; return 0; }
+static void h_stats(ctrl_stats_t *s) { memset(s, 0, sizeof *s); s->rx[0] = 7; }
+static const ctrl_hooks_t H = {h_get_mode, h_set_mode, h_get_cfg, h_set_cfg, h_tx, h_stats};
+
+static const char *cmd(ctrl_session_t *s, diag_guard_t *g, const char *line, uint32_t now)
+{
+    static char out[256];
+    ctrl_handle(s, &H, g, line, now, out, sizeof out);
+    return out;
+}
+
+static void test_ctrl_commands(void)
+{
+    ctrl_session_t s;
+    diag_guard_t g = {0};
+    ctrl_session_init(&s);
+    rewrite_defaults(&t_cfg);
+    t_mode = MODE_TAP;
+    CHECK(!strncmp(cmd(&s, &g, "hello", 0), "ok insight-can-logger proto=1 mode=tap", 38), "hello");
+    CHECK(!strcmp(cmd(&s, &g, "ovr", 0), "ok ovr on=0 soc=0,3000,8500,5200,7200 lim=0,5000,-5000 req=0,256"), "ovr read");
+    CHECK(!strncmp(cmd(&s, &g, "ovr on=1 soc=1,2500,8000,5000,7500", 0), "ok ovr on=1 soc=1,2500,8000,5000,7500", 37),
+          "ovr write");
+    CHECK(t_cfg.on && t_cfg.soc_on && t_cfg.soc_in_lo == 2500, "applied");
+    CHECK(!strncmp(cmd(&s, &g, "ovr lim=1,6000,-5000", 0), "err", 3), "invalid rejected");
+    CHECK(t_cfg.lim_on == false, "rejected change not applied");
+    CHECK(!strncmp(cmd(&s, &g, "ovr bogus=1", 0), "err unknown key", 15), "unknown key");
+    CHECK(!strncmp(cmd(&s, &g, "off", 0), "ok ovr on=0", 11) && !t_cfg.on && t_cfg.soc_on, "off keeps settings");
+    CHECK(!strcmp(cmd(&s, &g, "mode inline", 0), "ok mode=inline") && t_mode == MODE_INLINE, "mode switch");
+    t_osc_ok = false;
+    t_mode = MODE_TAP;
+    CHECK(!strncmp(cmd(&s, &g, "mode inline", 0), "err", 3), "inline refused without crystal");
+    t_osc_ok = true;
+    CHECK(!strncmp(cmd(&s, &g, "mode sideways", 0), "err", 3), "bad mode");
+    CHECK(!strncmp(cmd(&s, &g, "stat", 0), "ok stat mode=tap", 16), "stat");
+    CHECK(!strncmp(cmd(&s, &g, "frobnicate", 0), "err unknown", 11), "unknown command");
+}
+
+static void test_ctrl_tx_guard(void)
+{
+    ctrl_session_t s;
+    diag_guard_t g = {0};
+    ctrl_session_init(&s);
+    t_tx_count = 0;
+    t_mode = MODE_TAP;
+    CHECK(!strncmp(cmd(&s, &g, "tx 0 7DF 0201000000000000", 0), "err tx needs diag", 17), "tap mode refuses tx");
+    t_mode = MODE_DIAG;
+    CHECK(!strcmp(cmd(&s, &g, "tx 0 7DF 0201000000000000", 0), "ok tx"), "OBD mode 01 PID 00");
+    CHECK(t_last_tx.id == 0x7DF && !t_last_tx.ext && t_last_tx.len == 8, "frame built");
+    CHECK(!strcmp(cmd(&s, &g, "tx 0 18DA11F1 0322F19000000000", 0), "ok tx") && t_last_tx.ext, "UDS 22 F190");
+    CHECK(!strcmp(cmd(&s, &g, "tx 0 18DA03F1 0319020800000000", 0), "ok tx"), "UDS 19 02");
+    CHECK(!strcmp(cmd(&s, &g, "tx 0 18DA11F1 3000000000000000", 0), "ok tx"), "flow control");
+    CHECK(!strncmp(cmd(&s, &g, "tx 1 7DF 0201000000000000", 0), "err", 3), "bus 1 refused");
+    CHECK(!strncmp(cmd(&s, &g, "tx 0 115 4007D00000011020", 0), "err not a permitted", 19), "IMA frame refused");
+    const char *bad[] = {"0210030000000000", "0227010000000000", "0723000080000004", "052E000000000000",
+                         "0431010203000000", "0211010000000000", "0534000000000000", "103E000000000000"};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        char line[64];
+        snprintf(line, sizeof line, "tx 0 18DA11F1 %s", bad[i]);
+        CHECK(!strncmp(cmd(&s, &g, line, 0), "err not a permitted", 19), bad[i]);
+    }
+    // HDS-style multi-DID read: 22 2012 2001 2010 2013 2020 = 11 bytes -> FF + 1 CF
+    CHECK(!strcmp(cmd(&s, &g, "tx 0 18DA03F1 100B222012200120", 100), "ok tx"), "FF of a 0x22 read");
+    CHECK(!strcmp(cmd(&s, &g, "tx 0 18DA03F1 2110201320200000", 200), "ok tx"), "its CF");
+    CHECK(!strncmp(cmd(&s, &g, "tx 0 18DA03F1 2210201320200000", 300), "err", 3), "no extra CF");
+    CHECK(!strncmp(cmd(&s, &g, "tx 0 18DA03F1 2110201320200000", 400), "err", 3), "CF without FF");
+    CHECK(!strncmp(cmd(&s, &g, "tx 0 18DA03F1 100B2E2012200120", 500), "err", 3), "FF of a write refused");
+}
+
+static void test_ctrl_sub_and_format(void)
+{
+    ctrl_session_t s;
+    diag_guard_t g = {0};
+    ctrl_session_init(&s);
+    CHECK(!strcmp(cmd(&s, &g, "sub 50 231 141 18DAF111", 0), "ok sub n=3 all=0 gap=50"), "sub");
+    can_frame_t f = {.id = 0x231, .len = 2, .data = {0xAB, 0x01}, .ts_us = 1000};
+    CHECK(ctrl_want(&s, &f), "first frame passes");
+    f.ts_us = 20000;
+    CHECK(!ctrl_want(&s, &f), "thinned within gap");
+    f.ts_us = 52000;
+    CHECK(ctrl_want(&s, &f), "after the gap");
+    f.bus = 1;
+    f.ts_us = 52001;
+    CHECK(ctrl_want(&s, &f), "each bus thinned separately");
+    can_frame_t d = {.id = 0x18DAF111, .ext = 1, .len = 1, .ts_us = 52002};
+    CHECK(ctrl_want(&s, &d) && ctrl_want(&s, &d), "diag replies never thinned");
+    can_frame_t other = {.id = 0x111, .len = 1};
+    CHECK(!ctrl_want(&s, &other), "unsubscribed ID");
+    char line[64];
+    ctrl_format_frame(&f, 'w', line, sizeof line);
+    CHECK(!strcmp(line, "f 52001 1 231 AB01 w\n"), "frame line");
+    cmd(&s, &g, "sub", 0);
+    CHECK(!ctrl_want(&s, &f), "unsubscribed");
+}
+
+static void emit_collect(void *ctx, const char *line) { strcat((char *)ctx, line); }
+
+static void test_ctrl_feed_lines(void)
+{
+    ctrl_session_t s;
+    diag_guard_t g = {0};
+    ctrl_session_init(&s);
+    char out[512] = "";
+    ctrl_feed(&s, &H, &g, "mo", 2, 0, emit_collect, out);
+    ctrl_feed(&s, &H, &g, "de\r\n\nhello\n", 11, 0, emit_collect, out);
+    CHECK(!strncmp(out, "ok mode=", 8) && strstr(out, "\nok insight-can-logger"), "split lines, CRLF, blank line");
+}
+
 int main(void)
 {
     test_diag();
@@ -177,6 +399,15 @@ int main(void)
     test_setup_canbus();
     test_tx_frame_is_consumed();
     test_mcp_timing();
+    test_checksum();
+    test_rewrite_off_is_transparent();
+    test_rewrite_soc();
+    test_rewrite_limits_and_request();
+    test_rewrite_check();
+    test_ctrl_commands();
+    test_ctrl_tx_guard();
+    test_ctrl_sub_and_format();
+    test_ctrl_feed_lines();
     printf(fails ? "%d FAILED\n" : "all host tests passed\n", fails);
     return fails != 0;
 }
