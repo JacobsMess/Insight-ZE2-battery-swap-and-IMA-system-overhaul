@@ -1,3 +1,4 @@
+import dataclasses
 import json
 import os
 import struct
@@ -17,10 +18,11 @@ CIPHER = (2, 0, 1, "^", "-", "+")
 SIZE = 0x20000
 
 
-def make_rwd(tmp: Path, name="37805-RBJ-3150") -> Path:
+def make_rwd(tmp: Path, name="37805-RBJ-3150", at=(0x1BD66,)) -> Path:
     img = bytearray(b"\xff" * SIZE)
     img[0x100:0x100 + len(name)] = name.encode()
-    struct.pack_into(">5h", img, 0x1BD66 - 0x8000, 3000, 3000, 6000, 8000, -100)
+    for a in at:
+        struct.pack_into(">5h", img, a - 0x8000, 3000, 3000, 6000, 8000, -100)
     honda_rwd.balance(img, 0x8000)
     tbl = honda_rwd._table(KEY, CIPHER)
     inv = bytearray(256)
@@ -80,6 +82,37 @@ def test_patch_guards(tmp_path, kw, msg):
         patch_rwd.apply(r, spec(**kw))
 
 
+def test_relocate_to_other_version(tmp_path):
+    ref = make_rwd(tmp_path)
+    (tmp_path / "t").mkdir()
+    tgt = make_rwd(tmp_path / "t", "37805-RBJ-J540", at=(0x1BA2A,))
+    pf = tmp_path / "p.json"; pf.write_text(json.dumps(spec(addr="0x1BD68", old=(3000, 6000), new=(4000, 7000))))
+    out = tmp_path / "out.RWD"
+    with pytest.raises(SystemExit, match="--ref"):
+        patch_rwd.main([str(pf), str(tgt), str(out)])
+    patch_rwd.main(["--ref", str(ref), str(pf), str(tgt), str(out)])
+    r = honda_rwd.load(out)
+    assert r.accepted_ids[-1] == "37805-RBJ-J540"
+    assert (r.word(0x1BA2C), r.word(0x1BA2E)) == (4000, 7000) and r.word(0x1BA2A) == 3000
+
+
+def test_relocate_refuses_ambiguous_and_split(tmp_path):
+    ref = honda_rwd.load(make_rwd(tmp_path))
+    (tmp_path / "t").mkdir()
+    twice = honda_rwd.load(make_rwd(tmp_path / "t", "37805-RBJ-J540", at=(0x1B000, 0x1C000)))
+    with pytest.raises(ValueError, match="no unique match"):
+        patch_rwd.relocate(ref, twice, spec())
+    two = {"base_ids": ["37805-RBJ-3150"], "patches": [
+        {"name": "a", "addr": "0x1BD66", "old": [3000], "new": [1]},
+        {"name": "b", "addr": "0x1BD6E", "old": [-100], "new": [1]}]}
+    img = bytearray(b"\xff" * SIZE)               # a and b found far apart: offsets disagree
+    struct.pack_into(">3h", img, 0x1B000 - 0x8000, 3000, 3000, 6000)
+    struct.pack_into(">3h", img, 0x1C004 - 0x8000, 6000, 8000, -100)
+    split = dataclasses.replace(ref, image=bytes(img))
+    with pytest.raises(ValueError, match="different offsets"):
+        patch_rwd.relocate(ref, split, two)
+
+
 RWD_DIR = os.environ.get("RWD_DIR")
 
 
@@ -90,6 +123,37 @@ def test_real_patch_sets(tmp_path, ver, patch):
     src = Path(RWD_DIR) / f"37805-RBJ-{ver}-M1.RWD"
     patch_rwd.main([str(patch), str(src), str(tmp_path / "o.RWD")])
     assert honda_rwd.build(honda_rwd.load(src), honda_rwd.load(src).image) == src.read_bytes()
+
+
+J_SERIES = ["J510", "J520", "J530", "J540", "J550", "J570", "J580", "J610", "J620", "J630", "J640",
+            "J650", "J670", "J680", "3050", "3060"]
+
+
+@pytest.mark.skipif(not RWD_DIR, reason="set RWD_DIR to the folder with the stock 37805 RWDs")
+@pytest.mark.parametrize("ver", J_SERIES)
+@pytest.mark.parametrize("patch", sorted((HERE / "patches").glob("*.json")), ids=lambda p: p.stem)
+def test_real_relocated_patch_sets(tmp_path, ver, patch):
+    src = next(Path(RWD_DIR).glob(f"37805-RBJ-{ver}-M1.[Rr][Ww][Dd]*"), None)
+    if src is None:
+        pytest.skip(f"{ver} not in RWD_DIR")
+    out = tmp_path / "o.RWD"
+    patch_rwd.main(["--ref", str(Path(RWD_DIR) / "37805-RBJ-3150-M1.RWD"), str(patch), str(src), str(out)])
+    spec = json.loads(patch.read_text())
+    moved, _ = patch_rwd.relocate(honda_rwd.load(Path(RWD_DIR) / "37805-RBJ-3150-M1.RWD"), honda_rwd.load(src), spec)
+    r = honda_rwd.load(out)
+    for p in moved["patches"]:
+        a = int(p["addr"], 16)
+        assert [r.word(a + 2 * i) for i in range(len(p["new"]))] == p["new"]
+
+
+@pytest.mark.skipif(not RWD_DIR, reason="set RWD_DIR to the folder with the stock 37805 RWDs")
+def test_real_relocation_refuses_2mb_family(tmp_path):
+    src = next(Path(RWD_DIR).glob("37805-RBJ-J040-M1.[Rr][Ww][Dd]*"), None)
+    if src is None:
+        pytest.skip("J040 not in RWD_DIR")
+    with pytest.raises(ValueError, match="same PCM family"):
+        patch_rwd.relocate(honda_rwd.load(Path(RWD_DIR) / "37805-RBJ-3150-M1.RWD"), honda_rwd.load(src),
+                           json.loads((HERE / "patches" / "canary.json").read_text()))
 
 
 def test_diag_ident_on_virtual_bus(tmp_path):
