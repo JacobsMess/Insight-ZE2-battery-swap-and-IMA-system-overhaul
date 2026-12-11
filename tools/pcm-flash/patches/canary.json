@@ -1,0 +1,19 @@
+{
+ "description": "Canary: smallest possible real change (EV budget at SOC 80 %, 100 km/h: 8000 -> 8001 W). Proves the PCM accepts a rebuilt RWD. No measurable effect.",
+ "base_ids": [
+  "37805-RBJ-3150",
+  "37805-RBJ-3160"
+ ],
+ "patches": [
+  {
+   "name": "EV budget 1BE6C data, last cell",
+   "addr": "0x1BDC8",
+   "old": [
+    8000
+   ],
+   "new": [
+    8001
+   ]
+  }
+ ]
+}

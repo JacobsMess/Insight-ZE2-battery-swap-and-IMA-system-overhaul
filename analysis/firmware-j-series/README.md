@@ -14,6 +14,7 @@ It also covers Peter Perkins' CR-Z forum material, which includes the IMAC&C sou
 | Report | Covers |
 |---|---|
 | [pcm-cvt.md](pcm-cvt.md) | Image equivalence, PCM torque clamps, EV-cruise hold conditions, CVT input-torque use, what a replacement MCM must send |
+| [cvt-torque-path.md](cvt-torque-path.md) | CVT input-torque estimate (engine map + max of 0x141 actual / 0x115 request + 8 %), the 0x13D B5B6 ceiling (8750 ≈ 175 Nm), why spoofing the CVT adds no power, control rules for more IMA torque |
 | [mcm-dmcm-becm.md](mcm-dmcm-becm.md) | BECM gateway architecture, the BECM↔DMCM and helper-chip serial links, BECM allowance and voltage tables, DMCM voltage sense and power tables |
 | [peter-perkins-imacc.md](peter-perkins-imacc.md) | What IMAC&C does byte by byte, reported results, OBDIIC&C, the checksum, cross-check against our ZE2 decode |
 | **[ima-control-overview.md](ima-control-overview.md)** | **Start here:** the complete EV and assist/regen picture, and the levers for MITM, BECM replacement, Open-sight and PCM reflash |
