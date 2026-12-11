@@ -40,7 +40,7 @@ IMA_SIGNALS = {
 FCAN_SIGNALS = {
     0x158: ["VehicleSpeed"],
     0x17C: ["EngineSpeed", "BrakeSwitch"],
-    0x191: ["SelectedP", "SelectedR", "SelectedN", "SelectedD", "SelectedS"],
+    0x191: ["SelectedP", "SelectedR", "SelectedN", "SelectedD", "SelectedS", "SelectedL"],
     0x1CF: ["ChargeAssistGauge", "GaugeMode", "BatteryBars", "AutoStopLamp"],
     0x164: ["Handbrake"],
     0x320: ["EconOn"],

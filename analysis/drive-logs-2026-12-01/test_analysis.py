@@ -74,6 +74,7 @@ def test_dbc_fuel_cut_and_vcm_flags():
 def test_fcan_dbc_gear_and_speed():
     db = cantools.database.load_file(os.path.join(HERE, "fcan.dbc"))
     assert db.decode_message(0x191, bytes([0x02, 0, 0x01, 0xA1, 0xA1, 0, 0x00]), decode_choices=False)["SelectedR"] == 1
+    assert db.decode_message(0x191, bytes([0x20, 0, 0, 0, 0, 0, 0]), decode_choices=False)["SelectedL"] == 1
     assert db.decode_message(0x158, bytes([0x04, 0x4A, 0, 0, 0x04, 0x4A, 0, 0]))["VehicleSpeed"] == 10.98
 
 

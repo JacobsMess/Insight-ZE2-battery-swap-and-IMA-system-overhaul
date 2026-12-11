@@ -114,7 +114,8 @@ class DiagTab(QWidget):
         row.addWidget(QLabel("ECU"))
         row.addWidget(self.ecu)
         for label, fn in (("Live PIDs", self.pids), ("DTCs", self.dtcs), ("Identifiers", self.ids),
-                          ("IMA data list", self.ima), ("Clear DTCs...", self.clear)):
+                          ("IMA data list", self.ima), ("Discover modules", self.discover),
+                          ("Clear DTCs...", self.clear)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)
@@ -190,6 +191,9 @@ class DiagTab(QWidget):
 
     def ima(self):
         self._run("IMA data list", diag.ima_datalist)
+
+    def discover(self):
+        self._run("Discover modules (about 10 s)", diag.discover)
 
     def clear(self):
         e = self._ecu()

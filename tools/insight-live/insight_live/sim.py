@@ -21,6 +21,8 @@ FCAN = {0x158, 0x17C, 0x1CF}
 VIN = b"ZE2-1212520SIM0001"
 IMA_03 = bytes([0x62]) + bytes(190)
 IMA_04 = bytes([0x62]) + bytes(141)
+SIM_ADDRS = {0x03, 0x04, 0x11, 0x1D}    # 29-bit diag addresses that answer; 0x10 (CR-Z PCM) is absent
+SIM_FUNCTIONAL_DEAF = {0x1D}            # answers physical requests only, so discovery must sweep
 
 
 def _ima03(soc: int, volts: float, amps: float) -> bytes:
@@ -118,7 +120,11 @@ class SimBoard:
     # -- diagnostics --
     def diag_reply(self, tx_id: int, payload: bytes) -> tuple[int, bytes] | None:
         rx_id = 0x7E8 if tx_id in (0x7E0, 0x7DF) else 0x18DAF100 | ((tx_id >> 8) & 0xFF)
+        if tx_id > 0x7FF and (rx_id & 0xFF) not in SIM_ADDRS:
+            return None                                                  # nobody at that address
         sid = payload[0]
+        if sid == 0x3E:
+            return rx_id, bytes([0x7E, payload[1] & 0x7F])
         c = self.car(time.monotonic() - self.t0)
         if sid == 0x01 and payload[1] == 0x00:
             return rx_id, bytes([0x41, 0, 0x18, 0x18, 0, 0])            # PIDs 04 05 0C 0D supported
@@ -260,6 +266,12 @@ class _Session(socketserver.StreamRequestHandler):
                 self._frame(rx, c)
 
     def _answer(self, can_id: int, payload: bytes):
+        if can_id == 0x18DB33F1:   # functional: every module answers a single-frame request
+            for a in sorted(SIM_ADDRS - SIM_FUNCTIONAL_DEAF):
+                rx, p = self.board.diag_reply(0x18DA00F1 | a << 8, payload)
+                if len(p) <= 7:
+                    self._frame(rx, bytes([len(p)]) + p)
+            return
         r = self.board.diag_reply(can_id, payload)
         if not r:
             return
