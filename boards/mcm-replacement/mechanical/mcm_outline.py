@@ -10,8 +10,10 @@ measured from the solder side with the front pin row (row 1) as the reference: w
 the front edge, row 3 3.9 behind row 2, screws 4.2 in front of row 1, holes re-measured.
 v8: row 1 to rear 137.9 (12.1 + 137.9 = 150), hole rows 144.5 apart in x (3.5 + 144.5 + 3.9 = 151.9, 0.1 over the
 151.8 width: edge offsets kept), H7 81.9 from H6 in x, connector screws from the H4-H6 edge.
+v17 (2026-12-10): J's test print fits the stock board perfectly. Geometry frozen; mcm_geometry.csv is the
+hand-off to the PCB outline.
 
-    python3 mcm_outline.py        # writes mcm_outline_check.{step,FCStd,3mf,stl,svg}
+    python3 mcm_outline.py        # writes mcm_outline_check.{step,FCStd,3mf,stl,svg} and mcm_geometry.csv
 """
 import zipfile
 from pathlib import Path
@@ -115,16 +117,35 @@ def row3_offsets(name):
     return out
 
 
-def pins():
-    """(x, y) of every connector pin."""
+def pin_table():
+    """(connector, row, index, x, y) of every pin. Index counts from the first-pin column (highest x here,
+    leftmost from the solder side), 1-based. Positional only: not the Honda pin numbers."""
     out = []
     for name, from_right, span, *rows in GROUPS:
         x0 = W - from_right - span * PITCH
-        for r, cols in enumerate(rows[:2]):
-            out += [(x0 + c * PITCH, ROW_Y[r]) for c in cols]
         first = x0 + max(rows[1]) * PITCH
-        out += [(first - d + n, ROW_Y[2]) for d, n in zip(row3_offsets(name), ROW3_NUDGE[name], strict=True)]
+        for r, cols in enumerate(rows[:2]):
+            xs = sorted((x0 + c * PITCH for c in cols), reverse=True)
+            out += [(name, r + 1, i + 1, x, ROW_Y[r]) for i, x in enumerate(xs)]
+        out += [(name, 3, i + 1, first - d + n, ROW_Y[2])
+                for i, (d, n) in enumerate(zip(row3_offsets(name), ROW3_NUDGE[name], strict=True))]
     return out
+
+
+def pins():
+    """(x, y) of every connector pin."""
+    return [(x, y) for *_, x, y in pin_table()]
+
+
+def write_geometry(path):
+    """Frozen v17 geometry for the PCB: component-side view, connector edge at y = 0, mm."""
+    rows = ['kind,name,row,index,x,y,d_or_x1,y1']
+    rows.append(f'board,outline,,,0,0,{W},{L}')
+    rows += [f'cut,{n},,,{x0},{y0},{x1},{y1}' for n, x0, y0, x1, y1 in CUTS]
+    rows += [f'hole,{n},,,{x:.3f},{y:.3f},{HOLE_D},' for n, x, y in HOLES]
+    rows += [f'screw,{n},,,{x:.3f},{y:.3f},{SCREW_D},' for n, x, y in SCREWS]
+    rows += [f'pin,{c},{r},{i},{x:.3f},{y:.3f},{PIN_D},' for c, r, i, x, y in pin_table()]
+    path.write_text('\n'.join(rows) + '\n')
 
 
 def plate():
@@ -205,4 +226,5 @@ if __name__ == '__main__':
     cq.exporters.export(model, str(out.with_suffix('.svg')),
                         opt={'projectionDir': (0, 0, 1), 'showHidden': False, 'width': 900, 'height': 900})
     write_fcstd(shape, out.with_suffix('.FCStd'), 'MCM outline check')
+    write_geometry(Path(__file__).with_name('mcm_geometry.csv'))
     print(f'{n_pins} pins, volume {shape.Volume():.0f} mm3, valid {shape.isValid()}')

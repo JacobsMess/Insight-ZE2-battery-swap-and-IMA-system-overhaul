@@ -163,8 +163,10 @@ the same in both.
 
 The measurements are in [`docs/measurements.md`](../../docs/measurements.md). The ones that can change the board:
 
-1. **MCM PCB outline, mounting holes and the four header positions, pitches and pin numbering.** The board,
-   holes and harness connector footprints are placeholders (2.54 mm two-row headers).
+1. **MCM header pin numbering.** The outline, mounting holes, connector screws and all 108 pin positions are
+   measured and print-checked (v17 template fits the stock board):
+   [`mechanical/mcm_geometry.csv`](mechanical/mcm_geometry.csv). Still open: which hole is which Honda pin
+   number, so the PCB still uses the placeholder outline and 2.54 mm two-row headers.
 2. **MPI gate inputs** (optocoupler LED or logic input), which sets the gate jumpers.
 3. **Contactor coil current and drive polarity.** The board assumes the MCM switched CNT/PRE on the 12 V side with
    CNTPG as the return; if it was low-side, the BTS5090 stages change to low-side switches.
