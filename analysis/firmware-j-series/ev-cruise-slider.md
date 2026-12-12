@@ -21,6 +21,8 @@ Everything left is a property of the coast fuel cut itself:
 
 The PCM has no check that the motor's actual torque matches its request, so it won't set a code or go into limp mode (V for what was searched).
 
+Sondair already ran this on an HCH2: EV to 40 mph with fuel cut and valves closed (§0).
+
 The smallest working version is a **`0x115` torque substitution** in the existing logger v2 inline mode, on the **stock MCM**, with a hard-wired brake input. Open-sight gets the same feature natively later.
 
 **The one real unknown is the time cap.** It's 480 ticks of a task whose period isn't known. The logs show at least 16.4 s. If the cap turns out to be about 20–30 s, cruising becomes a sawtooth: EV, then a few seconds fuelled, then EV again. One calibration byte fixes it (`DED8`). It can be measured for free on a long, gentle downhill coast (§6).
@@ -32,6 +34,35 @@ The smallest working version is a **`0x115` torque substitution** in the existin
 | Practical speed on the stock MCM | Level-road hold up to about 80–90 km/h (DMCM maps give about 8–11.5 kW) | I, road-load estimate §5 |
 | Sweet spot | 30–70 km/h (2–5 kW from the battery) | I |
 | Duration | Cumulative cylinder-idle cap of 480 ticks (≥ 16.4 s seen), catalyst model, battery energy | V logic, ? period |
+
+## 0. Prior art: this has been done before (from [peter-perkins-imacc.md](peter-perkins-imacc.md))
+
+- **Sondair, HCH2 (CR-Z forum F9 #297).** He used a PC MITM that kept pushing IMA power while the car's cruise control was on.
+  - In his words, "the ECM now thinks it's running down a hill and applies fuelcut and valves-close automatically".
+  - He got EV to 40 mph, with 1–2 km range on the stock pack.
+  - **That is this idea, proven on a car with the same IMA generation.** It supports §1 and §2: extra motor torque keeps the PCM in fuel cut and valve-close, and it set no codes.
+- **Peter Perkins, IMAC&C (CR-Z/G2).** It rewrites only `0x115` at the IPU cut.
+  - The early builds used a **centre-zero 0–5 V slider**: 2.6–4.5 V = assist, 0.5–2.5 V = regen. A voltage out of range disables it, and the slider must be at centre at key-on. Later builds used two buttons.
+  - The torque ramps at 100 points per frame (about 0.4 s to full). With nothing pressed, the frame passes through untouched.
+  - 1500+ miles with no IMA errors.
+
+**What we reuse:**
+- substitute `0x115` B1B2 only, recompute the Honda nibble checksum and keep the counter;
+- the slider conventions: out of range = off, and it must be at zero before arming;
+- a ramp-in.
+
+**What we change,** because of the problems Peter reported:
+1. **Ramp out to the PCM's value.** Don't step straight to pass-through.
+   - Peter's "jolt" came from the step back to the PCM's value.
+   - He also found **the PCM winds up an unmet request**: it asked for more regen while the MITM gave assist, and gave "a sudden big kick of regen" on release.
+   - The ZE2 PCM's request is rate-limited from its own last output (`5942` → `592C`), not from actual torque, so wind-up from that path is unlikely (I). Ramp out anyway: about 0.3 s toward the PCM's live value.
+   - **Brake is the exception:** pass through at once, because PCM regen is what's wanted then.
+2. **Never force the mode byte or the engine-running bit** (IMAC&C forces b0 = 0x40 and b5 = 0x41). Substitute only when the PCM already sends mode 0x40. That keeps auto-stop and stationary states out.
+3. **Add the interlocks IMAC&C lacks:** brake, pedal, gear, speed, and the PCM's own cut flags (§4).
+4. **Use the full s16 field, capped by `0x141` max.** IMAC&C used a 12-bit model capped at 4095 ≈ 82 Nm.
+5. **The CVT keeps seeing the PCM's `0x115`,** as with IMAC&C. Our firmware read shows the CVT clamps on max(actual, request), so truthful `0x141` actual covers it (§2).
+
+A regen side on the slider (Peter's lower half) is an easy addition later. It isn't needed for EV cruise.
 
 ## 1. Decel fuel cut / cylinder idle: entry and exit
 
@@ -119,7 +150,8 @@ Logger v2 inline mode already forwards IMA-CAN both ways and rewrites `0x115` wi
 
 **Torque rule.** On frames going to the MCM, replace `0x115` B1B2 with T = min(slider, `0x141` B0B1 max, cap), in mode 0x40 only. Re-seal the checksum.
 - Ramp up at about 20 Nm/s.
-- Drop to the PCM's own value **within one frame** on cancel.
+- On cancel, ramp to the PCM's own value in about 0.3 s, then pass through.
+- On brake, pedal, a fault or a timeout, pass through **within one frame**.
 
 **Arm conditions.** All must hold, and all except the switch and brake are already on IMA-CAN:
 1. A physical arm switch is on, and the slider is above about 2 Nm.
@@ -135,7 +167,7 @@ Logger v2 inline mode already forwards IMA-CAN both ways and rewrites `0x115` wi
 - Cancel on the PCM leaving the cut. `0x173` D1 bit6 gives about 0.34 s warning.
 - The slider must return to 0 before it can re-arm.
 
-**Slider hardware.** A potentiometer on an ESP32 ADC pin, plus an arm switch. Insight Live can show the state.
+**Slider hardware.** A potentiometer on an ESP32 ADC pin, plus an arm switch. As in IMAC&C, a reading out of range = off, and the slider must be at 0 before it arms. Insight Live can show the state.
 
 **Torque limit.** The stock DMCM delivers up to its J040 maps (about 8–11.5 kW, 100 Nm). Cap the slider at about 40 Nm to start.
 
