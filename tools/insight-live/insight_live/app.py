@@ -1,4 +1,5 @@
-"""Insight Live: desktop GUI for the logger board (live data, diagnostics, calibration viewer, overrides).
+"""Insight Live: desktop GUI for the logger board (live data, gauges, CSV logging, diagnostics, calibration editor,
+overrides).
 
     python -m insight_live              # connect over the board's Wi-Fi (192.168.4.1) or USB
     python -m insight_live --sim        # start with the built-in simulated board
@@ -6,20 +7,21 @@
 from __future__ import annotations
 
 import argparse
+import json
 import queue
 import sys
 import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QObject, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
-                               QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow,
-                               QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QSplitter, QTableWidget,
+                               QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow,
+                               QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QRadioButton, QSplitter, QTableWidget,
                                QTableWidgetItem, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from . import calib, diag
+from . import calib, datalog, diag, editor
 from .decode import BUS_ROLE, OVERRIDDEN, Decoder
 from .link import DEFAULT_HOST, BoardError, Frame, Link
 from .overrides import Overrides
@@ -67,11 +69,66 @@ class LiveTab(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         self.table.verticalHeader().hide()
         self.note = QLabel()
+        self.log_btn = QPushButton("Start CSV log...")
+        self.log_btn.clicked.connect(self.toggle_log)
+        self.rate = QComboBox()
+        self.rate.addItems(["10 Hz", "20 Hz", "5 Hz", "1 Hz"])
+        self.with_pids = QCheckBox("Also poll engine PIDs from the PCM (diag mode)")
+        self.log_status = QLabel("Logs every signal that matches the filter (empty filter = all).")
+        logrow = QHBoxLayout()
+        for w in (self.log_btn, QLabel("Rate"), self.rate, self.with_pids):
+            logrow.addWidget(w)
+        logrow.addWidget(self.log_status, 1)
         lay = QVBoxLayout(self)
         lay.addWidget(self.filter)
+        lay.addLayout(logrow)
         lay.addWidget(self.table)
         lay.addWidget(self.note)
         self._keys: list = []
+        self.csv: datalog.CsvLog | None = None
+        self.log_timer = QTimer(self, timeout=self.log_tick)
+
+    def toggle_log(self):
+        win = self.win
+        if self.csv:
+            self.log_timer.stop()
+            self.csv.close()
+            if win.pid_poller:
+                win.pid_poller.stop()
+                win.pid_poller = None
+            self.log_status.setText(f"Saved {self.csv.rows} rows to {self.csv.path}")
+            self.csv = None
+            self.log_btn.setText("Start CSV log...")
+            return
+        pids = []
+        if self.with_pids.isChecked():
+            if not win.link or win.mode != "diag":
+                QMessageBox.information(self, "CSV log", "PID polling needs a connected board in diag mode.")
+                return
+            win.pid_poller = datalog.PidPoller(win.link).start()
+            pids = list(datalog.LOG_PIDS)
+        cols = datalog.columns(win.decoder, self.filter.text())
+        default = Path.home() / f"insight_{time.strftime('%Y%m%d_%H%M%S')}.csv"
+        path, _ = QFileDialog.getSaveFileName(self, "CSV log", str(default), "CSV (*.csv)")
+        if not path:
+            if win.pid_poller:
+                win.pid_poller.stop()
+                win.pid_poller = None
+            return
+        self.csv = datalog.CsvLog(path, cols, pids)
+        hz = int(self.rate.currentText().split()[0])
+        self.log_timer.start(int(1000 / hz))
+        self.log_btn.setText("Stop CSV log")
+        self.log_status.setText(f"Logging {len(cols)} signals{' + PIDs' if pids else ''} to {path}")
+
+    def log_tick(self):
+        if not self.csv:
+            return
+        p = self.win.pid_poller
+        self.csv.sample(self.win.decoder, p.values if p else None)
+        if self.csv.rows % 50 == 0:
+            err = f"  ({p.error})" if p and p.error else ""
+            self.log_status.setText(f"Logging to {self.csv.path.name}: {self.csv.rows} rows{err}")
 
     def refresh(self):
         dec = self.win.decoder
@@ -99,6 +156,105 @@ class LiveTab(QWidget):
             self.table.item(r, 4).setForeground(QBrush(QColor("gray" if stale else "black")))
             if v.can_id in OVERRIDDEN:
                 self.table.item(r, 6).setBackground(QBrush(QColor("#ffe0b2" if sent is not None else "white")))
+
+
+# ---------------------------------------------------------------- gauges
+
+# (message, signal) -> (min, max) for the bar; anything else scales to what it has seen
+GAUGE_RANGES = {
+    ("IMA_SOC", "SOC"): (0, 100), ("IMA_TorqueStatus", "TorqueActual"): (-100, 100),
+    ("PCM_IMA_TorqueRequest", "TorqueRequest"): (-100, 100), ("IMA_BatteryPower", "BatteryPower"): (-15000, 15000),
+    ("IMA_MotorStatus", "HV_DC_Voltage"): (100, 220), ("IMA_PowerLimits", "DischargeLimit"): (0, 15000),
+    ("IMA_PowerLimits", "ChargeLimit"): (-15000, 0), ("VehicleSpeed_158", "VehicleSpeed"): (0, 180),
+    ("PCM_Engine", "EngineSpeed"): (0, 6500), ("PCM_Status173", "AllCylinderIdle"): (0, 1),
+    ("IMA_SOC2", "BatteryTemp"): (-10, 60), ("IMA_MotorStatus", "MotorSpeed"): (0, 6500),
+}
+DEFAULT_GAUGES = ["IMA_SOC.SOC", "IMA_TorqueStatus.TorqueActual", "PCM_IMA_TorqueRequest.TorqueRequest",
+                  "IMA_BatteryPower.BatteryPower", "IMA_MotorStatus.HV_DC_Voltage", "IMA_PowerLimits.DischargeLimit",
+                  "VehicleSpeed_158.VehicleSpeed", "PCM_Engine.EngineSpeed", "PCM_Status173.AllCylinderIdle"]
+
+
+class Gauge(QGroupBox):
+    def __init__(self, choices: list[str], current: str):
+        super().__init__()
+        self.pick = QComboBox()
+        self.pick.addItems(choices)
+        self.pick.setCurrentText(current)
+        self.value = QLabel("--")
+        self.value.setAlignment(Qt.AlignCenter)
+        self.value.setStyleSheet("font-size:34px;font-weight:bold")
+        self.bar = QProgressBar(textVisible=False)
+        self.range_lbl = QLabel()
+        lay = QVBoxLayout(self)
+        lay.addWidget(self.pick)
+        lay.addWidget(self.value)
+        lay.addWidget(self.bar)
+        lay.addWidget(self.range_lbl)
+        self.lo = self.hi = None
+
+    def show_value(self, v, unit: str):
+        key = tuple(self.pick.currentText().split(".", 1))
+        if v is None:
+            self.value.setText("--")
+            self.value.setStyleSheet("font-size:34px;font-weight:bold;color:gray")
+            return
+        self.value.setStyleSheet("font-size:34px;font-weight:bold")
+        self.value.setText(f"{fmt(v)} {unit}")
+        if not isinstance(v, (int, float)):
+            return
+        lo, hi = GAUGE_RANGES.get(key, (None, None))
+        if lo is None:
+            self.lo = v if self.lo is None else min(self.lo, v)
+            self.hi = v if self.hi is None else max(self.hi, v)
+            lo, hi = self.lo, self.hi
+        span = (hi - lo) or 1
+        self.bar.setValue(int(max(0, min(1, (v - lo) / span)) * 1000))
+        self.bar.setMaximum(1000)
+        self.range_lbl.setText(f"{fmt(lo)} .. {fmt(hi)}")
+
+
+class GaugesTab(QWidget):
+    def __init__(self, win: "MainWindow"):
+        super().__init__()
+        self.win = win
+        self.settings = QSettings("open-sight", "insight-live")
+        dec = win.decoder
+        sigs = sorted({f"{m.name}.{s.name}" for db in (dec.ima, dec.fcan) for m in db.messages for s in m.signals
+                       if not s.name.startswith(("Counter", "Checksum"))})
+        self.units = {f"{m.name}.{s.name}": s.unit or "" for db in (dec.ima, dec.fcan) for m in db.messages
+                      for s in m.signals}
+        for pid in datalog.LOG_PIDS:
+            name, unit, _, _ = diag.PIDS[pid]
+            sigs.append(f"PID.{pid:02X} {name}")
+            self.units[f"PID.{pid:02X} {name}"] = unit
+        saved = self.settings.value("gauges", DEFAULT_GAUGES)
+        grid = QGridLayout(self)
+        self.gauges = []
+        for i in range(9):
+            g = Gauge(sigs, saved[i] if i < len(saved) else DEFAULT_GAUGES[i])
+            g.pick.currentTextChanged.connect(self.save)
+            grid.addWidget(g, i // 3, i % 3)
+            self.gauges.append(g)
+        grid.addWidget(QLabel("PID gauges update while a CSV log polls PIDs. Grey = not seen for 1 s."), 3, 0, 1, 3)
+
+    def save(self, *_):
+        self.settings.setValue("gauges", [g.pick.currentText() for g in self.gauges])
+
+    def refresh(self):
+        if not self.isVisible():
+            return
+        now = time.monotonic()
+        latest: dict[str, tuple[float, object]] = {}
+        for v in self.win.decoder.values.values():
+            k = f"{v.msg}.{v.signal}"
+            if now - v.t <= 1.0 and (k not in latest or v.t > latest[k][0]):
+                latest[k] = (v.t, v.value)
+        p = self.win.pid_poller
+        for pid, val in (p.values.items() if p else ()):
+            latest[f"PID.{pid:02X} {diag.PIDS[pid][0]}"] = (now, val)
+        for g in self.gauges:
+            k = g.pick.currentText()
+            g.show_value(latest[k][1] if k in latest else None, self.units.get(k, ""))
 
 
 # ---------------------------------------------------------------- diagnostics
@@ -148,6 +304,9 @@ class DiagTab(QWidget):
 
     def _run(self, title: str, fn):
         if self.busy or not self.win.link:
+            return
+        if self.win.pid_poller:
+            self.status.setText("Stop the CSV log's PID polling first (Live data tab).")
             return
         if self.win.mode != "diag":
             self.status.setText("Switch the board to diag mode first.")
@@ -207,98 +366,277 @@ class DiagTab(QWidget):
             self.ima()
 
 
-# ---------------------------------------------------------------- calibration viewer
+# ---------------------------------------------------------------- calibration editor
 
 class CalTab(QWidget):
+    """Calibration editor: labelled tables for any 1 MB J-series version, diff vs stock, undo, export."""
+
     def __init__(self, win: "MainWindow"):
         super().__init__()
-        self.img: calib.Image | None = None
-        open_btn = QPushButton("Open PCM RWD...")
-        open_btn.clicked.connect(self.open)
-        self.file = QLabel("No file. Open a 37805-RBJ RWD (3090/3150/3160 share these addresses).")
-        self.raw = QCheckBox("Raw values")
+        self.win = win
+        self.session: editor.Session | None = None
+        self.settings = QSettings("open-sight", "insight-live")
+        self._filling = False
+        self.file = QLabel("No file. Open a stock 37805-RBJ RWD (any 1 MB J-series version).")
+        self.file.setWordWrap(True)
+        self.raw = QCheckBox("Raw values (read-only)")
         self.raw.toggled.connect(self.show_current)
+        bar = QHBoxLayout()
+        for label, fn in (("Open stock RWD...", self.open), ("Reference RWD...", self.choose_ref),
+                          ("Load patch set...", self.load_patch), ("Undo", self.undo), ("Redo", self.redo),
+                          ("Revert all", self.revert_all), ("Export patched RWD...", self.export)):
+            b = QPushButton(label)
+            b.clicked.connect(lambda _=False, f=fn: f())
+            bar.addWidget(b)
+        bar.addStretch()
+        bar.addWidget(self.raw)
+        QShortcut(QKeySequence.Undo, self, activated=self.undo)
+        QShortcut(QKeySequence.Redo, self, activated=self.redo)
+
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
+        self.items: list[QTreeWidgetItem] = []
         groups: dict[str, QTreeWidgetItem] = {}
         for i, e in enumerate(calib.CATALOG):
             g = groups.get(e.group) or QTreeWidgetItem(self.tree, [e.group])
             groups[e.group] = g
             it = QTreeWidgetItem(g, [e.name])
             it.setData(0, Qt.UserRole, i)
+            self.items.append(it)
         self.tree.expandAll()
         self.tree.currentItemChanged.connect(self.show_current)
         self.title = QLabel()
         self.title.setWordWrap(True)
         self.table = QTableWidget()
-        right = QWidget()
-        rl = QVBoxLayout(right)
-        rl.addWidget(self.title)
-        rl.addWidget(self.table)
+        self.table.itemChanged.connect(self.edited)
+        self.changes = QTreeWidget()
+        self.changes.setHeaderLabels(["Table", "Cell", "Stock", "New", "Unit"])
+        self.changes.header().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.warn = QLabel()
+        self.warn.setWordWrap(True)
+        self.warn.setStyleSheet("color:#b71c1c")
+        right = QSplitter(Qt.Vertical)
+        top = QWidget()
+        tl = QVBoxLayout(top)
+        tl.addWidget(self.title)
+        tl.addWidget(self.table)
+        bottom = QWidget()
+        bl = QVBoxLayout(bottom)
+        bl.addWidget(QLabel("Changes from stock"))
+        bl.addWidget(self.changes)
+        bl.addWidget(self.warn)
+        right.addWidget(top)
+        right.addWidget(bottom)
+        right.setSizes([550, 250])
         split = QSplitter()
         split.addWidget(self.tree)
         split.addWidget(right)
         split.setSizes([300, 900])
-        top = QHBoxLayout()
-        top.addWidget(open_btn)
-        top.addWidget(self.file, 1)
-        top.addWidget(self.raw)
         lay = QVBoxLayout(self)
-        lay.addLayout(top)
-        lay.addWidget(split)
+        lay.addLayout(bar)
+        lay.addWidget(self.file)
+        lay.addWidget(split, 1)
 
-    def open(self, path: str | None = None):
+    # ---- files ----
+    def _ref_for(self, path: Path) -> str | None:
+        for name in ("37805-RBJ-3150-M1", "37805-RBJ-3160-M1"):
+            for p in path.parent.glob(f"{name}.[Rr][Ww][Dd]*"):
+                return str(p)
+        saved = self.settings.value("ref_rwd", "")
+        return saved if saved and Path(saved).exists() else None
+
+    def open(self, path: str | None = None, ref: str | None = None):
+        if self.session and self.session.changes() and QMessageBox.question(
+                self, "Calibration", "Discard the current edits?") != QMessageBox.Yes:
+            return
         if not path:
-            path, _ = QFileDialog.getOpenFileName(self, "PCM RWD", str(Path.home()), "Honda RWD (*.RWD *.rwd *.gz);;All (*)")
+            path, _ = QFileDialog.getOpenFileName(self, "Stock PCM RWD", str(Path.home()),
+                                                  "Honda RWD (*.RWD *.rwd *.gz);;All (*)")
         if not path:
             return
         try:
-            self.img = calib.load_rwd(path)
+            s = editor.Session(path, ref or self._ref_for(Path(path)))
         except (OSError, ValueError) as e:
-            QMessageBox.warning(self, "Calibration viewer", f"{path}:\n{e}")
+            QMessageBox.warning(self, "Calibration", f"{path}:\n{e}")
             return
-        own = self.img.accepted[-1] if self.img.accepted else "?"
-        self.file.setText(f"{self.img.name}: installs {own}, image 0x{self.img.start:X}-0x"
-                          f"{self.img.start + len(self.img.data) - 1:X} (read-only view)")
+        self.session = s
+        self.refresh_all()
+
+    def choose_ref(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Reference RWD: stock 37805-RBJ-3150 or 3160", str(Path.home()),
+                                              "Honda RWD (*.RWD *.rwd *.gz);;All (*)")
+        if not path:
+            return
+        self.settings.setValue("ref_rwd", path)
+        if self.session:
+            self.open(str(self.session.path), path)
+
+    def load_patch(self):
+        if not self.session:
+            return
+        path, _ = QFileDialog.getOpenFileName(self, "Patch set", str(editor.PCM_FLASH / "patches"), "JSON (*.json)")
+        if not path:
+            return
+        try:
+            report = self.session.load_patch(json.loads(Path(path).read_text()))
+        except (OSError, ValueError, KeyError) as e:
+            QMessageBox.warning(self, "Load patch set", str(e))
+            return
+        self.win.on_log("\n".join(report))
+        self.refresh_all()
+
+    def export(self):
+        s = self.session
+        if not s:
+            return
+        ch = s.changes()
+        if not ch and not s.patch_spec()["patches"]:
+            QMessageBox.information(self, "Export", "No changes from stock.")
+            return
+        warn = s.warnings()
+        text = (f"{len(ch)} cells differ from stock {s.version}.\n\n" +
+                ("\n".join(f"WARNING: {w}" for w in warn) + "\n\n" if warn else "") +
+                "The export is checked against the stock file's exact values, rebalanced, rebuilt and "
+                "re-decrypted before it's kept. Flash it on the bench PCM first (docs/pcm-flash-guide.md) and run "
+                "preflight.py before every flash.")
+        if QMessageBox.warning(self, "Export patched RWD", text, QMessageBox.Ok | QMessageBox.Cancel) != QMessageBox.Ok:
+            return
+        default = s.path.parent / f"{s.version}-edited.RWD"
+        out, _ = QFileDialog.getSaveFileName(self, "Patched RWD", str(default), "Honda RWD (*.RWD)")
+        if not out:
+            return
+        try:
+            report = s.export(out)
+        except (OSError, ValueError, RuntimeError) as e:
+            QMessageBox.critical(self, "Export refused", str(e))
+            return
+        self.win.on_log("\n".join(report))
+        QMessageBox.information(self, "Export", report[-2] + "\n" + report[-1])
+
+    # ---- edits ----
+    def undo(self):
+        if self.session and self.session.undo():
+            self.refresh_all()
+
+    def redo(self):
+        if self.session and self.session.redo():
+            self.refresh_all()
+
+    def revert_all(self):
+        if self.session:
+            self.session.revert_all()
+            self.refresh_all()
+
+    def edited(self, item: QTableWidgetItem):
+        if self._filling or not self.session:
+            return
+        cell = item.data(Qt.UserRole)
+        if cell is None:
+            return
+        try:
+            self.session.set(self._idx(), *cell, float(item.text()))
+        except ValueError as e:
+            QMessageBox.warning(self, "Edit refused", str(e))
+        self.refresh_all()
+
+    # ---- display ----
+    def _idx(self):
+        it = self.tree.currentItem()
+        return it.data(0, Qt.UserRole) if it else None
+
+    def refresh_all(self):
+        s = self.session
+        if s:
+            relocated = "" if s.version in calib.BASE_IDS else (
+                f", tables located via {s.ref_path.name}" if s.ref_path else ", no reference RWD: choose one")
+            n = sum(1 for e, _ in s.entries if e)
+            self.file.setText(f"{s.path.name}: stock {s.version}{relocated}. {n} of {len(s.entries)} tables found.")
+            for i, it in enumerate(self.items):
+                e, why = s.entries[i]
+                it.setForeground(0, QBrush(QColor("black" if e else "gray")))
+                it.setToolTip(0, why or f"0x{e.addr:X} in this version")
+            self.changes.clear()
+            for c in s.changes():
+                QTreeWidgetItem(self.changes, [c.table, c.cell, fmt(c.stock), fmt(c.new), c.unit])
+            self.warn.setText("\n".join(s.warnings()))
         self.show_current()
 
     def show_current(self, *_):
-        it = self.tree.currentItem()
-        idx = it.data(0, Qt.UserRole) if it else None
+        idx = self._idx()
         if idx is None:
             return
         e = calib.CATALOG[idx]
-        if not self.img:
+        s = self.session
+        if not s:
             self.title.setText(f"<b>{e.name}</b><br>{e.note}<br><i>Open an RWD to see the values.</i>")
             self.table.clear()
             return
         try:
-            t = calib.read(self.img, e)
+            t, st = s.table(idx), s.stock_table(idx)
         except ValueError as err:
-            self.title.setText(f"<b>{e.name}</b><br>Not readable in this file: {err}")
+            self.title.setText(f"<b>{e.name}</b><br>Not available in {s.version}: {err}")
             self.table.clear()
             return
         raw = self.raw.isChecked()
-        rows = t.raw if raw else t.z
         zu = "raw" if raw else calib.unit(e.z)
-        axes = {"1d": f"x: {calib.unit(e.x)}", "2d": f"columns: {calib.unit(e.x)}, rows: {calib.unit(e.y)}",
-                "words": ""}[e.kind]
-        self.title.setText(f"<b>{e.name}</b> &nbsp; values in {zu}. {axes}<br>{e.note}")
-        self.table.clear()
-        self.table.setRowCount(len(rows))
-        self.table.setColumnCount(len(t.x_labels))
-        self.table.setHorizontalHeaderLabels(t.x_labels)
-        self.table.setVerticalHeaderLabels([f"{v:g}" for v in t.y] if t.y else [zu])
+        axes = {"1d": f"top row: {calib.unit(e.x)}", "2d": f"top row: {calib.unit(e.x)}, left column: "
+                f"{calib.unit(e.y)}", "words": ""}[e.kind]
+        self.title.setText(f"<b>{e.name}</b> &nbsp; values in {zu}. {axes} "
+                           f"{'' if raw else '(double-click a cell to edit; axes too)'}<br>{e.note}")
+        rows = t.raw if raw else t.z
+        stock_rows = st.raw if raw else st.z
+        cells = []          # (row, col, text, (axis, r, c) or None, stock text or None)
+        if e.kind == "words":
+            for k, lab in enumerate(t.x_labels):
+                cells.append((k, 0, lab, None, None))
+                cells.append((k, 1, rows[0][k], ("z", 0, k), stock_rows[0][k]))
+            shape = (len(t.x_labels), 2)
+        else:
+            xs = t.x
+            for c, v in enumerate(xs):
+                cells.append((0, c + 1, v, ("x", 0, c), st.x[c]))
+            if e.kind == "1d":
+                cells.append((0, 0, calib.unit(e.x), None, None))
+                cells.append((1, 0, zu, None, None))
+                for c, v in enumerate(rows[0]):
+                    cells.append((1, c + 1, v, ("z", 0, c), stock_rows[0][c]))
+                shape = (2, len(xs) + 1)
+            else:
+                cells.append((0, 0, f"{calib.unit(e.y)} \\ {calib.unit(e.x)}", None, None))
+                for r, v in enumerate(t.y):
+                    cells.append((r + 1, 0, v, ("y", r, 0), st.y[r]))
+                for r, row in enumerate(rows):
+                    for c, v in enumerate(row):
+                        cells.append((r + 1, c + 1, v, ("z", r, c), stock_rows[r][c]))
+                shape = (len(rows) + 1, len(xs) + 1)
         flat = [v for r in rows for v in r]
         lo, hi = min(flat), max(flat)
-        for r, row in enumerate(rows):
-            for c, v in enumerate(row):
-                item = table_item(fmt(v), True)
-                if hi > lo and e.kind != "words":
-                    k = (v - lo) / (hi - lo)
-                    item.setBackground(QBrush(QColor.fromHsvF(0.6 - 0.6 * k, 0.35, 1.0)))
-                self.table.setItem(r, c, item)
+        self._filling = True
+        self.table.clear()
+        self.table.setRowCount(shape[0])
+        self.table.setColumnCount(shape[1])
+        self.table.horizontalHeader().hide()
+        self.table.verticalHeader().hide()
+        for r, c, v, cell, stock in cells:
+            item = QTableWidgetItem(fmt(v))
+            item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            if cell is None or raw:
+                item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+            item.setData(Qt.UserRole, None if raw else cell)
+            if cell is None:
+                item.setBackground(QBrush(QColor("#eeeeee")))
+            elif stock is not None and stock != v:
+                item.setBackground(QBrush(QColor("#ffb74d")))
+                item.setToolTip(f"stock: {fmt(stock)}")
+                f = item.font(); f.setBold(True); item.setFont(f)
+            elif cell[0] != "z":
+                item.setBackground(QBrush(QColor("#e3f2fd")))
+            elif hi > lo and e.kind != "words":
+                k = (v - lo) / (hi - lo)
+                item.setBackground(QBrush(QColor.fromHsvF(0.6 - 0.6 * k, 0.35, 1.0)))
+            self.table.setItem(r, c, item)
         self.table.resizeColumnsToContents()
+        self._filling = False
 
 
 # ---------------------------------------------------------------- board mode and overrides
@@ -472,6 +810,7 @@ class MainWindow(QMainWindow):
         self.bridge = Bridge()
         self.bridge.done.connect(lambda cb, r: cb(r))
         self.sim_server = None
+        self.pid_poller: datalog.PidPoller | None = None
 
         # connection bar
         self.transport = QComboBox()
@@ -498,13 +837,15 @@ class MainWindow(QMainWindow):
 
         self.tabs = QTabWidget()
         self.live_tab = LiveTab(self)
+        self.gauges_tab = GaugesTab(self)
         self.diag_tab = DiagTab(self)
         self.cal_tab = CalTab(self)
         self.overrides_tab = OverridesTab(self)
         self.log = QPlainTextEdit(readOnly=True, maximumBlockCount=2000)
         self.tabs.addTab(self.live_tab, "Live data")
+        self.tabs.addTab(self.gauges_tab, "Gauges")
         self.tabs.addTab(self.diag_tab, "Diagnostics")
-        self.tabs.addTab(self.cal_tab, "Calibration")
+        self.tabs.addTab(self.cal_tab, "Calibration editor")
         self.tabs.addTab(self.overrides_tab, "Mode and overrides")
         self.tabs.addTab(self.log, "Board log")
 
@@ -517,6 +858,7 @@ class MainWindow(QMainWindow):
 
         QTimer(self, interval=50, timeout=self.drain).start()
         QTimer(self, interval=250, timeout=self.live_tab.refresh).start()
+        QTimer(self, interval=100, timeout=self.gauges_tab.refresh).start()
         QTimer(self, interval=1000, timeout=self.poll_stats).start()
         self._stat_busy = False
 
@@ -647,7 +989,7 @@ class MainWindow(QMainWindow):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Insight Live: GUI for the Insight CAN logger board")
     ap.add_argument("--sim", action="store_true", help="connect to a built-in simulated board")
-    ap.add_argument("--rwd", help="open this PCM RWD in the calibration viewer")
+    ap.add_argument("--rwd", help="open this stock PCM RWD in the calibration editor")
     a = ap.parse_args(argv)
     app = QApplication(sys.argv[:1])
     w = MainWindow(sim=a.sim, rwd=a.rwd)

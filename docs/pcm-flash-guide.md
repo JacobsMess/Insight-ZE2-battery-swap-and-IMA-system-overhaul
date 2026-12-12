@@ -1,0 +1,102 @@
+# Flashing an edited PCM calibration with HondaReflashTool, and recovering from a bad flash (12 Dec 2026)
+
+This is the step-by-step for writing a calibration made in the Insight Live **Calibration editor** (or with `tools/pcm-flash/patch_rwd.py`) to the ZE2 PCM. It uses the open-source [HondaReflashTool](https://github.com/bouletmarc/HondaReflashTool) (HRT) and a **genuine Tactrix OpenPort 2.0**. It goes with [pcm-reflash-plan.md](pcm-reflash-plan.md), which covers why and what to change.
+
+**Rule zero: every first flash goes onto the bench PCM (eBay 37820-RBJ-E76), never the car.** The car follows only after the bench steps B1–B4 pass.
+
+## 1. What replaces what in HTS
+
+| HTS feature | Here |
+|---|---|
+| Labelled tables per ROM version ("definitions") | Insight Live → **Calibration editor**. 22 labelled IMA tables (EV budget main/alternate, SOC bands, assist/regen caps, torque cap, battery caps, cruise-assist maps). Opens any 1 MB J-series version (J510–J680, 3050/3060, 3150/3160) by locating each table in that version from the 3150 reference; a table whose values differ in that version is shown greyed out, never guessed |
+| Edit values and axes, compare with stock, undo | Same tab: double-click to edit; changed cells turn orange with the stock value in the tooltip; "Changes from stock" lists every cell; Undo/Redo (Ctrl+Z / Ctrl+Y), Revert all. Values above stock limits are flagged as needing Open-sight |
+| Checksum and build | **Export patched RWD** runs `patch_rwd.py`: stock-value exact match, calibration area only, 0x8400 balance byte, rebuild, re-decrypt and compare. A `.json` patch set is saved alongside |
+| Load a map / share a tune | **Load patch set** (the presets in `tools/pcm-flash/patches/` or any exported `.json`), relocated to your version automatically |
+| Datalogging | Live data tab → **Start CSV log** (every decoded IMA/F-CAN signal at 1–20 Hz, plus engine PIDs from the PCM in diag mode); **Gauges** tab |
+| DTC read/clear, ECU info | Diagnostics tab (already there) |
+| Flash write | **HondaReflashTool + OpenPort** (this guide). We don't write our own unlock or flashing code |
+| Recovery mode | `preflight.py` safeguards before the flash, the stock backup of the exact version, and the recovery procedure in §5 |
+| Not brought over | VTEC, boost, launch control, fuel/ignition tuning, immobiliser bypass (removes theft protection), full ROM/RAM reads (need security unlock) |
+
+## 2. Kit
+
+- **Tactrix OpenPort 2.0, genuine.** HRT says clones work, but clones are the usual cause of a dropped flash. Install the Tactrix J2534 driver (from Tactrix's site) on the Windows laptop.
+- **Windows laptop** with HondaReflashTool from its [releases page](https://github.com/bouletmarc/HondaReflashTool/releases) (or `bin/debug` in the repo). Mains power on, sleep and Windows Update off for the session.
+- **CANable** (or any python-can adapter) for `pcm_diag.py` and `preflight.py`. Only one tool on the OBD bus at a time: unplug it before HRT connects.
+- **13.5 V, ≥5 A bench supply** for the bench PCM; a **battery charger** on the car for the car flash.
+- Bench harness (+B, IG1, ground, F-CAN H/L, DLC pin 12 to the PCM pin it reaches in the car). Pinout still to be taken from the ZE2 PCM connector diagram (open item in the reflash plan).
+- The stock RWD for the PCM's exact version: `insight/rwd-library/HondaCalibFiles_RBJ_and_CRZ_IMA.tar` has every J-series one.
+
+## 3. How HRT writes our file
+
+HRT has two security unlocks. The one that matters here (0x27 0x01) is the "all 2007+ Honda" one: it can **write a firmware file (.rwd/.gz)** but can't read the ROM or write a full .bin. The other (0x27 0x41) reads and writes full ROMs but only on the ECUs HRT lists (2006–10 Civic, Ridgeline, CR-V, RDX, Freed), not RBJ. So:
+
+- we write **.RWD files** (what the editor exports), never a .bin;
+- the RWD covers 0x8000 upwards only, so **the bootloader below 0x8000 is never touched**. That's what makes recovery possible (§5);
+- "Read ROM" in HRT will most likely fail on RBJ. Try it on the bench (B0); nothing depends on it.
+
+HRT's button names change between versions. The steps below say what to do; pick the matching control in your copy (connect the J2534 device, read ECU info, write/flash a firmware .rwd file).
+
+## 4. Procedure
+
+### Every flash, bench or car
+
+| # | Do | Pass |
+|---|---|---|
+| 1 | `python pcm_diag.py --interface slcan --channel COMx ident` | VIN + calibration ID (F181) reported, 37805-RBJ-xxxx, 1 MB family |
+| 2 | `python pcm_diag.py … backup --rwd-dir <stock RWDs>` (once per PCM) | `backups/<VIN>_<cal>_<date>.RWD` + `.json` with SHA-256 |
+| 3 | Open that same stock RWD in the Calibration editor, edit (or Load patch set), **Export patched RWD** | Export report ends "verified by re-decrypting" |
+| 4 | `python preflight.py edited.RWD --backups backups --interface slcan --channel COMx` | All five lines PASS and **GO** (file, backup, diff, pcm, battery) |
+| 5 | Unplug the CANable. Plug in the OpenPort. Charger/PSU on, ignition ON, engine OFF, all loads off (lights, fan, radio) | |
+| 6 | HRT: connect the OpenPort 2.0 J2534 device, read ECU info | HRT sees the PCM |
+| 7 | HRT: write firmware file, choose `edited.RWD` | Completes. **Do not touch anything until it says it's done** |
+| 8 | Ignition OFF for 30 s, ON again. Unplug the OpenPort, plug in the CANable, `pcm_diag.py ident` | Same calibration ID as step 1 |
+| 9 | Insight Live: Diagnostics → DTCs on PCM and IMA, then Live data / Gauges | No new DTCs; IMA values look like before |
+
+`preflight.py` without an adapter: `--cal-id <F181 from step 1> --volts <meter reading>`. It refuses (NO-GO) if the backup is missing or altered, the PCM runs a different version than the file, any byte outside the calibration area changed, or the supply is outside 12.5–14.8 V.
+
+**Version upgrades are not edits.** If the PCM runs J540 and you want 3150's calibration, that's a Honda update (HDS or HRT with the stock 3150 file); preflight refuses an edited file whose version doesn't match the PCM. The editor edits J540 directly, so you don't need the upgrade.
+
+### Bench order (eBay PCM) before the car
+
+| Step | File | Proves |
+|---|---|---|
+| B0 | (HRT "Read ROM", optional) | Whether a full read works on RBJ; save it off the laptop if it does |
+| B1 | the **stock** RWD from the backup | Harness, adapter and HRT work |
+| B2 | `canary` (1 cell, 8000 → 8001 W) | The PCM accepts a rebuilt file (the header-1 question) |
+| B3 | your edited file | Your calibration flashes |
+| B4 | the stock RWD again | **The recovery path works**; do this before ever flashing the car |
+
+Then the car: steps 1–9 with the charger on, the car's own PCM (a swapped PCM needs immobiliser pairing), and a drive log (Start CSV log) afterwards.
+
+## 5. Recovery: what to do if a flash fails
+
+HTS sells a "recovery mode". HRT has no separately documented one, and doesn't need it for our case: an RWD write never touches the bootloader, so a PCM whose write was interrupted is left **in the bootloader, which still accepts a new RWD write**. Recovery means writing the stock backup again.
+
+**If a write stops part-way (error, cable knocked, laptop crashed):**
+
+1. **Leave the PCM powered.** Don't turn the ignition off or pull the supply. Honda's advice in the [diag.net case](https://diag.net/discussion/stooitvcxf72kegdneqk4w30ht) below was the same: keep the module powered and retry.
+2. Check the supply is still 12.5–14.8 V. Fix it if not.
+3. Close and restart HRT. Reconnect the OpenPort (re-plug USB if Windows lost it).
+4. Write the **stock backup RWD** from `backups/` (same version, SHA-256 checked by preflight), not the edited file.
+5. When it completes: ignition off 30 s, on, `pcm_diag.py ident`, clear DTCs, check Live data.
+
+**If HRT no longer identifies the PCM:**
+
+6. Power-cycle the PCM once (bench: PSU off 10 s; car: ignition off 30 s), then retry steps 3–4. A tool that lost the session sometimes only finds the PCM again after a fresh power-up.
+7. Try Honda's own tool: HDS / i-HDS "J2534 Rewrite" with the genuine OpenPort writes Honda's stock RWDs, and our backup is the exact Honda file. It uses Honda's own programming sequence, so it's the best second opinion. A Honda dealer can do the same.
+8. Try another J2534 adapter. A [diag.net thread](https://diag.net/discussion/stooitvcxf72kegdneqk4w30ht) has a bricked Honda PCM that several interfaces couldn't see, which Honda's own VCM II recovered.
+9. HTS as the paid fallback: its VIP licence includes a recovery mode for RBJ PCMs (see `docs/hts-guide.md`, PR 13). Ask HTS first whether it recovers a PCM HRT left in the bootloader.
+
+**If none of that works:**
+
+- **Bench PCM:** that's what it's for. Set it aside (boot-mode programming of the SH7058 through its debug pins is a specialist job) and get another bench unit before going further.
+- **Car PCM:** this is why B1–B4 come first. Tow/trailer to a Honda dealer for a reprogram to stock; a replacement PCM needs immobiliser pairing with HDS.
+
+**If the car runs but misbehaves after a good flash:** write the stock backup (steps 3–9), then compare your drive log with an earlier one.
+
+## 6. What we deliberately don't do
+
+- No security-access (seed/key) or flashing code of our own. HRT and Honda's tool own the write path; `pcm_diag.py seed` only asks for a seed.
+- No full ROM or live RAM reads (both need the unlock). The firmware analysis works from the RWDs.
+- No immobiliser bypass on the road car.

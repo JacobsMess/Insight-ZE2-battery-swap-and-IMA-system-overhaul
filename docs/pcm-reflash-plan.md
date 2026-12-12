@@ -42,6 +42,8 @@ All of these are checked against the stock files; `tools/pcm-flash` rebuilds the
 
 ## 4. Procedure
 
+The hands-on version, with the calibration editor, `preflight.py` safeguards and the recovery steps, is [pcm-flash-guide.md](pcm-flash-guide.md).
+
 **Kit**
 - Tactrix OpenPort 2.0. Buy a genuine one: cheap clones drop out mid-flash.
 - Windows laptop with HondaReflashTool.
