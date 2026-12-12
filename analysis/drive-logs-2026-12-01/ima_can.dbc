@@ -86,8 +86,9 @@ BO_ 333 PCM_Fuel14D: 7 PCM
 
 BO_ 361 IMA_BatteryPower: 8 IMA_B
  SG_ BatteryPower : 7|16@0- (1,0) [-32768|32767] "W" PCM
- SG_ Mirror_179_D1D4 : 23|32@0+ (1,0) [0|4294967295] "" PCM
- SG_ Const_D7 : 55|8@0+ (1,0) [0|255] "" PCM
+ SG_ ChargeLimitTarget : 23|16@0- (1,0) [-32768|32767] "W" PCM
+ SG_ DischargeLimitTarget : 39|16@0- (1,0) [-32768|32767] "W" PCM
+ SG_ Flags_D7 : 55|8@0+ (1,0) [0|255] "" PCM
  SG_ Counter : 61|2@0+ (1,0) [0|3] "" PCM
  SG_ Checksum : 59|4@0+ (1,0) [0|15] "" PCM
 
@@ -102,12 +103,14 @@ BO_ 371 PCM_Status173: 8 PCM
  SG_ Counter : 61|2@0+ (1,0) [0|3] "" IMA_B
  SG_ Checksum : 59|4@0+ (1,0) [0|15] "" IMA_B
 
-BO_ 377 IMA_Slow179: 8 IMA_B
- SG_ SlowStepA : 7|16@0- (1,0) [-32768|32767] "" PCM
- SG_ SlowStepB : 23|16@0+ (1,0) [0|65535] "" PCM
- SG_ Const_D5 : 39|8@0+ (1,0) [0|255] "" PCM
- SG_ Const_D6 : 47|8@0+ (1,0) [0|255] "" PCM
+BO_ 377 IMA_PowerLimits: 8 IMA_B
+ SG_ ChargeLimit : 7|16@0- (1,0) [-32768|32767] "W" PCM,CVT
+ SG_ DischargeLimit : 23|16@0- (1,0) [-32768|32767] "W" PCM,CVT
+ SG_ Flag_D5b7 : 39|1@0+ (1,0) [0|1] "" PCM
+ SG_ Flag_D5b6 : 38|1@0+ (1,0) [0|1] "" PCM
+ SG_ BecmState : 47|8@0+ (1,0) [0|255] "" PCM
  SG_ Flags_D7 : 55|8@0+ (1,0) [0|255] "" PCM
+ SG_ Flags_D8 : 63|2@0+ (1,0) [0|3] "" PCM
  SG_ Counter : 61|2@0+ (1,0) [0|3] "" PCM
  SG_ Checksum : 59|4@0+ (1,0) [0|15] "" PCM
 
@@ -122,10 +125,10 @@ BO_ 381 PCM_Engine: 8 PCM
  SG_ Checksum : 59|4@0+ (1,0) [0|15] "" IMA_B
 
 BO_ 561 IMA_SOC: 7 IMA_B
- SG_ Const_D1 : 7|8@0+ (1,0) [0|255] "" PCM
- SG_ Const_D2 : 15|8@0+ (1,0) [0|255] "" PCM
+ SG_ Flags_D1 : 7|8@0+ (1,0) [0|255] "" PCM
+ SG_ State_D2 : 11|4@0+ (1,0) [0|15] "" PCM
  SG_ SOC : 23|16@0+ (0.01,0) [0|655.35] "%" PCM
- SG_ Unk_D5D6 : 39|16@0+ (1,0) [0|65535] "" PCM
+ SG_ Unk_D5D6 : 39|16@0- (1,0) [-32768|32767] "" PCM
  SG_ Counter : 53|2@0+ (1,0) [0|3] "" PCM
  SG_ Checksum : 51|4@0+ (1,0) [0|15] "" PCM
 
@@ -142,8 +145,9 @@ BO_ 609 IMA_TorqueLimits: 5 IMA_B
  SG_ Checksum : 35|4@0+ (1,0) [0|15] "" PCM
 
 BO_ 775 IMA_SOC2: 5 IMA_B
- SG_ Const_D1 : 7|8@0+ (1,0) [0|255] "" PCM
- SG_ SlowTemp_D2 : 15|8@0+ (1,0) [0|255] "" PCM
+ SG_ Pct_D1 : 6|7@0+ (1,0) [0|127] "%" PCM
+ SG_ Flag_D2b7 : 15|1@0+ (1,0) [0|1] "" PCM
+ SG_ BatteryTemp : 14|7@0+ (1,-40) [-40|87] "degC" PCM
  SG_ SOC : 23|16@0+ (0.01,0) [0|655.35] "%" PCM
  SG_ Counter : 37|2@0+ (1,0) [0|3] "" PCM
  SG_ Checksum : 35|4@0+ (1,0) [0|15] "" PCM
@@ -197,10 +201,23 @@ CM_ SG_ 273 HV_DC_Voltage "HDS 'Motor Inverter Voltage'. 81.9-131.6 V seen.";
 CM_ SG_ 273 Status "0x88 normal, 0x84 while engine auto-stopped.";
 CM_ SG_ 561 SOC "HDS 'SOC'. Jumped 32.7 -> 75.00 % at video1 255.6 s and fell 53 -> 40 -> 25 % at 722-729 s. EV cruise was only seen with SOC 51.7-72 %; that is a correlation, not a measured threshold.";
 CM_ SG_ 775 SOC "Copy of 0x231 SOC.";
-CM_ SG_ 609 TorqueLimitPos "Constant 5000 raw = +100 Nm. Constant all drive, so its role is untested.";
+CM_ SG_ 609 TorqueLimitPos "Constant 5000 raw = +100 Nm (BECM cal +-10000 halved). Forced to 0 by a BECM special state (J060 0x2799c). PCM takes min(map, this, 0x141 max). Int16 (the -5000 partner confirms signed).";
 CM_ SG_ 609 TorqueLimitNeg "Constant -5000 raw = -100 Nm.";
-CM_ SG_ 377 SlowStepA "Signed: -7180 to -8522, stepping ~297 every ~100 s. Mirrored in 0x169 D3-D6. Meaning unknown.";
-CM_ SG_ 377 SlowStepB "Ramps, then steps up 180 every ~100 s.";
+CM_ BO_ 377 "BECM power limits (0x179). Also sent to the DMCM over the internal BECM-DMCM link. Layout from BECM J550 firmware (friend's analysis, analysis/becm-can-map) and confirmed on the 2026-12-01 log.";
+CM_ SG_ 377 ChargeLimit "Charge/regen allowance, W, negative. 1 W/LSB confirmed: -7.0 to -8.5 kW in the log; battery power never went below it.";
+CM_ SG_ 377 DischargeLimit "Discharge/assist allowance, W. 1 W/LSB confirmed: 8.15-11.5 kW in the log; battery power (max 9.08 kW) never exceeded it. Rate-limited copy of 0x169 DischargeLimitTarget. PCM caps assist at min(this, 0x169 target, 13000); the J-series CVT wants >= 1500.";
+CM_ SG_ 377 Flag_D5b7 "BECM flag 0x806EC3 (ready/permit?). 0 all drive.";
+CM_ SG_ 377 Flag_D5b6 "BECM flag 0x806E98, same flag as F-CAN 0x166 D1 bit4. 1 all drive.";
+CM_ SG_ 377 BecmState "BECM state-machine byte (0x30018). 3 all drive.";
+CM_ SG_ 377 Flags_D7 "Fault/limit-reason flags. bit7 EBF, bit6 EBC, bit4 EBD, bit3 EBE, bit2 EC2, bit1 EC1, bit0 EC0. Log: 7, with bit3 also set in four 25-35 s windows at 98, 259, 391 and 564 s (meaning open).";
+CM_ SG_ 361 ChargeLimitTarget "Charge allowance target, W. Equals 0x179 ChargeLimit except while 0x179 ramps.";
+CM_ SG_ 361 DischargeLimitTarget "Discharge allowance target, W. Leads 0x179 DischargeLimit: steps first, 0x179 ramps after it (~1 W/ms).";
+CM_ SG_ 361 Flags_D7 "bit4 EB8, bit3 EB7, bit2 EB9, bit1 EBA, bit0 EB6. Log: const 4.";
+CM_ SG_ 561 Flags_D1 "Status flags (b7 ED2, b6 ECF, b5 ED5, b4 ECE, b3 ED4, b2 ED3, b1 ED0, b0 ED1). Log: const 0x30.";
+CM_ SG_ 561 State_D2 "State/mode nibble. Log: const 0.";
+CM_ SG_ 561 Unk_D5D6 "Firmware clamps to +-5000. NOT pack current: ~460 at zero current, r=0.29 vs 0x169/0x111. Meaning open.";
+CM_ SG_ 775 Pct_D1 "A % value (/100 of a 0.01 % source in the SOC module). Const 50 all drive while SOC moved 25-75 %. Meaning open.";
+CM_ SG_ 775 BatteryTemp "Battery temperature, degC + 40 (from 0.1 degC source). 13-18 degC in the log; coolant was 77-86 degC.";
 CM_ SG_ 317 Unk_D3D4 "20000 normally, 0xFFFF while engine auto-stopped.";
 CM_ SG_ 317 GearPosition "4 = P, 2 = N, 1 = D, 0 = R. Narrated changes in video1 at 109/110/113/118/119/121 s land at 108.7/110.9/113.3/117.9/119.7/121.4 s.";
 CM_ SG_ 317 StopFlags "5 while the engine is auto-stopped.";
