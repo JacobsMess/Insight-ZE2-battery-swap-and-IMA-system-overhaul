@@ -1,11 +1,13 @@
 """Calibration viewer back end: read a Honda PCM RWD (read-only) and lay out the tables found in the firmware analysis.
 
 Addresses and meanings come from analysis/firmware-j-series (pcm-maps.md, ima-control-overview.md, ev-full.md);
-they hold for 37805-RBJ 3090/3150/3160, which share code. Lookup descriptors (pcm-maps.md section 1):
+they hold for 37805-RBJ 3090/3150/3160, which share code. Every other 1 MB J-series version (J510..J680, 3050/3060)
+is read by relocation (relocate()): each table is found by its own bytes in a reference image, exactly as
+tools/pcm-flash/patch_rwd.py does for patch sets. Lookup descriptors (pcm-maps.md section 1):
   1D: b0 = n, b1 = type, @4 = x pointer, @8 = y pointer
   2D: b0 = n1, b1 = t1, b2 = n2, b3 = t2, b4 = data type, @8 = x1, @12 = x2, @16 = data, row-major data[i2*n1+i1]
   types: 0x66 s16, 0x02 u16, 0x65 s8, 0x01 u8. Big-endian (SH-2).
-Nothing here writes a file or talks to a car.
+Nothing here writes a file or talks to a car; editing lives in editor.py.
 """
 from __future__ import annotations
 
@@ -23,7 +25,7 @@ _TYPES = {0x66: ">h", 0x02: ">H", 0x65: ">b", 0x01: ">B"}
 class Image:
     name: str
     start: int
-    data: bytes
+    data: bytes | bytearray
     accepted: list[str]
 
     def _o(self, addr: int, n: int = 1) -> int:
@@ -161,6 +163,13 @@ def unit(key: str) -> str:
     return SCALES[key][1]
 
 
+@dataclass(frozen=True)
+class Array:
+    addr: int
+    n: int
+    t: int                    # element type code (_TYPES)
+
+
 @dataclass
 class Table:
     entry: Entry
@@ -169,27 +178,166 @@ class Table:
     z: list[list[float]]      # rows (one row for 1D and words)
     raw: list[list[int]]
     x_labels: list[str]
+    arrays: dict[str, Array] = None   # where "x", "y" and "z" live; z is row-major
+
+
+def type_size(t: int) -> int:
+    return struct.calcsize(_TYPES[t])
+
+
+def type_range(t: int) -> tuple[int, int]:
+    bits = 8 * type_size(t)
+    return (-(1 << bits - 1), (1 << bits - 1) - 1) if _TYPES[t].islower() else (0, (1 << bits) - 1)
+
+
+def to_raw(value: float, key: str, t: int) -> int:
+    """Inverse of scale() for one element of type t; ValueError if it doesn't fit."""
+    k, _ = SCALES[key]
+    raw = round(value * 32768) if k is None else round(value / k)
+    if k is None and _TYPES[t] == ">h" and raw >= 32768:
+        raw -= 65536          # gain 1.0 = 0x8000 stored in an s16 table
+    lo, hi = type_range(t)
+    if not lo <= raw <= hi:
+        unit_ = unit(key)
+        lo_s, hi_s = (scale([lo], key)[0], scale([hi], key)[0]) if k is not None else (0, round(hi / 32768, 3))
+        raise ValueError(f"{value:g} {unit_} doesn't fit this table (range {lo_s:g} to {hi_s:g})")
+    return raw
 
 
 def read(img: Image, e: Entry) -> Table:
     """Decode one catalog entry; ValueError if the descriptor doesn't make sense in this image."""
     if e.kind == "words":
         raw = img.array(e.addr, e.count, 0x66)
-        return Table(e, [], [], [scale(raw, e.z)], [raw], list(e.labels))
+        return Table(e, [], [], [scale(raw, e.z)], [raw], list(e.labels), {"z": Array(e.addr, e.count, 0x66)})
     if e.kind == "1d":
         n, t = img.u8(e.addr), img.u8(e.addr + 1)
         if not 1 <= n <= 64:
             raise ValueError(f"no 1D descriptor at 0x{e.addr:X} (n = {n})")
-        x = img.array(img.u32(e.addr + 4), n, t)
-        y = img.array(img.u32(e.addr + 8), n, t)
+        xa, ya = Array(img.u32(e.addr + 4), n, t), Array(img.u32(e.addr + 8), n, t)
+        x = img.array(xa.addr, n, t)
+        y = img.array(ya.addr, n, t)
         xs = scale(x, e.x)
-        return Table(e, xs, [], [scale(y, e.z)], [y], [f"{v:g}" for v in xs])
+        return Table(e, xs, [], [scale(y, e.z)], [y], [f"{v:g}" for v in xs], {"x": xa, "z": ya})
     n1, t1, n2, t2, dt = (img.u8(e.addr + k) for k in range(5))
     if not (1 <= n1 <= 64 and 1 <= n2 <= 64):
         raise ValueError(f"no 2D descriptor at 0x{e.addr:X} ({n1} x {n2})")
-    x = img.array(img.u32(e.addr + 8), n1, t1)
-    y = img.array(img.u32(e.addr + 12), n2, t2)
-    data = img.array(img.u32(e.addr + 16), n1 * n2, dt)
+    xa, ya, za = Array(img.u32(e.addr + 8), n1, t1), Array(img.u32(e.addr + 12), n2, t2), \
+        Array(img.u32(e.addr + 16), n1 * n2, dt)
+    x = img.array(xa.addr, n1, t1)
+    y = img.array(ya.addr, n2, t2)
+    data = img.array(za.addr, n1 * n2, dt)
     rows = [data[i * n1:(i + 1) * n1] for i in range(n2)]
     xs = scale(x, e.x)
-    return Table(e, xs, scale(y, e.y), [scale(r, e.z) for r in rows], rows, [f"{v:g}" for v in xs])
+    return Table(e, xs, scale(y, e.y), [scale(r, e.z) for r in rows], rows, [f"{v:g}" for v in xs],
+                 {"x": xa, "y": ya, "z": za})
+
+
+# ---- other versions: relocation by content ----
+
+BASE_IDS = ("37805-RBJ-3150", "37805-RBJ-3160", "37805-RBJ-3090")   # the catalog's own addresses
+CONTEXT = (64, 32, 16, 8, 4, 0)   # bytes each side tried, widest first; 0 = the array's own bytes only
+MIN_BARE = 8                      # a bare (no-context) word block must be at least this long and ...
+CLUSTER_GAP = 0x200               # ... confirmed by a neighbour within this distance moving by the same offset
+MIN_BARE_TABLE = 4                # table arrays are confirmed by their descriptor instead
+
+
+@dataclass(frozen=True)
+class Moved:
+    ref: int
+    new: int
+    context: int
+
+
+def _find(ref: Image, tgt: Image, addr: int, nbytes: int, min_bare: int = MIN_BARE) -> Moved | None:
+    o = addr - ref.start
+    for m in CONTEXT:
+        if o - m < 0 or (m == 0 and nbytes < min_bare):
+            continue
+        win = bytes(ref.data[o - m:o + nbytes + m])
+        i = tgt.data.find(win)
+        if i >= 0 and tgt.data.find(win, i + 1) < 0:
+            return Moved(addr, i + m + tgt.start, m)
+    return None
+
+
+def _relocate(ref: Image, tgt: Image, e: Entry) -> tuple[Entry, list[Moved]]:
+    t = read(ref, e)
+    moved = {}
+    for k, a in t.arrays.items():
+        mv = _find(ref, tgt, a.addr, a.n * type_size(a.t), MIN_BARE if e.kind == "words" else MIN_BARE_TABLE)
+        if mv is None:
+            raise ValueError(f"{k} array 0x{a.addr:X} not found with matching contents in this version")
+        moved[k] = mv
+    if e.kind == "words":
+        return Entry(**{**e.__dict__, "addr": moved["z"].new}), list(moved.values())
+    o = e.addr - ref.start
+    if e.kind == "1d":
+        desc = bytes(ref.data[o:o + 4]) + struct.pack(">II", moved["x"].new, moved["z"].new)
+    else:
+        desc = bytes(ref.data[o:o + 8]) + struct.pack(">III", moved["x"].new, moved["y"].new, moved["z"].new)
+    i = tgt.data.find(desc)
+    if i < 0 or tgt.data.find(desc, i + 1) >= 0:
+        raise ValueError("table descriptor not found once in this version")
+    # the descriptor pointing at exactly these arrays confirms every one of them
+    return Entry(**{**e.__dict__, "addr": i + tgt.start}), [Moved(m.ref, m.new, 1) for m in moved.values()]
+
+
+def _same_family(ref: Image, tgt: Image) -> None:
+    if (tgt.start, len(tgt.data)) != (ref.start, len(ref.data)) or tgt.accepted[-1][:9] != ref.accepted[-1][:9]:
+        raise ValueError("not the same PCM family as the reference")
+
+
+def relocate(ref: Image, tgt: Image, e: Entry) -> Entry:
+    """`e` with its address moved from ref's layout to tgt's; ValueError if it can't be found unambiguously.
+
+    Every array (axes and data) must turn up in tgt with identical contents. Tables are confirmed by their
+    descriptor pointing at exactly those arrays. A plain word block found only by its own bytes (no matching
+    surroundings) needs resolve(), which confirms it against a neighbour that moved by the same offset.
+    """
+    _same_family(ref, tgt)
+    out, moved = _relocate(ref, tgt, e)
+    if any(m.context == 0 for m in moved):
+        raise ValueError("found by its own bytes only; use resolve() so a neighbour can confirm the offset")
+    return out
+
+
+def resolve(tgt: Image, ref: Image | None) -> list[tuple[Entry | None, str]]:
+    """The catalog placed in tgt: (entry at tgt's address, "") or (None, why not) for each CATALOG item."""
+    if tgt.accepted and tgt.accepted[-1] in BASE_IDS:
+        out = []
+        for e in CATALOG:
+            try:
+                read(tgt, e)
+                out.append((e, ""))
+            except ValueError as err:
+                out.append((None, str(err)))
+        return out
+    if ref is None:
+        return [(None, "needs a reference RWD (3150 or 3160) to locate this version's tables")] * len(CATALOG)
+    if not ref.accepted or ref.accepted[-1] not in BASE_IDS:
+        raise ValueError(f"reference must be one of {', '.join(BASE_IDS)}")
+    try:
+        _same_family(ref, tgt)
+    except ValueError as err:
+        return [(None, str(err))] * len(CATALOG)
+    found: list[tuple[Entry, list[Moved]] | str] = []
+    for e in CATALOG:
+        try:
+            found.append(_relocate(ref, tgt, e))
+        except ValueError as err:
+            found.append(str(err))
+    anchors = [m for f in found if not isinstance(f, str) for m in f[1] if m.context]
+    out = []
+    for f in found:
+        if isinstance(f, str):
+            out.append((None, f))
+            continue
+        e, moved = f
+        bare = [m for m in moved if m.context == 0]
+        if all(any(abs(a.ref - m.ref) < CLUSTER_GAP and a.new - a.ref == m.new - m.ref for a in anchors)
+               for m in bare):
+            out.append((e, ""))
+        else:
+            out.append((None, "found only by its own values, and no neighbouring table moved by the same "
+                              "offset to confirm it; refused"))
+    return out

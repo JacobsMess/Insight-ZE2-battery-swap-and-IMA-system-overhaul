@@ -6,19 +6,29 @@ and SavvyCAN still uses GVRET on port 23.
 
 | Tab | What it does | Wiring it needs |
 |---|---|---|
-| Live data | Decodes every frame in the repo's DBCs (`analysis/drive-logs-2026-12-01/ima_can.dbc`, `fcan.dbc`): 0x111, 0x115, 0x141, 0x169, 0x179, 0x231, 0x261 and the rest, plus F-CAN speed, rpm, brake and gear | Current backprobe (tap mode) |
+| Live data | Decodes every frame in the repo's DBCs (`analysis/drive-logs-2026-12-01/ima_can.dbc`, `fcan.dbc`): 0x111, 0x115, 0x141, 0x169, 0x179, 0x231, 0x261 and the rest, plus F-CAN speed, rpm, brake and gear. **Start CSV log**: one wide CSV (fixed header) of every signal matching the filter at 1–20 Hz, blank when not seen for 1 s; optionally also polls engine PIDs from the PCM (rpm, speed, load, MAP, timing, fuel trims, ECT, IAT, throttle, pedal, module voltage; only those the PCM supports) | Current backprobe (tap mode); PIDs need diag mode |
+| Gauges | Nine big-number gauges with bars, each picking any decoded signal or logged PID (SOC, motor torque, request, pack power and voltage, discharge limit, speed, rpm, EV/cylinder-idle by default); choices are remembered | As Live data |
 | Diagnostics | OBD-II PIDs, DTCs (stored, pending, permanent), mode 09 IDs; UDS 0x22 identifiers (F190 VIN, F181 calibration ID and others) and 0x19 DTCs on the PCM (11, and 10 as the CR-Z address), CVT (1D) and IMA (03, 04); **Discover modules**: TesterPresent to the functional 18DB33F1 and then to each 18DA00–3FF1, listing every address that answers with its F181; the HDS IMA data list (SOC, pack V and A, torque target and actual, MCM max/min torque); clear DTCs after a confirm | Backprobe, board in diag mode |
-| Calibration | Opens a PCM RWD (read-only) and lays out the tables from `analysis/firmware-j-series`: EV power budgets 1BE6C/1BE80, SOC bands, EV permits, assist and regen power caps, SOC factors, cruise-assist and regen maps, with axes and units | None (offline) |
+| Calibration editor | Opens a stock PCM RWD of **any 1 MB J-series version** (J510–J680, 3050/3060, 3150/3160) and lays out the 22 labelled tables from `analysis/firmware-j-series`: EV power budgets 1BE6C/1BE80, SOC bands, EV permits, assist and regen power caps, torque and battery caps, SOC factors, cruise-assist and regen maps, with axes and units. Edit values and axes (axes must stay in order), diff against stock (orange cells, "Changes from stock" list), undo/redo, revert, **Load patch set** (presets in `tools/pcm-flash/patches/`), and **Export patched RWD** through `patch_rwd.py` (exact stock match, balance byte, rebuild, re-decrypt check) with the `.json` patch set alongside. Flash it with HondaReflashTool: [docs/pcm-flash-guide.md](../../docs/pcm-flash-guide.md) | None (offline) |
 | Mode and overrides | Board mode, and the board's own overrides: SOC remap (0x231/0x307), 0x141 limit rewrite, 0x115 assist request gain. **F12 or the red button turns every override off at once** | Inline (IMA-CAN cut), see below |
 
 <p align="center">
   <img src="docs/live_inline.png" width="49%" alt="Live data in inline mode: real values and what the board sent">
-  <img src="docs/calibration.png" width="49%" alt="Calibration viewer: EV power budget 1BE6C from the 3150 RWD">
+  <img src="docs/calibration_editor.png" width="49%" alt="Calibration editor: EV power budget 1BE6C in J540, two cells edited">
+  <img src="docs/gauges.png" width="49%" alt="Gauges">
   <img src="docs/overrides.png" width="49%" alt="Mode and overrides">
   <img src="docs/diagnostics.png" width="49%" alt="HDS IMA data list over UDS">
 </p>
 
-(Screenshots from the built-in simulator; the 1BE6C values are the real 3150 file.)
+(Screenshots from the built-in simulator; the 1BE6C values are the real J540 file, located from the 3150 reference.)
+
+**Other versions.** The catalog's addresses are 3150/3160/3090's. For any other version the editor finds each
+table by its own bytes in a reference 3150 (or 3160) RWD, picked up automatically from the same folder, or chosen
+with **Reference RWD...** (remembered). A table counts as found only if its axes and data turn up with identical
+values and its descriptor points at exactly those arrays; a plain value block found only by its own bytes also has to
+move by the same offset as a neighbouring table. Anything else is greyed out with the reason. On the real files the
+EV budgets, torque cap and assist/regen/battery caps are found in all 16 J-series versions; older lines (J510–J550,
+J610–J650) differ in a few EV-permit words, which stay unavailable there.
 
 ## Run
 
@@ -26,17 +36,19 @@ and SavvyCAN still uses GVRET on port 23.
     pip install -r requirements.txt
     python -m insight_live                  # Wi-Fi: join InsightCAN, host 192.168.4.1; or pick USB and the port
     python -m insight_live --sim            # try it without the car (built-in simulated board)
-    python -m insight_live --rwd /path/37805-RBJ-3150-M1.RWD
+    python -m insight_live --rwd /path/37805-RBJ-J540-M1.rwd.gz     # opens the calibration editor
 
 The board needs the logger firmware from this branch (`tools/insight-can-logger`, control protocol 1). USB runs at
 921600 baud; the GUI opens the port without toggling DTR/RTS, so connecting never resets the board.
 
-Tests: `python -m pytest tests` (simulated board, ISO-TP, the calibration decode against the real 3150 file when
-it's on the machine, and the Python override rules checked byte for byte against the firmware's C code).
+Tests: `QT_QPA_PLATFORM=offscreen python -m pytest tests` (simulated board, ISO-TP, CSV logging and PID polling, the
+editor on a synthetic RWD, a GUI smoke test, and the Python override rules checked byte for byte against the
+firmware's C code). With `RWD_DIR=<folder of stock 37805 RWDs>` it also opens all 16 J-series versions, checks every
+located table against 3150, and checks that loading stage 2 and exporting gives the same bytes as `patch_rwd.py --ref`.
 
 ## Backprobe or cut wires?
 
-**Live data, diagnostics and the calibration viewer all work with the current backprobe (parallel tap) wiring.**
+**Live data, gauges, logging, diagnostics and the calibration editor all work with the current backprobe (parallel tap) wiring.**
 Diag mode only switches bus 0 (F-CAN) from listen-only to normal, so it acknowledges frames and can send read
 requests, like any scan tool on the OBD port.
 
@@ -68,7 +80,9 @@ itself is stored, because the board must forward from power-up when it's wired i
 | `insight_live/link.py` | TCP or serial connection, command/reply, frame stream, subscriptions |
 | `insight_live/decode.py` | DBC decode per bus and mode |
 | `insight_live/diag.py` | ISO-TP client, OBD-II and UDS reads, HDS IMA data list decode |
-| `insight_live/calib.py` | RWD read-only loader, descriptor decode, the table catalog |
+| `insight_live/calib.py` | RWD read-only loader, descriptor decode, the table catalog, relocation onto other versions |
+| `insight_live/editor.py` | edit session: cell writes, undo/redo, diff, patch-set import/export through `tools/pcm-flash` |
+| `insight_live/datalog.py` | CSV logger and PCM PID poller |
 | `insight_live/overrides.py` | override settings, and the Python copy of the board's rewrite rules |
 | `insight_live/sim.py` | simulated board (same protocol) |
 | `insight_live/app.py` | the Qt window |
