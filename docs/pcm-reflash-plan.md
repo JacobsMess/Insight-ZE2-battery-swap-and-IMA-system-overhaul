@@ -13,6 +13,8 @@ Goal: motor torque first, engine tops up. The PCM already gives the motor its sh
 
 It's work in progress and comes with no warranty. It also has a "Read ROM" function, but only after a 0x27 0x41 unlock with ECU-specific keys, and the RBJ PCM isn't confirmed for that.
 
+**Commercial alternative:** Honda Tuning Suite (HTS) has definitions for 34 RBJ PCM versions and a supported J2534 write path with recovery. See [hts-guide.md](hts-guide.md).
+
 So we don't need to write a flasher from scratch. Our side is building a correct modified RWD, which is the part only we can do, plus read-only identification and backup. See §6 for a self-written write path if we ever want one.
 
 ## 2. What the firmware work tells us about flashing
