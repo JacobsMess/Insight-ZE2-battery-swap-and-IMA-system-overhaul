@@ -69,9 +69,9 @@ BO_ 356 Status_164: 8 XXX
  SG_ Counter : 61|2@0+ (1,0) [0|3] "" XXX
  SG_ Checksum : 59|4@0+ (1,0) [0|15] "" XXX
 
-BO_ 358 Slow_166: 4 XXX
- SG_ Const_D1 : 7|8@0+ (1,0) [0|255] "" XXX
- SG_ TempLike : 15|16@0+ (1,0) [0|65535] "" XXX
+BO_ 358 BECM_Status166: 4 XXX
+ SG_ Flags_D1 : 7|4@0+ (1,0) [0|15] "" XXX
+ SG_ BatteryValue : 15|16@0+ (1,0) [0|65535] "" XXX
  SG_ Counter : 29|2@0+ (1,0) [0|3] "" XXX
  SG_ Checksum : 27|4@0+ (1,0) [0|15] "" XXX
 
@@ -276,7 +276,7 @@ CM_ BO_ 463 "0x80 = centre, rises with regen. BatteryBars 1..6 tracks the BCM SO
 CM_ BO_ 777 "Scales measured against 0x158, not opendbc (which says 0.01).";
 CM_ BO_ 319 "Signed torque/load-like pair (-304..666, -337..672 raw), negative on decel but sometimes positive under fuel cut. Whether it is the same quantity as IMA-CAN 0x12F is unproven.";
 CM_ BO_ 356 "Handbrake set at video2 751.8 s, narrated Handbrake on at 751 s (also a 0.3 s pulse at 10 s). SpeedLike tracks VSS (r=0.997).";
-CM_ BO_ 358 "D2D3 climbs 4772 -> 8856 over the drive. Temperature-like.";
+CM_ BO_ 358 "BECM -> PCM, 10 ms (log). D1 bits7..4 = flags E99, E9A, E97, E98; bit4 (E98) = 0x179 D5 bit6, set all drive. D2D3 from BECM routine 0x27510 inside the limit function: climbs 4772 -> 8856 over the drive in small ramps (-46..+10 per frame) with plateaus; not SOC (did not jump when SOC jumped 45 -> 75 %). Meaning open.";
 CM_ BO_ 1036 "Multiplexed ASCII frame number: mux1 ZE2-12, mux2 12520 = ZE2-1212520.";
 CM_ BO_ 1029 "Set with 0x164 Handbrake, 0.3 s later. Probably the handbrake warning lamp.";
 CM_ BO_ 800 "ECON button: EconOn set at video2 315.6 s, narrated ECON mode on at 314 s. Off 392-685 s.";

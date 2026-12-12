@@ -56,6 +56,8 @@ The DMCM's own I-CAN outputs go up the same tunnel through sender 0x544cc: 0x111
 | 2 | Serial to the DMCM only | 0x115, 0x17D, 0x318 |
 | 3 | Both CAN and serial | 0x179 |
 
+J550 (contributed analysis, [`../becm-can-map`](../becm-can-map)) puts **0x169 in class 3 as well**. That fits the DMCM, which expects 0x169 at tunnel offset 32 and uses it in its PI trim, so the class-1 entry above is J060-specific or a misread.
+
 **BECM receive path for DMCM data:**
 - Data from the DMCM lands at 0x807f1f, with slots 0x111→0, 0x141→8, 0x19C→16 and 0x143→24. The code is at 0x539b0–0x53b00.
 - The BECM copies the bytes through 0x807dcb, recomputes the Honda nibble checksum and counter, and transmits them on I-CAN.

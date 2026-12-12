@@ -38,11 +38,11 @@ The transmitters are grouped by crystal drift against the logger:
 |---|---|---|
 | 0x111 | 7 B, 10 ms | **D1D2 motor rpm** ✔. **D3D4 HV DC voltage × 0.01 V** ✔. D5 const 1. D6: 0x88 running, 0x84 engine stopped. |
 | 0x141 | 10 ms | **D1D2 max available torque, D3D4 min available torque, D5D6 actual torque**, all × 0.02 Nm ✔. D7 const 1. |
-| 0x169 | 10 ms | **D1D2 battery power, s16 W, + = discharge** ✔. D3–D6 mirror 0x179 D1–D4. D7 const 4. |
-| 0x179 | 10 ms | D1D2 is signed, from −7180 to −8522, stepping about 297 every ~100 s. D3D4 sometimes ramps and sometimes plateaus. Meaning unknown; "counters" is unproven. D5/D6 const. D7 is 7 or 15. |
-| 0x231 | 7 B, 40 ms | **D3D4 SOC × 0.01 %** ✔. D5D6 is unknown and sits between 0 and about 600. |
-| 0x261 | 5 B, 40 ms | **Torque limits: +5000 / −5000 raw = ±100 Nm**, const. It never changed, so its role is untested. |
-| 0x307 | 5 B, 100 ms | D2 is 181–186, temp-like. **D3D4 is a copy of the SOC.** |
+| 0x169 | 10 ms | **D1D2 battery power, s16 W, + = discharge** ✔. **D3D4 charge-limit target, D5D6 discharge-limit target**, s16 W ✔; 0x179 ramps after them. D7 flags, const 4. See [`../becm-can-map`](../becm-can-map). |
+| 0x179 | 10 ms | **BECM power limits, s16 × 1 W** ✔: **D1D2 charge/regen limit** (−8522 to −7000), **D3D4 discharge/assist limit** (8150 to 11500); battery power never crossed them. D5 = 0x40 flags, D6 = 3 BECM state, D7 = 7 or 15 fault/limit flags (bit3 meaning open). See [`../becm-can-map`](../becm-can-map). |
+| 0x231 | 7 B, 40 ms | D1 flags (const 0x30), D2 state nibble (const 0). **D3D4 SOC × 0.01 %** ✔. D5D6 is signed (−110 to 1396), **not pack current**; meaning open. |
+| 0x261 | 5 B, 40 ms | **Torque limits, s16 × 0.02 Nm: +5000 / −5000 = ±100 Nm**, const. BECM firmware forces the + limit to 0 in a special state; that never happened here. |
+| 0x307 | 5 B, 100 ms | D1 const 50 (a whole-% value, open). **D2 bits6–0 = battery temperature − 40 °C** (13–18 °C here, inferred); bit7 a flag. **D3D4 is a copy of the SOC.** |
 
 ### From the CVT side (third transmitter, stays in the car)
 
@@ -67,7 +67,7 @@ Names marked opendbc come from comma.ai's opendbc Honda files. The rest are this
 | 0x158 | 10 ms | **D1D2 vehicle speed × 0.01 km/h** ✔. **D5D6 vehicle speed 2** ✔. **D7 odometer, 10 m per step** ✔: 444 steps over 4,452 m. |
 | 0x161 | 10 ms | D1 and D7 are rpm-like. D5/D6 change at standstill and auto-stop. |
 | 0x164 | 10 ms | **D1 bit2 = handbrake** ✔: "Handbrake on" at 751 s, bit set at 751.8 s. D6D7 is speed-like at 0.00936 km/h per bit. |
-| 0x166 | 4 B, 10 ms | D2D3 climbs from 4772 to 8856 over the drive. It is temp-like. |
+| 0x166 | 4 B, 10 ms | From the BECM. D1 bits7–4 flags (const 0x10). D2D3 climbs from 4772 to 8856 over the drive; a BECM limit-function value, not SOC; meaning open. |
 | 0x17C | 10 ms | **D3D4 engine rpm** ✔. **D5 bit0 brake switch** ✔: it matches the HDS brake light 99.6 % and the HDS brake bit 99.7 %. D5 bit7 is gas pressed, consistent with 0x13A. D1, D2 and D6 are always 0. |
 | 0x18E | 3 B, 10 ms | D1 is 0–2. D2 unknown. |
 | 0x191 | 7 B, 10 ms | **D1 bits0–3 = P/R/N/D** ✔: every narrated change matches within 1 s. Bit4 is probably S (D1 = 0x50). Bit5 = L on the HCH2 (Sondair, CR-Z forum); not yet seen on the ZE2. Bit6 means a forward range is selected. D3 bit7 is forward drive. D4D5 is ratio-like. |

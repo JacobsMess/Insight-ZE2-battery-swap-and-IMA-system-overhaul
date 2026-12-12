@@ -1,0 +1,41 @@
+bus,id,dlc,period_ms,direction,start_byte,bits,signal,scale,offset,units,J550_source,confidence,notes
+I-CAN,0x179,8,10,BECM->ECM (+DMCM internal),0-1,int16 BE,"Charge/regen power limit (lower bound, negative)",1 (H) or 10 (X),0,W,0x806AB0<-0x804680,C layout / I meaning / H scale,opposite order to jamiejones85; confirm with log
+I-CAN,0x179,8,10,BECM->ECM (+DMCM internal),2-3,int16 BE,"Discharge/assist power limit (upper bound, forced >= B0-1)",1 (H) or 10 (X),0,W,"0x806AAE<-max(0x804674,B0-1)",C layout / I meaning / H scale,
+I-CAN,0x179,8,10,BECM->ECM,4,bit7,flag 0x806EC3 (ready/permit?),1,0,bool,0x806EC3,C bit / H meaning,
+I-CAN,0x179,8,10,BECM->ECM,4,bit6,flag 0x806E98 (=0x166 B0 bit4),1,0,bool,0x806EED via 0x4DBFC,C bit / H meaning,
+I-CAN,0x179,8,10,BECM->ECM,5,8,BECM state byte,1,0,enum,0x806EC4 (state machine 0x30018),C / H meaning,
+I-CAN,0x179,8,10,BECM->ECM,6,8 flags,b7 EBF b6 EBC b5 0 b4 EBD b3 EBE b2 EC2 b1 EC1 b0 EC0,1,0,bool,0x806EBC..EC2,C bits / H meaning,fault/limit-reason flags?
+I-CAN,0x179,8,10,BECM->ECM,7,b7..b6,"flags 0x8069BE, 0x8069BC",1,0,bool,0x8069BE/BC,C,
+I-CAN,0x179,8,10,BECM->ECM,7,b5..b4,rolling counter 0-3,1,0,,0x806EC5,C,
+I-CAN,0x179,8,10,BECM->ECM,7,b3..b0,Honda checksum,,,,0x4C074,C,
+I-CAN,0x169,8,10,BECM->ECM (+DMCM internal),0-1,int16 BE,unknown power/limit word,?,0,W?,0x806AA8<-0x8046B8,C layout / H meaning,NiMH BECM sends it too
+I-CAN,0x169,8,10,BECM->ECM,2-3,int16 BE,Charge limit #2 (negative),as 0x179,0,W,0x806AAC<-0x804682,C / I,
+I-CAN,0x169,8,10,BECM->ECM,4-5,int16 BE,Discharge limit #2 (>= B2-3),as 0x179,0,W,"0x806AAA<-max(0x804676,B2-3)",C / I,
+I-CAN,0x169,8,10,BECM->ECM,6,b4..b0,flags b4 EB8 b3 EB7 b2 EB9 b1 EBA b0 EB6,1,0,bool,0x806EB6..EBA,C / H,
+I-CAN,0x169,8,10,BECM->ECM,7,b5..b4 / b3..b0,counter / checksum,,,,,C,
+I-CAN,0x231,7,40,BECM->ECM,0,8 flags,b7 ED2 b6 ECF b5 ED5 b4 ECE b3 ED4 b2 ED3 b1 ED0 b0 ED1,1,0,bool,0x806ECE..ED5,C / H,
+I-CAN,0x231,7,40,BECM->ECM,1,b3..b0,state/mode nibble,1,0,enum,0x806ED8,C / H,
+I-CAN,0x231,7,40,BECM->ECM,2-3,uint16 BE,State of charge,0.01,0,%,0x806AB2<-0x808076,C layout / X+I scale,Peter Perkins: 1D4C=75.00%
+I-CAN,0x231,7,40,BECM->ECM,4-5,int16 BE,Pack current? (clamped +-5000),0.1? (H),0,A?,0x806AB4<-0x80454C,C layout / H meaning,
+I-CAN,0x231,7,40,BECM->ECM,6,b5..b4 / b3..b0,counter / checksum,,,,,C,
+I-CAN,0x261,5,40,BECM->ECM,0-1,uint16 BE,unknown (output 1 of 0x27A8C),?,?,?,0x806AB6,C layout / H,unresolved
+I-CAN,0x261,5,40,BECM->ECM,2-3,uint16 BE,unknown (output 2 of 0x27A8C),?,?,?,0x806AB8,C layout / H,unresolved
+I-CAN,0x261,5,40,BECM->ECM,4,b5..b4 / b3..b0,counter / checksum,,,,,C,
+I-CAN,0x307,5,100,BECM->ECM,0,b6..b0,value/100 saturated 0..127 (SOC-type %?),1,0,%?,0x806ABA<-0x8080B0,C arithmetic / H meaning,
+I-CAN,0x307,5,100,BECM->ECM,1,b6..b0,Battery temperature,1,-40,degC,0x806ABE<-0x8046F6 ((x+400)/10),C arithmetic / I meaning,
+I-CAN,0x307,5,100,BECM->ECM,1,b7,flag 0x806EDB,1,0,bool,0x806EDB,C / H,
+I-CAN,0x307,5,100,BECM->ECM,2-3,uint16 BE,State of charge (2nd/display copy),0.01,0,%,0x806ABC<-0x8080B2,C layout / X scale,Peter Perkins
+I-CAN,0x307,5,100,BECM->ECM,4,b5..b4 / b3..b0,counter / checksum,,,,,C,
+F-CAN,0x166,4,10? (H),BECM->PCM,0,b7..b4,"flags E99,E9A,E97,E98",1,0,bool,0x806E97..E9A,C / H,
+F-CAN,0x166,4,10? (H),BECM->PCM,1-2,uint16 BE,battery value from 0x27510 (gauge/limit?),?,?,?,0x806AA6<-0x804684,C layout / H,
+F-CAN,0x166,4,10? (H),BECM->PCM,3,b5..b4 / b3..b0,counter / checksum,,,,,C,
+F-CAN,0x143,4(cal),10? (H),BECM gateway (DMCM data)->PCM,0-2,3x8,DMCM status bytes,,,,0x806E8E..E90,C pass-through / X,
+F-CAN,0x143,4,,BECM gateway,3,b7..b6 / b5..b4 / b3..b0,flags / counter / checksum,,,,0x806E91,C,
+I-CAN,0x111,7,10,BECM gateway (DMCM data)->ECM,0-5,,DMCM torque/speed/status (see jamiejones85),,,,0x806E9C (from DMCM),C pass-through / X content,
+I-CAN,0x141,8,10,BECM gateway (DMCM data)->ECM,0-6,,DMCM data words,,,,,C pass-through / X content,
+I-CAN,0x115,8,10,ECM->BECM (forwarded to DMCM),1-2,int16 BE,IMA torque command (+assist/-regen),0.02,0,Nm,,X (jamiejones85; DMCM side),B0 mode 0x21 active; B5 enable bits
+I-CAN,0x17D,8,10,ECM->BECM (forwarded to DMCM),0-1,uint16 BE,Engine rpm,1,0,rpm,,X,
+I-CAN,0x17D,8,10,ECM->BECM,3,8,Temperature,1,-40,degC,,X,
+I-CAN,0x24F,3,40 (X),ECM->BECM,,,ECM/IMA status,,,,,C registration / layout unknown,
+I-CAN,0x318,7,100 (X),ECM->BECM (forwarded to DMCM),,,ECM status,,,,,C registration / X,
+F-CAN,0x158/0x17C/0x191/0x21E/0x221/0x324,,,car->BECM,,,speed / rpm+pedal / gear / status / ? / temps,,,,,C registration / X meaning,"needed by an OEM BECM, not by an emulator"

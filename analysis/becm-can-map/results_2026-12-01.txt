@@ -1,0 +1,37 @@
+179_B01_range_W                            (-8522, -7000)
+179_B23_range_W                            (8150, 11500)
+batt_power_range_W                         (-6914, 9083)
+power_outside_limits                       0
+closest_to_discharge_W                     633
+closest_to_charge_W                        187
+169_power_vs_shaft_r                       0.988
+169_power_minus_shaft_offset_W             703
+169_chg_eq_179                             0.953
+169_dis_eq_179                             0.919
+169_dis_minus_179_when_diff_W_median       20
+179_B4_values                              [64]
+179_B5_values                              [3]
+179_B6_values                              [7, 15]
+179_B6_bit3_windows_s                      [(97.9, 35.3), (258.7, 24.5), (391.0, 34.1), (564.1, 35.0)]
+169_B6_values                              [4]
+231_B45_range                              (-110, 1396)
+231_B45_median_at_zero_current             449
+231_B45_vs_current_r                       0.291
+231_B0_values                              [48]
+231_B1_values                              [0]
+261_B01_values                             [5000]
+261_B23_values                             [-5000]
+141_max_torque_peak_Nm                     100.0
+307_B0_values                              [50]
+307_B1_bit7_values                         [1]
+307_temp_degC_range                        (13, 18)
+307_soc_eq_231                             True
+periods_ms                                 {'0x179': 10.0, '0x169': 10.0, '0x231': 40.0, '0x261': 40.0, '0x307': 100.0}
+166_period_ms                              10.0
+166_dlc                                    [4]
+166_B0_values                              [16]
+166_B12_range                              (4772, 8856)
+166_B12_steps                              [-46, -23, -8, -5, -4, -3, -2, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+166_B12_vs_soc_pct_r                       0.796
+166_B12_vs_batt_voltage_V_r                0.437
+166_B12_vs_coolant_C_r                     -0.503

@@ -71,6 +71,24 @@ def test_dbc_fuel_cut_and_vcm_flags():
         assert savvy_csv.honda_checksum(fid, data) == data[-1] & 0xF
 
 
+def test_becm_frames_decode():
+    """BECM layouts from analysis/becm-can-map, on real frames logged at can1 630 s / can2."""
+    db = cantools.database.load_file(os.path.join(HERE, "ima_can.dbc"))
+    lim = db.decode_message(0x179, bytes.fromhex("dfdf2cec40030727"))
+    assert lim["ChargeLimit"] == -8225 and lim["DischargeLimit"] == 11500
+    assert lim["Flag_D5b6"] == 1 and lim["BecmState"] == 3 and lim["Flags_D7"] == 7
+    pw = db.decode_message(0x169, bytes.fromhex("fcf6dfdf2cec0422"))
+    assert pw["BatteryPower"] == -778 and pw["ChargeLimitTarget"] == -8225 and pw["DischargeLimitTarget"] == 11500
+    slow = db.decode_message(0x307, bytes.fromhex("32b914b51f"))
+    assert slow["BatteryTemp"] == 17 and slow["Flag_D2b7"] == 1 and slow["SOC"] == 53.01
+    fdb = cantools.database.load_file(os.path.join(HERE, "fcan.dbc"))
+    st = fdb.decode_message(0x166, bytes.fromhex("1013263b"))
+    assert st["Flags_D1"] == 1 and st["BatteryValue"] == 0x1326
+    for fid, hexdata in ((0x179, "dfdf2cec40030727"), (0x169, "fcf6dfdf2cec0422"), (0x307, "32b914b51f"), (0x166, "1013263b")):
+        data = bytes.fromhex(hexdata)
+        assert savvy_csv.honda_checksum(fid, data) == data[-1] & 0xF
+
+
 def test_fcan_dbc_gear_and_speed():
     db = cantools.database.load_file(os.path.join(HERE, "fcan.dbc"))
     assert db.decode_message(0x191, bytes([0x02, 0, 0x01, 0xA1, 0xA1, 0, 0x00]), decode_choices=False)["SelectedR"] == 1

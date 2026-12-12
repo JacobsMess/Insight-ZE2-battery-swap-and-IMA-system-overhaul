@@ -35,6 +35,7 @@ stays as the reference design and fallback, and option C as the route to more vo
 | Folder | Contents |
 |---|---|
 | [`analysis/drive-logs-2026-12-01`](analysis/drive-logs-2026-12-01) | IMA-CAN and F-CAN drive logs synced to HDS video and narration; every ID decoded, DBC files for SavvyCAN; the 7 IMA-CAN frames the MCM sends |
+| [`analysis/becm-can-map`](analysis/becm-can-map) | Contributed BECM (J550) per-byte CAN map, checked against the 1 Dec logs: `0x179` = charge then discharge limit at 1 W/LSB, `0x169` targets, `0x261` ±100 Nm, `0x231` B4–5 is not current |
 | [`analysis/pcm-firmware`](analysis/pcm-firmware) | PCM/CVT firmware CAN tables, SOC bands gating EV cruise, EV-exit sequence from raw logs, MITM and MCM-recal assessment |
 | [`analysis/firmware-j-series`](analysis/firmware-j-series) | JDM J-series PCM/CVT/DMCM/BECM firmware: BECM is the I-CAN gateway, `0x179` = BECM power limits, PCM torque clamp, EV rpm floor, CVT clamp torque; Peter Perkins' IMAC&C and HCH2 cross-check |
 | [`analysis/ima-firmware`](analysis/ima-firmware) | firmware comparisons and target Program IDs, measured assist envelope, electric-cruise findings and stock-MCM pack integration |
