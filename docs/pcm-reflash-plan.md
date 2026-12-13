@@ -13,6 +13,8 @@ Goal: motor torque first, engine tops up. The PCM already gives the motor its sh
 
 It's work in progress and comes with no warranty. It also has a "Read ROM" function, but only after a 0x27 0x41 unlock with ECU-specific keys, and the RBJ PCM isn't confirmed for that.
 
+**Commercial alternative:** Honda Tuning Suite (HTS) has definitions for 34 RBJ PCM versions and a supported J2534 write path with recovery. See [hts-guide.md](hts-guide.md).
+
 So we don't need to write a flasher from scratch. Our side is building a correct modified RWD, which is the part only we can do, plus read-only identification and backup. See §6 for a self-written write path if we ever want one.
 
 ## 2. What the firmware work tells us about flashing
@@ -45,9 +47,9 @@ All of these are checked against the stock files; `tools/pcm-flash` rebuilds the
 The hands-on version, with the calibration editor, `preflight.py` safeguards and the recovery steps, is [pcm-flash-guide.md](pcm-flash-guide.md).
 
 **Kit**
-- Tactrix OpenPort 2.0. Buy a genuine one: cheap clones drop out mid-flash.
+- J2534 adapter: J's green Mongoose Pro clone (works with HDS) on a borrowed Windows PC, proven on the bench first ([pcm-flash-guide.md](pcm-flash-guide.md)). A genuine Tactrix OpenPort 2.0 is the safer option if budget allows: clones can drop out mid-flash.
 - Windows laptop with HondaReflashTool.
-- A CAN adapter for `pcm_diag.py`: a CANable (slcan/gs_usb) or the OpenPort under Linux/socketcan.
+- For `pcm_diag.py` on Linux: the logger board in diag mode (`--interface board`), see [linux-obd.md](linux-obd.md).
 - Bench PSU, 13.5 V, at least 5 A.
 - Bench harness: +B, IG1, ground, F-CAN H/L, and whatever the J2534 drives on DLC pin 12 (it sets programming voltage there), all wired to the PCM pins those DLC pins reach in the car. **Pinout still to be taken from the ZE2 PCM connector diagram.**
 

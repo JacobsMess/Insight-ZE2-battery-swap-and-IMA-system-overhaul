@@ -19,6 +19,7 @@ It also covers Peter Perkins' CR-Z forum material, which includes the IMAC&C sou
 | [peter-perkins-imacc.md](peter-perkins-imacc.md) | What IMAC&C does byte by byte, reported results, OBDIIC&C, the checksum, cross-check against our ZE2 decode |
 | **[ima-control-overview.md](ima-control-overview.md)** | **Start here:** the complete EV and assist/regen picture, and the levers for MITM, BECM replacement, Open-sight and PCM reflash |
 | [ev-full.md](ev-full.md), [ev-permits.md](ev-permits.md) | EV state machine, every permit, pedal exit, log validation |
+| [ev-cruise-slider.md](ev-cruise-slider.md) | Slider-driven EV cruise with the pedal at rest: coast fuel-cut limits, no PCM torque-mismatch DTC, CVT coast ratio, `0x115` substitution plan |
 | [pcm-maps.md](pcm-maps.md) | PCM torque modes, demand chain, assist/regen maps and limits |
 | [mcm-limits.md](mcm-limits.md) | DMCM `0x141` chain (car matches J040), `0x261` from the BECM, current clamps |
 | `scripts/` | Disassemblers (SH, V850, M32R subsets) and table and xref tools used above |

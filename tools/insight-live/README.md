@@ -1,7 +1,9 @@
 # Insight Live
 
 Desktop GUI (Python, Qt) for the [Insight CAN logger board](../insight-can-logger) (ESP32VWMITM v1.1). It connects over
-the board's Wi-Fi hotspot or its USB port. SavvyCAN keeps working alongside it: the GUI uses its own port (2323),
+the board's Wi-Fi hotspot or its USB port, or **straight to an OBD cable** (OpenPort 2.0 via J2534, CANable,
+SocketCAN; Linux included): see [docs/linux-obd.md](../../docs/linux-obd.md). With a cable it works like the board
+in diag mode (F-CAN live data, diagnostics, logging, gauges), under the same read-only rule. SavvyCAN keeps working alongside it: the GUI uses its own port (2323),
 and SavvyCAN still uses GVRET on port 23.
 
 | Tab | What it does | Wiring it needs |
@@ -10,6 +12,7 @@ and SavvyCAN still uses GVRET on port 23.
 | Gauges | Nine big-number gauges with bars, each picking any decoded signal or logged PID (SOC, motor torque, request, pack power and voltage, discharge limit, speed, rpm, EV/cylinder-idle by default); choices are remembered | As Live data |
 | Diagnostics | OBD-II PIDs, DTCs (stored, pending, permanent), mode 09 IDs; UDS 0x22 identifiers (F190 VIN, F181 calibration ID and others) and 0x19 DTCs on the PCM (11, and 10 as the CR-Z address), CVT (1D) and IMA (03, 04); **Discover modules**: TesterPresent to the functional 18DB33F1 and then to each 18DA00–3FF1, listing every address that answers with its F181; the HDS IMA data list (SOC, pack V and A, torque target and actual, MCM max/min torque); clear DTCs after a confirm | Backprobe, board in diag mode |
 | Calibration editor | Opens a stock PCM RWD of **any 1 MB J-series version** (J510–J680, 3050/3060, 3150/3160) and lays out the 26 labelled tables from `analysis/firmware-j-series`: EV power budgets 1BE6C/1BE80, SOC bands, EV permits, assist and regen power caps, torque and battery caps, SOC factors, cruise-assist and regen maps, auto-stop SOC permit, with axes and units. Edit values and axes (axes must stay in order), diff against stock (orange cells, "Changes from stock" list), undo/redo, revert, **Load patch set** (presets in `tools/pcm-flash/patches/`), and **Export patched RWD** through `patch_rwd.py` (exact stock match, balance byte, rebuild, re-decrypt check) with the `.json` patch set alongside. Flash it with HondaReflashTool: [docs/pcm-flash-guide.md](../../docs/pcm-flash-guide.md) | None (offline) |
+| Flash and recover | PCM only. **Flash...** runs every `preflight.py` check (file sums, SHA-verified stock backup of the same version, calibration-area-only diff, PCM F181 match, 12.5–14.8 V) and only on GO disconnects from the board, puts the file path on the clipboard and starts HondaReflashTool. **Recover...** does the same with the stock backup for the PCM's calibration ID. **Read from PCM** fills in F181 and PID 0x42 volts. We never unlock or write the PCM ourselves: [docs/pcm-flash-guide.md](../../docs/pcm-flash-guide.md) §4a, §5 | Diag mode for Read from PCM; OpenPort on the DLC for the write |
 | Mode and overrides | Board mode, and the board's own overrides: SOC remap (0x231/0x307), 0x141 limit rewrite, 0x115 assist request gain. **F12 or the red button turns every override off at once** | Inline (IMA-CAN cut), see below |
 
 <p align="center">
@@ -36,6 +39,7 @@ J610–J650) differ in a few EV-permit words, which stay unavailable there.
     pip install -r requirements.txt
     python -m insight_live                  # Wi-Fi: join InsightCAN, host 192.168.4.1; or pick USB and the port
     python -m insight_live --sim            # try it without the car (built-in simulated board)
+    python -m insight_live --obd j2534      # OBD cable: OpenPort 2.0 (or slcan:/dev/ttyACM0, socketcan:can0)
     python -m insight_live --rwd /path/37805-RBJ-J540-M1.rwd.gz     # opens the calibration editor
 
 The board needs the logger firmware from this branch (`tools/insight-can-logger`, control protocol 1). USB runs at
@@ -82,7 +86,9 @@ itself is stored, because the board must forward from power-up when it's wired i
 | `insight_live/diag.py` | ISO-TP client, OBD-II and UDS reads, HDS IMA data list decode |
 | `insight_live/calib.py` | RWD read-only loader, descriptor decode, the table catalog, relocation onto other versions |
 | `insight_live/editor.py` | edit session: cell writes, undo/redo, diff, patch-set import/export through `tools/pcm-flash` |
+| `insight_live/flasher.py` | Flash/Recover plans (preflight gate, stock-backup lookup), F181 + volts read, HondaReflashTool launch |
 | `insight_live/datalog.py` | CSV logger and PCM PID poller |
+| `insight_live/obd.py` | direct OBD-cable link (same commands as the board) and the read-only transmit guard |
 | `insight_live/overrides.py` | override settings, and the Python copy of the board's rewrite rules |
 | `insight_live/sim.py` | simulated board (same protocol) |
 | `insight_live/app.py` | the Qt window |

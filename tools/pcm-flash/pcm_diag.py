@@ -11,6 +11,7 @@ Nothing here writes to the PCM. Commands:
             bootloader below 0x8000 is never written by an RWD flash.
 
     python pcm_diag.py --interface slcan --channel /dev/ttyACM0 ident
+    python pcm_diag.py --interface j2534 ident          # OpenPort 2.0 on Linux (canbus.py)
     python pcm_diag.py --interface socketcan --channel can0 backup --rwd-dir ~/rwd
 """
 from __future__ import annotations
@@ -26,6 +27,7 @@ from pathlib import Path
 import can
 import isotp
 
+import canbus
 import honda_rwd
 
 TESTER = 0xF1
@@ -102,8 +104,8 @@ def find_rwd(cal_id: str, rwd_dir: Path) -> Path:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--interface", default="socketcan")
-    ap.add_argument("--channel", default="can0")
+    ap.add_argument("--interface", default="socketcan", help="board, j2534, slcan, socketcan, gs_usb (see canbus.py)")
+    ap.add_argument("--channel", help="port / interface / J2534 library path; default per interface")
     ap.add_argument("--bitrate", type=int, default=500_000)
     ap.add_argument("--addr", type=lambda s: int(s, 0), default=0x11, help="0x11 PCM, 0x1D CVT")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -115,7 +117,7 @@ def main(argv=None) -> int:
     b.add_argument("--out", type=Path, default=Path("backups"))
     a = ap.parse_args(argv)
 
-    with can.Bus(interface=a.interface, channel=a.channel, bitrate=a.bitrate) as bus:
+    with canbus.open_bus(f"{a.interface}:{a.channel or ''}", a.bitrate) as bus:
         if a.cmd == "volts":
             print(f"{obd_volts(bus):.2f} V")
             return 0
