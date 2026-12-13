@@ -8,7 +8,7 @@ This is the step-by-step for writing a calibration made in the Insight Live **Ca
 
 | HTS feature | Here |
 |---|---|
-| Labelled tables per ROM version ("definitions") | Insight Live → **Calibration editor**. 22 labelled IMA tables (EV budget main/alternate, SOC bands, assist/regen caps, torque cap, battery caps, cruise-assist maps). Opens any 1 MB J-series version (J510–J680, 3050/3060, 3150/3160) by locating each table in that version from the 3150 reference; a table whose values differ in that version is shown greyed out, never guessed |
+| Labelled tables per ROM version ("definitions") | Insight Live → **Calibration editor**. 26 labelled IMA tables (EV budget main/alternate, SOC bands, assist/regen caps, torque cap, battery caps, cruise-assist maps, auto-stop SOC permit). Opens any 1 MB J-series version (J510–J680, 3050/3060, 3150/3160) by locating each table in that version from the 3150 reference; a table whose values differ in that version is shown greyed out, never guessed |
 | Edit values and axes, compare with stock, undo | Same tab: double-click to edit; changed cells turn orange with the stock value in the tooltip; "Changes from stock" lists every cell; Undo/Redo (Ctrl+Z / Ctrl+Y), Revert all. Values above stock limits are flagged as needing Open-sight |
 | Checksum and build | **Export patched RWD** runs `patch_rwd.py`: stock-value exact match, calibration area only, 0x8400 balance byte, rebuild, re-decrypt and compare. A `.json` patch set is saved alongside |
 | Load a map / share a tune | **Load patch set** (the presets in `tools/pcm-flash/patches/` or any exported `.json`), relocated to your version automatically |
