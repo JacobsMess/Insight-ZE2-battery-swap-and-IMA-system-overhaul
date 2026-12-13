@@ -3,6 +3,7 @@
 #include <string.h>
 #include "config.h"
 #include "diag.h"
+#include "driver/gpio.h"
 #include "driver/twai.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -25,7 +26,7 @@ static volatile bool s_up[2], s_streaming, s_ctrl_streaming;
 static volatile uint32_t s_rate[2];
 static volatile board_mode_t s_mode;
 static volatile uint32_t s_mode_gen;       // bumped on every mode change: both tasks restart their controller
-static volatile uint32_t s_fwd[2], s_fwd_lost[2], s_rewritten, s_tx_diag, s_ctrl_dropped;
+static volatile uint32_t s_fwd[2], s_fwd_lost[2], s_rewritten, s_tx_diag, s_ctrl_dropped, s_link_trips;
 static void (*s_osc_cb)(uint32_t);
 
 static portMUX_TYPE s_cfg_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -64,12 +65,22 @@ static void push(const can_frame_t *f)
 static can_frame_t forward_copy(const can_frame_t *f)
 {
     rewrite_cfg_t c;
+    bool tripped;
     portENTER_CRITICAL(&s_cfg_lock);
+    tripped = rewrite_watchdog(&s_cfg, f->ts_us);   // host silent: everything off, latched until it sends ovr again
     c = s_cfg;
     portEXIT_CRITICAL(&s_cfg_lock);
+    if (tripped) {
+        s_link_trips++;
+        ESP_LOGW(TAG, "host link lost: overrides off");
+    }
     can_frame_t out = *f;
     out.bus = 1 - f->bus;
-    if (rewrite_frame(&c, &s_rw, &out, f->bus == 1, f->ts_us)) {
+    portENTER_CRITICAL(&s_cfg_lock);   // both capture tasks share s_rw
+    s_rw.brake_released = gpio_get_level(PIN_BRAKE_OK) == 0;
+    bool changed = rewrite_frame(&c, &s_rw, &out, f->bus == 1, f->ts_us);
+    portEXIT_CRITICAL(&s_cfg_lock);
+    if (changed) {
         s_rewritten++;
         to_ctrl(&out, 'w');
     }
@@ -350,6 +361,9 @@ QueueHandle_t capture_start(uint32_t bitrate0, uint32_t bitrate1, board_mode_t m
     s_fwd_q = xQueueCreate(FWD_QUEUE_LEN, sizeof(can_frame_t));
     *ctrl_q = s_ctrl_q;
     rewrite_defaults(&s_cfg);
+    gpio_config_t brake = {.pin_bit_mask = 1ULL << PIN_BRAKE_OK, .mode = GPIO_MODE_INPUT,
+                           .pull_up_en = GPIO_PULLUP_ENABLE};
+    gpio_config(&brake);
     s_osc_hz = s_osc[0];
     for (size_t i = 0; i < NUM_OSC; i++) {
         if (mcp_osc_hz && s_osc[i] == mcp_osc_hz) {
@@ -404,6 +418,21 @@ void capture_set_cfg(const rewrite_cfg_t *c)
 {
     portENTER_CRITICAL(&s_cfg_lock);
     s_cfg = *c;
+    portEXIT_CRITICAL(&s_cfg_lock);
+}
+
+void capture_get_state(rewrite_state_t *s)
+{
+    portENTER_CRITICAL(&s_cfg_lock);
+    *s = s_rw;
+    portEXIT_CRITICAL(&s_cfg_lock);
+    s->brake_released = gpio_get_level(PIN_BRAKE_OK) == 0;   // live, even with no 0x115 flowing
+}
+
+void capture_keepalive(uint32_t now_us)
+{
+    portENTER_CRITICAL(&s_cfg_lock);
+    s_cfg.host_us = now_us;
     portEXIT_CRITICAL(&s_cfg_lock);
 }
 

@@ -86,7 +86,8 @@ static void hk_stats(ctrl_stats_t *o)
     o->dropped = s.ctrl_dropped + s.fwd_lost[0] + s.fwd_lost[1];
 }
 
-static const ctrl_hooks_t HOOKS = {hk_get_mode, hk_set_mode, capture_get_cfg, capture_set_cfg, hk_tx, hk_stats};
+static const ctrl_hooks_t HOOKS = {hk_get_mode,      hk_set_mode, capture_get_cfg,   capture_set_cfg,
+                                   hk_tx,            hk_stats,    capture_get_state, capture_keepalive};
 
 // ---- output ----
 

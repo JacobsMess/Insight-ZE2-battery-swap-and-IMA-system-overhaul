@@ -55,6 +55,8 @@ board_mode_t capture_get_mode(void);
 
 void capture_get_cfg(rewrite_cfg_t *c);
 void capture_set_cfg(const rewrite_cfg_t *c);
+void capture_get_state(rewrite_state_t *s);   // snapshot for the GUI ("hb")
+void capture_keepalive(uint32_t now_us);      // host keep-alive: refreshes the link watchdog
 
 // Diag mode: send a frame on bus 0. 0 = queued.
 int capture_tx(const can_frame_t *f);

@@ -12,11 +12,13 @@ import socketserver
 import threading
 import time
 
-from .overrides import Overrides, Rewriter, with_checksum
+from .overrides import STATE_NAMES, WHY, Overrides, Rewriter, with_checksum
 
-PERIODS_MS = {0x111: 10, 0x115: 10, 0x141: 10, 0x169: 10, 0x179: 10, 0x231: 40, 0x261: 40, 0x307: 100,
-              0x158: 10, 0x17C: 10, 0x1CF: 20}
+PERIODS_MS = {0x111: 10, 0x115: 10, 0x12F: 10, 0x13D: 10, 0x141: 10, 0x169: 10, 0x173: 10, 0x179: 10, 0x17D: 10,
+              0x231: 40, 0x261: 40, 0x307: 100, 0x158: 10, 0x17C: 10, 0x1CF: 20}
 FCAN = {0x158, 0x17C, 0x1CF}
+PCM_SIDE = {0x115, 0x12F, 0x13D, 0x173, 0x17D}   # inline: these arrive on bus 0, everything else from the MCM
+LINK_TIMEOUT_S = 1.5
 
 VIN = b"ZE2-1212520SIM0001"
 IMA_03 = bytes([0x62]) + bytes(190)
@@ -45,16 +47,24 @@ class SimBoard:
         self.sessions: list["_Session"] = []
         self.sent: list[tuple[int, bytes]] = []   # diag frames the GUI transmitted
         self.stats = {"rx0": 0, "rx1": 0, "rw": 0, "txd": 0}
+        self.brake_released = True              # the opto input; tests flip it
+        self.coast: bool | None = None          # None = cycle; tests pin it
+        self.host_t = 0.0                       # last keep-alive, monotonic seconds
+        self.dids = {0x03: {0x2012: None, 0x2001: bytes([0x12, 0x34]), 0x2600: b"SIM-BECM"},
+                     0x04: {0x2112: None, 0x2700: bytes([1, 2, 3])}}   # DIDs that answer (None = built live)
 
     # -- traffic --
     def now_us(self) -> int:
         return int((time.monotonic() - self.t0) * 1e6) & 0xFFFFFFFF
 
     def car(self, t: float) -> dict:
+        """Cruise, then a 20 s foot-off coast in every 30 s (fuel cut, all-cylinder idle, light regen)."""
         soc = 5500 + int(1500 * math.sin(t / 20))
-        rpm = 1500 + int(800 * math.sin(t / 3))
-        req = int(1500 * math.sin(t / 2))
-        return {"soc": soc, "rpm": rpm, "req": req, "max": 4000 - rpm // 2, "volts": 140.0, "speed": 60.0}
+        coast = (t % 30) >= 10 if self.coast is None else self.coast
+        rpm = 1200 if coast else 1500 + int(800 * math.sin(t / 3))
+        req = -800 if coast else int(1500 * math.sin(t / 2))
+        return {"soc": soc, "rpm": rpm, "req": req, "max": 4000 - rpm // 2, "volts": 140.0, "speed": 60.0,
+                "coast": coast, "pedal": 24 if coast else 60, "dis": 9000 if soc > 3000 else 0}
 
     def build(self, can_id: int, c: dict) -> bytes:
         cnt = (self.counter & 3) << 4
@@ -68,7 +78,15 @@ class SimBoard:
         elif can_id == 0x169:
             d = (c["req"] * 2).to_bytes(2, "big", signed=True) + bytes([0xE4, 0x0C, 0x27, 0x10, 4, cnt])
         elif can_id == 0x179:
-            d = bytes([0xE4, 0x0C, 0x27, 0x10, 0x40, 0x03, 0x07, cnt])
+            d = bytes([0xDE, 0xB6]) + c["dis"].to_bytes(2, "big", signed=True) + bytes([0x40, 0x03, 0x07, cnt])
+        elif can_id == 0x12F:
+            d = bytes([0, 0xF5, 0x02, 0x55, 0, 0, c["pedal"], cnt])
+        elif can_id == 0x13D:
+            d = bytes([0, 0, 0x4E, 0x20, 1 << 5, 0, 0, cnt])          # D
+        elif can_id == 0x173:
+            d = bytes([0x04, 0x80 if c["coast"] else 0, 0xEE, 0, 0, 0, 0, cnt])
+        elif can_id == 0x17D:
+            d = c["rpm"].to_bytes(2, "big") + bytes([1 if c["coast"] else 0, 0x75, 0xEE, 0, 0, cnt])
         elif can_id == 0x231:
             d = bytes([0x30, 0]) + c["soc"].to_bytes(2, "big") + bytes([0, 0x80, cnt])
         elif can_id == 0x261:
@@ -98,13 +116,17 @@ class SimBoard:
                 if self.mode == "inline":
                     if can_id in FCAN:
                         continue     # inline wiring has no F-CAN
-                    bus = 0 if can_id == 0x115 else 1
+                    bus = 0 if can_id in PCM_SIDE else 1
                 else:
                     bus = 0 if can_id in FCAN else 1
                 self.emit(bus, can_id, data, "r")
                 if self.mode == "inline":
                     with self.lock:
-                        out, changed = self.rw.apply(self.ovr, can_id, data, bus == 1, self.now_us())
+                        if (self.ovr.on or self.ovr.evc_on) and time.monotonic() - self.host_t > LINK_TIMEOUT_S:
+                            self.ovr = self.ovr.replace(on=False, evc_on=False)   # link watchdog, as the board
+                        host_us = int((self.host_t - self.t0) * 1e6) & 0xFFFFFFFF
+                        out, changed = self.rw.apply(self.ovr, can_id, data, bus == 1, self.now_us(),
+                                                     brake_released=self.brake_released, host_us=host_us)
                     if changed:
                         self.stats["rw"] += 1
                         self.emit(1 - bus, can_id, out, "w")
@@ -155,6 +177,13 @@ class SimBoard:
             p[29:31] = (c["max"] * 2).to_bytes(2, "big")
             p[50:52] = c["rpm"].to_bytes(2, "big")
             return rx_id, bytes(p)
+        if sid == 0x22 and len(payload) == 3 and (rx_id & 0xFF) in self.dids:
+            did = int.from_bytes(payload[1:3], "big")
+            known = self.dids[rx_id & 0xFF]
+            if did not in known:
+                return rx_id, bytes([0x7F, 0x22, 0x31])
+            v = known[did]
+            return rx_id, b"\x62" + payload[1:3] + (v if v is not None else bytes([c["soc"] // 100, 0]))
         if sid == 0x19:
             return rx_id, bytes([0x59, 0x02, 0xFF, 0x0A, 0x7F, 0x00, 0x08])
         return rx_id, bytes([0x7F, sid, 0x11])
@@ -195,37 +224,49 @@ class _Session(socketserver.StreamRequestHandler):
     def cmd(self, line: str) -> str:
         b, a = self.board, line.split()
         if a[0] == "hello":
-            return f"ok insight-can-logger proto=1 mode={b.mode} sim=1"
+            return f"ok insight-can-logger proto=2 mode={b.mode} sim=1"
         if a[0] == "mode":
             if len(a) == 2:
                 if a[1] not in ("tap", "diag", "inline"):
                     return "err mode is tap, diag or inline"
                 if a[1] != "inline":
-                    b.ovr.on = False
+                    b.ovr = b.ovr.replace(on=False)
                 b.mode = a[1]
             return f"ok mode={b.mode}"
         if a[0] in ("ovr", "off"):
             with b.lock:
-                o = Overrides(**vars(b.ovr))
+                o = b.ovr.replace()
                 if a[0] == "off":
-                    o.on = False
+                    o.on = o.evc_on = False
                 for kv in a[1:]:
                     k, _, v = kv.partition("=")
                     vals = [int(x) for x in v.split(",")]
                     if k == "on":
                         o.on = bool(vals[0])
                     elif k == "soc":
-                        o.soc_on, o.soc_in_lo, o.soc_in_hi, o.soc_out_lo, o.soc_out_hi = bool(vals[0]), *vals[1:]
+                        o.soc_on, o.soc_in_lo, o.soc_out_lo, o.soc_knee, o.soc_slew = bool(vals[0]), *vals[1:]
                     elif k == "lim":
                         o.lim_on, o.lim_max, o.lim_min = bool(vals[0]), *vals[1:]
                     elif k == "req":
                         o.req_on, o.req_gain = bool(vals[0]), vals[1]
+                    elif k == "evc":
+                        o.evc_on, o.evc_target, o.evc_cap, o.evc_soc_floor = bool(vals[0]), *vals[1:]
                     else:
                         return "err unknown key"
                 if o.check():
                     return f"err {o.check()}"
+                if len(a) > 1:
+                    b.host_t = time.monotonic()
                 b.ovr = o
             return "ok " + o.command()
+        if a[0] == "hb":
+            with b.lock:
+                b.host_t = time.monotonic()
+                r = b.rw
+                out = r.out if r.state else 0
+                soc = r.soc_rep if r.soc_valid else -1
+                return (f"ok hb ovr={int(b.ovr.on)} evc={STATE_NAMES[r.state]} why={WHY[r.why]} out={out} "
+                        f"brake={int(not b.brake_released)} soc={soc}")
         if a[0] == "sub":
             self.sub = {int(x, 16) for x in a[2:] if x != "*"}
             self.all = "*" in a[2:]

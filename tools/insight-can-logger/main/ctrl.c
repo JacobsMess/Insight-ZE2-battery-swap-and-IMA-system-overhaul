@@ -115,8 +115,9 @@ size_t ctrl_format_frame(const can_frame_t *f, char flag, char *out, size_t n)
 
 static void cfg_str(const rewrite_cfg_t *c, char *out, size_t n)
 {
-    snprintf(out, n, "ok ovr on=%d soc=%d,%u,%u,%u,%u lim=%d,%d,%d req=%d,%u", c->on, c->soc_on, c->soc_in_lo,
-             c->soc_in_hi, c->soc_out_lo, c->soc_out_hi, c->lim_on, c->lim_max, c->lim_min, c->req_on, c->req_gain);
+    snprintf(out, n, "ok ovr on=%d soc=%d,%u,%u,%u,%u lim=%d,%d,%d req=%d,%u evc=%d,%d,%d,%u", c->on, c->soc_on,
+             c->soc_in_lo, c->soc_out_lo, c->soc_knee, c->soc_slew, c->lim_on, c->lim_max, c->lim_min, c->req_on,
+             c->req_gain, c->evc_on, c->evc_target, c->evc_cap, c->evc_soc_floor);
 }
 
 // Parse "a,b,c" into up to n longs; returns count.
@@ -140,7 +141,16 @@ static int parse_list(const char *s, long *v, int n)
 static const char *apply_kv(rewrite_cfg_t *c, const char *tok)
 {
     long v[5];
-    if (!strncmp(tok, "on=", 3)) {
+    if (!strncmp(tok, "evc=", 4)) {
+        if (parse_list(tok + 4, v, 4) != 4) return "evc needs 4 values";
+        if (v[1] < 0 || v[1] > 32767 || v[2] < 0 || v[2] > 32767 || v[3] < 0 || v[3] > RW_SOC_MAX) {
+            return "evc out of range";
+        }
+        c->evc_on = v[0] != 0;
+        c->evc_target = (int16_t)v[1];
+        c->evc_cap = (int16_t)v[2];
+        c->evc_soc_floor = (uint16_t)v[3];
+    } else if (!strncmp(tok, "on=", 3)) {
         if (parse_list(tok + 3, v, 1) != 1) return "bad on";
         c->on = v[0] != 0;
     } else if (!strncmp(tok, "soc=", 4)) {
@@ -149,8 +159,8 @@ static const char *apply_kv(rewrite_cfg_t *c, const char *tok)
             if (v[i] < 0 || v[i] > RW_SOC_MAX) return "soc out of range";
         }
         c->soc_on = v[0] != 0;
-        c->soc_in_lo = (uint16_t)v[1]; c->soc_in_hi = (uint16_t)v[2];
-        c->soc_out_lo = (uint16_t)v[3]; c->soc_out_hi = (uint16_t)v[4];
+        c->soc_in_lo = (uint16_t)v[1]; c->soc_out_lo = (uint16_t)v[2];
+        c->soc_knee = (uint16_t)v[3]; c->soc_slew = (uint16_t)v[4];
     } else if (!strncmp(tok, "lim=", 4)) {
         if (parse_list(tok + 4, v, 3) != 3) return "lim needs 3 values";
         if (v[1] < -32768 || v[1] > 32767 || v[2] < -32768 || v[2] > 32767) return "lim out of range";
@@ -243,6 +253,7 @@ void ctrl_handle(ctrl_session_t *s, const ctrl_hooks_t *h, diag_guard_t *g, cons
         rewrite_cfg_t c;
         h->get_cfg(&c);
         c.on = false;
+        c.evc_on = false;
         h->set_cfg(&c);
         cfg_str(&c, out, out_n);
     } else if (!strcmp(cmd, "ovr")) {
@@ -255,9 +266,19 @@ void ctrl_handle(ctrl_session_t *s, const ctrl_hooks_t *h, diag_guard_t *g, cons
         const char *why = rewrite_check(&c);
         if (why) { snprintf(out, out_n, "err %s", why); return; }
         if (argc > 1) {
+            c.host_us = now_us;   // a settings change is also a keep-alive
             h->set_cfg(&c);
         }
         cfg_str(&c, out, out_n);
+    } else if (!strcmp(cmd, "hb")) {
+        rewrite_cfg_t c;
+        rewrite_state_t st;
+        h->keepalive(now_us);
+        h->get_cfg(&c);
+        h->get_state(&st);
+        snprintf(out, out_n, "ok hb ovr=%d evc=%s why=%s out=%d brake=%d soc=%d", c.on, evc_state_name(st.evc_state),
+                 evc_why_name(st.evc_why), st.evc_state == EVC_IDLE ? 0 : st.evc_out, !st.brake_released,
+                 st.soc_valid ? st.soc_rep : -1);
     } else if (!strcmp(cmd, "sub")) {
         ctrl_sub_t u = {0};
         if (argc >= 2) {

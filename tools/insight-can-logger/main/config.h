@@ -18,6 +18,11 @@
 #define MCP_OSC_CANDIDATES {16000000, 8000000, 20000000}
 #define MCP_SPI_HZ 5000000   // well inside the MCP2515's SPI limit; one frame takes ~30 us to read
 
+// EV cruise slider brake input (inline mode). An opto (e.g. PC817 + 2.2 k from the brake switch's NORMALLY-CLOSED
+// cruise-cancel contact, 12 V when the pedal is up) pulls this pin to GND only while the pedal is released. Pull-up
+// on: an unwired, broken or unpowered input reads high = "braking", so the slider can't engage without it.
+#define PIN_BRAKE_OK 33
+
 // Default bitrates; SavvyCAN can change them per bus from its connection settings (not stored).
 #define BUS0_BITRATE 500000  // F-CAN (MCM A30/A31)
 #define BUS1_BITRATE 500000  // IMA-CAN (MCM A8/A9)

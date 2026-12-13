@@ -200,27 +200,54 @@ static void test_rewrite_off_is_transparent(void)
     CHECK(!rewrite_frame(&c, &st, &g, true, 0) && !memcmp(&f, &g, sizeof f), "master off: byte for byte");
 }
 
+static uint16_t soc_of(const can_frame_t *f) { return (uint16_t)(f->data[2] << 8 | f->data[3]); }
+
+static can_frame_t soc_frame(uint16_t real)
+{
+    uint8_t d[7] = {0x30, 0, (uint8_t)(real >> 8), (uint8_t)real, 0x01, 0x23, 0x20};
+    return mk(0x231, 7, d);
+}
+
 static void test_rewrite_soc(void)
 {
     rewrite_cfg_t c;
     rewrite_defaults(&c);
-    c.on = c.soc_on = true;   // 30-85 % -> 52-72 %
+    c.on = c.soc_on = true;   // (0,0)-(30 %,52 %)-(72 %,72 %), identity above
+    c.soc_slew = 0;
     rewrite_state_t st = {0};
-    struct { uint16_t real, want; } v[] = {{1000, 5200}, {3000, 5200}, {5750, 6200}, {8500, 7200}, {9900, 7200}};
+    struct { uint16_t real, want; } v[] = {{0, 0}, {1500, 2600}, {3000, 5200}, {5100, 6200}, {7200, 7200},
+                                           {8000, 8000}, {9900, 9900}};
     for (size_t i = 0; i < sizeof v / sizeof v[0]; i++) {
-        uint8_t d[7] = {0x30, 0, (uint8_t)(v[i].real >> 8), (uint8_t)v[i].real, 0x01, 0x23, 0x20};
-        can_frame_t f = mk(0x231, 7, d);
+        can_frame_t f = soc_frame(v[i].real);
         rewrite_frame(&c, &st, &f, true, 0);
-        CHECK((f.data[2] << 8 | f.data[3]) == v[i].want, "soc mapped");
+        CHECK(soc_of(&f) == v[i].want, "soc mapped, top passes through");
         CHECK((f.data[6] & 0x30) == 0x20, "counter kept");
         CHECK((f.data[6] & 0xF) == honda_checksum(0x231, f.data, 7), "checksum fixed");
         CHECK(f.data[4] == 0x01 && f.data[5] == 0x23, "other bytes kept");
     }
     can_frame_t g = mk(0x307, 5, (const uint8_t[]){0, 0xB5, 0x0B, 0xB8, 0x10});
     rewrite_frame(&c, &st, &g, true, 0);
-    CHECK((g.data[2] << 8 | g.data[3]) == 5200, "0x307 copy mapped too");
-    can_frame_t wrong_dir = mk(0x231, 7, (const uint8_t[]){0x30, 0, 0x0B, 0xB8, 0, 0, 0x10});
+    CHECK(soc_of(&g) == 5200, "0x307 copy mapped too");
+    can_frame_t wrong_dir = soc_frame(3000);
     CHECK(!rewrite_frame(&c, &st, &wrong_dir, false, 0), "PCM-side 0x231 untouched");
+    can_frame_t bad = soc_frame(12000);
+    CHECK(!rewrite_frame(&c, &st, &bad, true, 0), "implausible SOC passes through");
+
+    // slew: 0.5 %/s from the truth, no step when switched on
+    rewrite_defaults(&c);
+    c.on = c.soc_on = true;
+    rewrite_state_t sl = {0};
+    can_frame_t f = soc_frame(3000);
+    rewrite_frame(&c, &sl, &f, true, 1000000);
+    CHECK(soc_of(&f) == 3000, "first frame = real value");
+    f = soc_frame(3000);
+    rewrite_frame(&c, &sl, &f, true, 3000000);
+    CHECK(soc_of(&f) == 3100, "2 s later: +1.00 %");
+    for (uint32_t t = 3040000; t < 60000000; t += 40000) {
+        f = soc_frame(3000);
+        rewrite_frame(&c, &sl, &f, true, t);
+    }
+    CHECK(soc_of(&f) == 5200, "settles on the mapped value");
 }
 
 static void test_rewrite_limits_and_request(void)
@@ -268,8 +295,225 @@ static void test_rewrite_check(void)
     c.req_gain = 400;
     CHECK(rewrite_check(&c) != NULL, "gain above 1.30 refused");
     rewrite_defaults(&c);
-    c.soc_in_lo = c.soc_in_hi;
+    c.soc_in_lo = c.soc_knee;
     CHECK(rewrite_check(&c) != NULL, "empty soc input range refused");
+    rewrite_defaults(&c);
+    c.soc_knee = 8000;
+    CHECK(rewrite_check(&c) != NULL, "knee above 75 % refused: top of range must stay stock");
+    rewrite_defaults(&c);
+    c.soc_out_lo = 2000;
+    CHECK(rewrite_check(&c) != NULL, "lowering SOC refused");
+    rewrite_defaults(&c);
+    c.evc_target = 2500;
+    CHECK(rewrite_check(&c) != NULL, "slider above cap refused");
+    c.evc_cap = 6000;
+    CHECK(rewrite_check(&c) != NULL, "cap above 100 Nm refused");
+}
+
+
+// ---- EV cruise slider ----
+
+typedef struct {
+    rewrite_cfg_t c;
+    rewrite_state_t s;
+    uint32_t t;
+    bool cut, idle, warn, gui_dead;
+    uint8_t pedal, gear, mcm_flags;
+    uint16_t soc;
+    int16_t dis, mcm_max, pcm_req;
+} car_t;
+
+static void car_init(car_t *k)
+{
+    memset(k, 0, sizeof *k);
+    rewrite_defaults(&k->c);
+    k->c.on = k->c.evc_on = true;
+    k->s.brake_released = true;
+    k->cut = k->idle = true;
+    k->pedal = 24; k->gear = 1; k->mcm_flags = 1; k->soc = 5000; k->dis = 9000; k->mcm_max = 4500;
+    k->pcm_req = -800;   // -16 Nm coast regen
+    k->t = 1000000;
+}
+
+static void rx(car_t *k, can_frame_t f, bool from_mcm) { rewrite_frame(&k->c, &k->s, &f, from_mcm, k->t); }
+
+// one 10 ms cycle of every input, then the PCM's 0x115; returns the request the MCM gets
+static int16_t tick(car_t *k)
+{
+    k->t += 10000;
+    if (!k->gui_dead) {
+        k->c.host_us = k->t;   // GUI alive
+    }
+    rx(k, mk(0x17D, 8, (const uint8_t[]){0x04, 0x60, k->cut, 0x75, 0, 0, 0, 0x10}), false);
+    rx(k, mk(0x173, 8, (const uint8_t[]){(uint8_t)(k->warn ? 0x44 : 0x04), (uint8_t)(k->idle ? 0x80 : 0), 0xEE, 0, 0, 0, 0, 0x10}), false);
+    rx(k, mk(0x12F, 8, (const uint8_t[]){0, 0xF5, 0x02, 0x55, 0, 0, k->pedal, 0x10}), false);
+    rx(k, mk(0x13D, 8, (const uint8_t[]){0, 0, 0x4E, 0x20, (uint8_t)(k->gear << 5), 0, 0, 0x10}), false);
+    rx(k, mk(0x141, 8, (const uint8_t[]){(uint8_t)(k->mcm_max >> 8), (uint8_t)k->mcm_max, 0xEE, 0x6C, 0, 0, k->mcm_flags, 0x10}), true);
+    rx(k, mk(0x179, 8, (const uint8_t[]){0xDE, 0xB6, (uint8_t)(k->dis >> 8), (uint8_t)k->dis, 0x40, 3, 7, 0x10}), true);
+    if ((k->t / 10000) % 4 == 0) {
+        rx(k, soc_frame(k->soc), true);
+    }
+    can_frame_t r = mk(0x115, 8, (const uint8_t[]){0x40, (uint8_t)((uint16_t)k->pcm_req >> 8), (uint8_t)k->pcm_req, 0, 0, 0x41, 0x10, 0x20});
+    can_frame_t before = r;
+    bool changed = rewrite_frame(&k->c, &k->s, &r, false, k->t);
+    if (!changed) {
+        CHECK(!memcmp(&r, &before, sizeof r), "unchanged means byte for byte");
+    } else {
+        CHECK((r.data[7] & 0xF) == honda_checksum(0x115, r.data, 8) && (r.data[7] & 0x30) == 0x20, "sealed");
+        CHECK(r.data[0] == 0x40 && r.data[5] == 0x41, "mode and engine bit never forced");
+    }
+    return (int16_t)(r.data[1] << 8 | r.data[2]);
+}
+
+static void settle(car_t *k, int n) { for (int i = 0; i < n; i++) tick(k); }
+
+static void test_evc_engage_and_ramp(void)
+{
+    car_t k;
+    car_init(&k);
+    k.c.evc_target = 1500;   // slider up before it was ever seen at zero
+    settle(&k, 20);
+    CHECK(k.s.evc_state == EVC_IDLE && k.s.evc_why == WHY_ZERO_FIRST, "must see the slider at zero first");
+    k.c.evc_target = 0;
+    settle(&k, 5);
+    CHECK(k.s.evc_why == WHY_SLIDER, "armed, waiting for the slider");
+    k.c.evc_target = 1500;   // 30 Nm
+    int16_t a = tick(&k);
+    CHECK(k.s.evc_state == EVC_ACTIVE && a == -800, "engages from the PCM's own request");
+    int16_t b = tick(&k);
+    CHECK(b == -790, "ramps in at 20 Nm/s");
+    settle(&k, 300);
+    CHECK(tick(&k) == 1500, "reaches the slider");
+    k.mcm_max = 1000;
+    settle(&k, 20);
+    CHECK(tick(&k) == 1000, "capped by the MCM's own 0x141 max");
+    k.mcm_max = 4500;
+    k.c.evc_cap = 1200;
+    k.c.evc_target = 1200;
+    settle(&k, 100);
+    CHECK(tick(&k) == 1200, "capped by the user cap");
+}
+
+static void engaged(car_t *k)
+{
+    car_init(k);
+    settle(k, 3);
+    k->c.evc_target = 2000;
+    settle(k, 400);
+    CHECK(k->s.evc_state == EVC_ACTIVE && tick(k) == 2000, "engaged at 40 Nm");
+}
+
+static void test_evc_hard_cancels(void)
+{
+    car_t k;
+    engaged(&k);
+    k.s.brake_released = false;
+    CHECK(tick(&k) == -800 && k.s.evc_state == EVC_IDLE && k.s.evc_why == WHY_BRAKE, "brake: pass through at once");
+    k.s.brake_released = true;
+    settle(&k, 10);
+    CHECK(k.s.evc_state == EVC_IDLE && k.s.evc_why == WHY_ZERO_FIRST, "no re-arm until the slider is back at zero");
+    k.c.evc_target = 0;
+    tick(&k);
+    k.c.evc_target = 2000;
+    tick(&k);
+    CHECK(k.s.evc_state == EVC_ACTIVE, "re-armed after zero");
+
+    engaged(&k);
+    k.pedal = 60;
+    CHECK(tick(&k) == -800 && k.s.evc_why == WHY_PEDAL, "pedal: pass through at once");
+    engaged(&k);
+    k.mcm_flags = 3;
+    CHECK(tick(&k) == -800 && k.s.evc_why == WHY_MCM, "MCM flag change: pass through");
+    engaged(&k);
+    k.c.on = false;
+    CHECK(tick(&k) == -800 && k.s.evc_why == WHY_OFF, "master off (F12): pass through");
+
+    // stale input: stop sending 0x179 (still send the rest by hand)
+    engaged(&k);
+    k.t += 60000;
+    k.c.host_us = k.t;
+    can_frame_t r = mk(0x115, 8, (const uint8_t[]){0x40, 0xFC, 0xE0, 0, 0, 0x41, 0x10, 0x20});
+    CHECK(!rewrite_frame(&k.c, &k.s, &r, false, k.t) && k.s.evc_why == WHY_STALE, "stale inputs: pass through");
+    // mode change (auto-stop) never substituted
+    engaged(&k);
+    r = mk(0x115, 8, (const uint8_t[]){0x23, 0x00, 0x00, 0, 0, 0x41, 0x10, 0x20});
+    k.t += 10000;
+    CHECK(!rewrite_frame(&k.c, &k.s, &r, false, k.t) && k.s.evc_why == WHY_MODE, "mode != 0x40: pass through");
+}
+
+static void test_evc_soft_cancels(void)
+{
+    car_t k;
+    engaged(&k);
+    k.idle = false;   // PCM refuels / speed below its 22 km/h floor
+    int16_t a = tick(&k);
+    CHECK(k.s.evc_state == EVC_RAMPOUT && a == 2000, "cut lost: ramp out starts from the current torque");
+    settle(&k, 14);
+    int16_t mid = tick(&k);
+    CHECK(mid < 2000 && mid > -800, "blending toward the PCM");
+    settle(&k, 15);
+    CHECK(tick(&k) == -800 && k.s.evc_state == EVC_IDLE, "pass-through after 0.3 s");
+
+    engaged(&k);
+    k.warn = true;
+    tick(&k);
+    CHECK(k.s.evc_state == EVC_RAMPOUT && k.s.evc_why == WHY_EXITWARN, "PCM exit warning: pre-ramp");
+    engaged(&k);
+    k.soc = 2900;
+    settle(&k, 4);
+    CHECK(k.s.evc_why == WHY_SOC && k.s.evc_state == EVC_RAMPOUT, "SOC floor");
+    engaged(&k);
+    k.dis = 1800;
+    tick(&k);
+    CHECK(k.s.evc_state == EVC_ACTIVE, "discharge allowance 1800 W: stays (1500 W)");
+    k.dis = 1400;
+    tick(&k);
+    CHECK(k.s.evc_why == WHY_DISLIM, "below 1500 W: ramps out");
+    engaged(&k);
+    k.c.evc_on = false;
+    tick(&k);
+    CHECK(k.s.evc_why == WHY_DISARMED && k.s.evc_state == EVC_RAMPOUT, "disarm: ramp out");
+    // ramp out interrupted by the brake: pass through at once
+    k.s.brake_released = false;
+    CHECK(tick(&k) == -800 && k.s.evc_state == EVC_IDLE, "brake during ramp-out");
+
+    // GUI silent for > 0.5 s: ramp out (frames keep flowing)
+    engaged(&k);
+    k.gui_dead = true;
+    settle(&k, 100);
+    CHECK(k.s.evc_state == EVC_IDLE && k.s.evc_why == WHY_LINK, "GUI link lost: ramped out to pass-through");
+}
+
+static void test_evc_never_engages_outside_cut(void)
+{
+    car_t k;
+    car_init(&k);
+    k.idle = false;
+    settle(&k, 3);
+    k.c.evc_target = 2000;
+    settle(&k, 50);
+    CHECK(k.s.evc_state == EVC_IDLE && k.s.evc_why == WHY_NOCUT, "parked/fuelled: refuses");
+    k.idle = true;
+    k.gear = 4;   // P
+    settle(&k, 5);
+    CHECK(k.s.evc_why == WHY_GEAR, "not in D: refuses");
+    k.gear = 1;
+    k.dis = 1800;
+    settle(&k, 5);
+    CHECK(k.s.evc_why == WHY_DISLIM, "needs 2000 W to enter");
+}
+
+static void test_watchdog(void)
+{
+    rewrite_cfg_t c;
+    rewrite_defaults(&c);
+    c.on = c.soc_on = c.evc_on = true;
+    c.host_us = 1000;
+    CHECK(!rewrite_watchdog(&c, 1000 + RW_LINK_TIMEOUT_US), "within timeout");
+    CHECK(rewrite_watchdog(&c, 1001 + RW_LINK_TIMEOUT_US) && !c.on && !c.evc_on && c.soc_on, "trips: all off");
+    c.host_us = 0xFFFFFF00u;
+    c.on = true;
+    CHECK(!rewrite_watchdog(&c, 0x100), "survives the 71-minute wrap");
 }
 
 // ---- control protocol ----
@@ -285,7 +529,9 @@ static void h_get_cfg(rewrite_cfg_t *c) { *c = t_cfg; }
 static void h_set_cfg(const rewrite_cfg_t *c) { t_cfg = *c; }
 static int h_tx(const can_frame_t *f) { t_last_tx = *f; t_tx_count++; return 0; }
 static void h_stats(ctrl_stats_t *s) { memset(s, 0, sizeof *s); s->rx[0] = 7; }
-static const ctrl_hooks_t H = {h_get_mode, h_set_mode, h_get_cfg, h_set_cfg, h_tx, h_stats};
+static void h_state(rewrite_state_t *s) { memset(s, 0, sizeof *s); s->evc_why = WHY_BRAKE; }
+static void h_keepalive(uint32_t now) { t_cfg.host_us = now; }
+static const ctrl_hooks_t H = {h_get_mode, h_set_mode, h_get_cfg, h_set_cfg, h_tx, h_stats, h_state, h_keepalive};
 
 static const char *cmd(ctrl_session_t *s, diag_guard_t *g, const char *line, uint32_t now)
 {
@@ -301,15 +547,22 @@ static void test_ctrl_commands(void)
     ctrl_session_init(&s);
     rewrite_defaults(&t_cfg);
     t_mode = MODE_TAP;
-    CHECK(!strncmp(cmd(&s, &g, "hello", 0), "ok insight-can-logger proto=1 mode=tap", 38), "hello");
-    CHECK(!strcmp(cmd(&s, &g, "ovr", 0), "ok ovr on=0 soc=0,3000,8500,5200,7200 lim=0,5000,-5000 req=0,256"), "ovr read");
-    CHECK(!strncmp(cmd(&s, &g, "ovr on=1 soc=1,2500,8000,5000,7500", 0), "ok ovr on=1 soc=1,2500,8000,5000,7500", 37),
+    CHECK(!strncmp(cmd(&s, &g, "hello", 0), "ok insight-can-logger proto=2 mode=tap", 38), "hello");
+    CHECK(!strcmp(cmd(&s, &g, "ovr", 0),
+                  "ok ovr on=0 soc=0,3000,5200,7200,50 lim=0,5000,-5000 req=0,256 evc=0,0,2000,3000"), "ovr read");
+    CHECK(!strncmp(cmd(&s, &g, "ovr on=1 soc=1,2500,5000,7000,0", 77), "ok ovr on=1 soc=1,2500,5000,7000,0", 34),
           "ovr write");
-    CHECK(t_cfg.on && t_cfg.soc_on && t_cfg.soc_in_lo == 2500, "applied");
+    CHECK(t_cfg.on && t_cfg.soc_on && t_cfg.soc_in_lo == 2500 && t_cfg.host_us == 77, "applied, keep-alive set");
+    CHECK(!strncmp(cmd(&s, &g, "ovr evc=1,1000,2000,3500", 0), "ok ovr", 6) && t_cfg.evc_on && t_cfg.evc_target == 1000,
+          "slider set");
+    CHECK(!strncmp(cmd(&s, &g, "ovr evc=1,3000,2000,3500", 0), "err", 3), "slider above cap refused");
+    CHECK(!strcmp(cmd(&s, &g, "hb", 99), "ok hb ovr=1 evc=idle why=brake out=0 brake=1 soc=-1") && t_cfg.host_us == 99,
+          "keep-alive and status");
     CHECK(!strncmp(cmd(&s, &g, "ovr lim=1,6000,-5000", 0), "err", 3), "invalid rejected");
     CHECK(t_cfg.lim_on == false, "rejected change not applied");
     CHECK(!strncmp(cmd(&s, &g, "ovr bogus=1", 0), "err unknown key", 15), "unknown key");
-    CHECK(!strncmp(cmd(&s, &g, "off", 0), "ok ovr on=0", 11) && !t_cfg.on && t_cfg.soc_on, "off keeps settings");
+    CHECK(!strncmp(cmd(&s, &g, "off", 0), "ok ovr on=0", 11) && !t_cfg.on && !t_cfg.evc_on && t_cfg.soc_on,
+          "off disarms, keeps settings");
     CHECK(!strcmp(cmd(&s, &g, "mode inline", 0), "ok mode=inline") && t_mode == MODE_INLINE, "mode switch");
     t_osc_ok = false;
     t_mode = MODE_TAP;
@@ -404,6 +657,11 @@ int main(void)
     test_rewrite_soc();
     test_rewrite_limits_and_request();
     test_rewrite_check();
+    test_evc_engage_and_ramp();
+    test_evc_hard_cancels();
+    test_evc_soft_cancels();
+    test_evc_never_engages_outside_cut();
+    test_watchdog();
     test_ctrl_commands();
     test_ctrl_tx_guard();
     test_ctrl_sub_and_format();

@@ -6,9 +6,13 @@
 //   hello                         ok insight-can-logger proto=1 mode=<m>
 //   mode                          ok mode=<m>
 //   mode tap|diag|inline          switch now and keep it across resets (NVS)
-//   ovr                           ok ovr on=0 soc=0,3000,8500,5200,7200 lim=0,5000,-5000 req=0,256
-//   ovr on=1 soc=1,a,b,c,d ...    change any subset; checked as a whole, applied at once
-//   off                           instant off: master switch off, frames pass byte for byte
+//   ovr                           ok ovr on=0 soc=0,3000,5200,7200,50 lim=0,5000,-5000 req=0,256 evc=0,0,2000,3000
+//   ovr on=1 soc=1,a,b,c,d ...    change any subset; checked as a whole, applied at once (also a keep-alive)
+//                                 soc=on,in_lo,out_lo,knee,slew  evc=armed,target,cap,soc_floor (0.02 Nm, 0.01 %)
+//   off                           instant off: master switch and slider off, frames pass byte for byte
+//   hb                            keep-alive (send every 200 ms while anything is on; 1.5 s silence = all off,
+//                                 0.5 s = slider ramps out). ok hb ovr=<0|1> evc=<idle|active|rampout>
+//                                 why=<reason> out=<0.02 Nm> brake=<1 = braking or not wired> soc=<reported|-1>
 //   sub <gap_ms> [* | id ...]     stream these IDs (or all); standard IDs below 0x700 at most once per gap_ms
 //   sub                           stop streaming
 //   tx <bus> <id> <hex data>      diag mode, bus 0 only, OBD/UDS read services only (see diag_tx_allowed)
@@ -21,7 +25,7 @@
 #include "frame.h"
 #include "rewrite.h"
 
-#define CTRL_PROTO 1
+#define CTRL_PROTO 2
 #define CTRL_LINE_MAX 640
 #define CTRL_SUB_MAX 96
 
@@ -39,6 +43,8 @@ typedef struct {
     void (*set_cfg)(const rewrite_cfg_t *c);          // atomic swap
     int (*tx)(const can_frame_t *f);                  // 0 ok, otherwise busy
     void (*get_stats)(ctrl_stats_t *s);
+    void (*get_state)(rewrite_state_t *s);            // copy of the rewrite state, for "hb"
+    void (*keepalive)(uint32_t now_us);               // cfg.host_us = now, atomically
 } ctrl_hooks_t;
 
 typedef struct {
