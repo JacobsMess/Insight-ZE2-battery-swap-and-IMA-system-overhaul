@@ -146,6 +146,12 @@ CATALOG = [
     Entry("Assist / regen maps", "Cruise assist map, 1B2A0", "2d", 0x1B2A0, x="rpm", y="vac", z="nm",
           note="rpm x intake vacuum (4BC0); about 1.5 kW at light load below 1700 rpm, 3 kW otherwise."),
     Entry("Assist / regen maps", "Cruise assist SOC gain, 1B268", "1d", 0x1B268, x="soc", z="gain"),
+    # Alternate pair, chosen at 0x884C2 when flag 781C (same flag as EV budget 1BE80) or a local flag is set.
+    # CR-Z E060 equivalents 0x1B956/0x1BAE6 and 0x1BCBC/0x1BCC6 were raised in FARMERGILES' HTS tune (IMAC&C #790).
+    Entry("Assist / regen maps", "Cruise assist map (alternate), 1B28C", "2d", 0x1B28C, x="rpm", y="vac", z="nm",
+          note="Used instead of 1B2A0 when flag 781C is set. Stock values match 1B2A0; edit both."),
+    Entry("Assist / regen maps", "Cruise assist SOC gain (alternate), 1B25C", "1d", 0x1B25C, x="soc", z="gain",
+          note="Goes with 1B28C. Stock 0 / 0.33 / 0.33 / 0.78 / 1.0 at 40-75 % SOC."),
     Entry("Assist / regen maps", "Coast regen vs speed, 1B644", "1d", 0x1B644, x="kmh", z="W"),
     Entry("Assist / regen maps", "Brake regen vs speed, 1B650", "1d", 0x1B650, x="kmh", z="W"),
     Entry("Assist / regen maps", "Assist ramp gain vs rpm, 19144", "1d", 0x19144, x="rpm", z="ramp"),

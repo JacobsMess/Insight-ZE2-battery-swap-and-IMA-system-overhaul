@@ -52,5 +52,6 @@ def test_real_3150_matches_the_analysis():
     assert calib.read(img, by[0x1824C]).z[0] == [100.0, -100.0]
     assert calib.read(img, by[0x1BCAE]).raw[0] == [2000, 1500]
     assert calib.read(img, by[0x189B8]).z[0] == [38.5] * 10 and calib.read(img, by[0x189C4]).z[0] == [37.0] * 10
+    assert calib.read(img, by[0x1B28C]).raw == calib.read(img, by[0x1B2A0]).raw
     for e in calib.CATALOG:   # every entry decodes in the real image
         calib.read(img, e)
