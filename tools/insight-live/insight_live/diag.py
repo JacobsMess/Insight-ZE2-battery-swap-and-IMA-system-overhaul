@@ -33,7 +33,9 @@ DIAG_RX_IDS = {e.rx for e in ECUS}
 
 
 class DiagError(RuntimeError):
-    pass
+    def __init__(self, msg: str, nrc: int | None = None):
+        super().__init__(msg)
+        self.nrc = nrc      # negative response code, when the module said no
 
 
 class IsoTp:
@@ -75,7 +77,7 @@ class IsoTp:
                     deadline = time.monotonic() + 5.0
                     continue
                 if reply[:1] == b"\x7f":
-                    raise DiagError(f"negative reply {reply.hex(' ')} ({NRC.get(reply[2], 'unknown')})")
+                    raise DiagError(f"negative reply {reply.hex(' ')} ({NRC.get(reply[2], 'unknown')})", reply[2])
                 if reply[0] != payload[0] + 0x40:
                     raise DiagError(f"unexpected reply {reply.hex(' ')}")
                 return reply
@@ -350,3 +352,60 @@ def discover(tp: IsoTp, addrs=range(0x40), probe_timeout: float = 0.15) -> list[
     finally:
         link.set_interest("diag", DIAG_RX_IDS)
     return [(f"18DA{a:02X}F1  {KNOWN_ADDRS.get(a, 'unknown')}", v, "") for a, v in sorted(how.items())]
+
+
+# ---- DID scan and poll (ported from J's MCMreader did_scan.cpp: 0x22 only, no session, no security access) ----
+
+SCAN_MODULES = {"03 IMA battery side (BECM)": 0x03, "04 IMA motor side (DMCM)": 0x04, "11 PCM": 0x11,
+                "10 PCM, CR-Z address": 0x10, "1D CVT": 0x1D}
+NRC_NOT_SUPPORTED = 0x31     # requestOutOfRange: the normal "no such DID", not listed
+SCAN_MAX_TIMEOUTS = 20       # in a row: module asleep or bus problem, stop
+
+
+def _ascii(b: bytes) -> str:
+    return "".join(chr(c) if 0x20 <= c < 0x7F else "." for c in b)
+
+
+def did_scan(tp: IsoTp, addr: int, first: int, last: int, stop=None, progress=None,
+             gap_s: float = 0.0) -> list[tuple[str, str, str]]:
+    """ReadDataByIdentifier for every DID in [first, last]. Rows: (DID, hex, ascii or NRC). DIDs answering 0x31
+    are skipped; other negative replies are listed (0x33 = needs security access, 0x22 = conditions). Stops after
+    20 timeouts in a row, or when stop() is true. progress(did, found) is called every 256 DIDs."""
+    ecu = _ecu_at(addr)
+    rows, timeouts = [], 0
+    for did in range(first, last + 1):
+        if stop and stop():
+            rows.append(("stopped", f"at {did:04X}", ""))
+            break
+        try:
+            r = tp.request(ecu, struct.pack(">BH", 0x22, did))
+            data = r[3:]
+            rows.append((f"{did:04X}", data.hex(" ").upper(), f"{len(data)} B |{_ascii(data)}|"))
+            timeouts = 0
+        except DiagError as e:
+            if e.nrc is not None:
+                timeouts = 0
+                if e.nrc != NRC_NOT_SUPPORTED:
+                    rows.append((f"{did:04X}", f"NRC {e.nrc:02X}", NRC.get(e.nrc, "unknown")))
+            else:
+                timeouts += 1
+                if timeouts >= SCAN_MAX_TIMEOUTS:
+                    rows.append(("stopped", f"{SCAN_MAX_TIMEOUTS} timeouts in a row at {did:04X}",
+                                 "module asleep or bus problem"))
+                    break
+        if progress and (did & 0xFF == 0xFF or did == last):
+            progress(did, sum(1 for r in rows if not r[1].startswith("NRC")))
+        if gap_s:
+            time.sleep(gap_s)
+    return rows
+
+
+def did_poll(tp: IsoTp, addr: int, dids: list[int]) -> dict[int, bytes | None]:
+    """One pass over the DIDs; None where the module didn't give a positive reply."""
+    ecu, out = _ecu_at(addr), {}
+    for did in dids:
+        try:
+            out[did] = tp.request(ecu, struct.pack(">BH", 0x22, did))[3:]
+        except DiagError:
+            out[did] = None
+    return out

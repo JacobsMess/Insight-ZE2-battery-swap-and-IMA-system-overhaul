@@ -53,11 +53,13 @@ def test_inline_overrides_and_instant_off(board):
     link.command("mode inline")
     dec = Decoder(mode="inline")
     link.set_interest("live", dec.ids())
-    o = Overrides(on=True, soc_on=True, soc_in_lo=0, soc_in_hi=10000, soc_out_lo=7800, soc_out_hi=7800)
+    o = Overrides(on=True, soc_on=True, soc_slew=0)
     assert Overrides.parse(link.command(o.command())) == o
     time.sleep(0.4)
-    w = [f for f in frames if f.flag == "w" and f.id == 0x231]
-    assert w and all(int.from_bytes(f.data[2:4], "big") == 7800 for f in w)
+    seq = [f for f in list(frames) if f.id == 0x231]
+    pairs = [(r, w) for r, w in zip(seq, seq[1:]) if r.flag == "r" and w.flag == "w"]   # each copy follows its original
+    w = [w for _, w in pairs]
+    assert w and all(int.from_bytes(w.data[2:4], "big") == o.map_soc(int.from_bytes(r.data[2:4], "big")) for r, w in pairs)
     assert all(f.bus == 0 for f in w)                      # rewritten copies go to the PCM side
     assert not Overrides.parse(link.command("off")).on
     frames.clear()
@@ -124,3 +126,50 @@ def test_diag_requests_pass_the_firmware_guard(board):
             assert d[1] in allowed
         elif pci == 1:
             assert d[2] == 0x22
+
+
+def test_host_silence_turns_overrides_off(board):
+    link, b, _ = board
+    link.command("mode inline")
+    link.command(Overrides(on=True, soc_on=True).command())
+    time.sleep(1.0)
+    link.command("hb")
+    time.sleep(1.0)
+    assert Overrides.parse(link.command("ovr")).on      # keep-alive held it
+    time.sleep(1.8)
+    assert not Overrides.parse(link.command("ovr")).on  # 1.5 s of silence: off, latched
+
+
+def _hb(link) -> dict:
+    return dict(kv.split("=") for kv in link.command("hb").split()[2:])
+
+
+def test_ev_cruise_slider_on_sim(board):
+    link, b, frames = board
+    b.coast = True
+    link.command("mode inline")
+    link.set_interest("live", {0x115})
+    o = Overrides(on=True, evc_on=True, evc_target=0, evc_cap=2000)
+    link.command(o.command())
+    time.sleep(0.2)
+    assert _hb(link)["why"] == "slider"
+    link.command(o.replace(evc_target=1500).command())
+    for _ in range(17):                                  # -16 Nm to +30 Nm at 20 Nm/s
+        time.sleep(0.2)
+        st = _hb(link)
+    assert st["evc"] == "active" and int(st["out"]) == 1500
+    w = [f for f in frames if f.flag == "w" and f.id == 0x115]
+    assert w and w[-1].bus == 1 and int.from_bytes(w[-1].data[1:3], "big", signed=True) == 1500
+    b.brake_released = False
+    time.sleep(0.1)
+    st = _hb(link)
+    assert st["evc"] == "idle" and st["why"] == "brake" and st["brake"] == "1"
+    b.brake_released = True
+    time.sleep(0.1)
+    assert _hb(link)["why"] == "zero_first"             # no re-engage until the slider is back at zero
+    b.coast = False
+    link.command(o.replace(evc_target=0).command())
+    link.command(o.replace(evc_target=1500).command())
+    time.sleep(0.2)
+    st = _hb(link)
+    assert st["evc"] == "idle" and st["why"] in ("pedal", "nocut")   # fuelled cruise: refuses

@@ -36,9 +36,15 @@ class Column:
         return f"b{self.bus} {self.msg}.{self.signal}{u}"
 
 
+def matches(text_filter: str, msg: str, signal: str, can_id: int) -> bool:
+    """Live-view filter: case-insensitive substring of message, signal or hex ID; "a|b" matches either."""
+    alts = [a.strip().lower() for a in text_filter.split("|") if a.strip()]
+    hay = (msg.lower(), signal.lower(), f"{can_id:x}")
+    return not alts or any(a in h for a in alts for h in hay)
+
+
 def columns(dec: Decoder, text_filter: str = "") -> list[Column]:
     """Every decodable signal on both buses in the decoder's mode, optionally filtered like the live view."""
-    f = text_filter.strip().lower()
     out = []
     for bus in sorted(BUS_ROLE[dec.mode]):
         db = dec.db_for(bus)
@@ -46,7 +52,7 @@ def columns(dec: Decoder, text_filter: str = "") -> list[Column]:
             for s in m.signals:
                 if s.name.startswith(SKIP):
                     continue
-                if f and f not in m.name.lower() and f not in s.name.lower() and f not in f"{m.frame_id:x}":
+                if not matches(text_filter, m.name, s.name, m.frame_id):
                     continue
                 out.append(Column(bus, m.frame_id, m.name, s.name, s.unit or ""))
     return out

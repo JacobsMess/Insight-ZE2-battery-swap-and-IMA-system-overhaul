@@ -13,7 +13,10 @@ It also serves the [Insight Live](../insight-live) GUI on a second port, and has
 | **diag** | F-CAN, normal mode: sends the GUI's OBD/UDS read requests | IMA-CAN, listen-only | Current backprobe |
 | **inline** | IMA-CAN, PCM side | IMA-CAN, MCM side | IMA-CAN cut at the MCM; the board forwards every frame both ways and applies the overrides |
 
-The mode is stored and survives a reset (inline must forward from power-up). Overrides are never stored. In diag
+The mode is stored and survives a reset (inline must forward from power-up). Overrides are never stored, and they
+switch themselves off if the GUI's 200 ms keep-alive (`hb`) stops for 1.5 s. The EV cruise slider (0x115
+substitution in a coast) also reads a brake opto on **GPIO33** (low = pedal released; see
+[Insight Live](../insight-live/README.md#brake-input-for-the-ev-cruise-slider)). In diag
 mode the firmware lets through only OBD-II/UDS read services (plus clear-DTC and ISO-TP flow control) to the
 diagnostic IDs; session control, security access, memory and routine services are refused in the firmware itself
 (`diag_tx_allowed()` in `main/ctrl.c`). SavvyCAN's own transmit requests are still discarded in every mode.
@@ -157,5 +160,5 @@ protocol: `make -C test`. Checked to build with ESP-IDF 5.4 (normal and bench bu
 | `main/net.c` | Wi-Fi access point, GVRET TCP server on port 23, discovery beacon on UDP 17222 |
 | `main/ctrl.c` | GUI control protocol: commands, subscriptions, the diagnostic transmit guard (host tested) |
 | `main/ctrl_net.c` | control protocol on TCP port 2323 and on the USB serial console; stored mode and crystal |
-| `main/rewrite.c` | inline overrides: SOC remap, 0x141 limits, 0x115 request gain, Honda checksum (host tested) |
+| `main/rewrite.c` | inline overrides: bottom-only SOC remap with slew, 0x141 limits, 0x115 request gain, EV cruise slider state machine, host link watchdog, Honda checksum (host tested) |
 | `main/main.c` | start-up and the serial counters |
