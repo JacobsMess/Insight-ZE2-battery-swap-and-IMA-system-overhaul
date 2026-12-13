@@ -14,8 +14,8 @@ This is the step-by-step for writing a calibration made in the Insight Live **Ca
 | Load a map / share a tune | **Load patch set** (the presets in `tools/pcm-flash/patches/` or any exported `.json`), relocated to your version automatically |
 | Datalogging | Live data tab → **Start CSV log** (every decoded IMA/F-CAN signal at 1–20 Hz, plus engine PIDs from the PCM in diag mode); **Gauges** tab |
 | DTC read/clear, ECU info | Diagnostics tab (already there) |
-| Flash write | **HondaReflashTool + OpenPort** (this guide). We don't write our own unlock or flashing code |
-| Recovery mode | `preflight.py` safeguards before the flash, the stock backup of the exact version, and the recovery procedure in §5 |
+| Flash write | Insight Live → **Flash and recover** tab → **Flash...**: runs every preflight check, then starts **HondaReflashTool + OpenPort** with the file path on the clipboard (§4a). We don't write our own unlock or flashing code |
+| Recovery mode | **Recover (re-flash stock backup)...** on the same tab: finds the stock backup for the PCM's calibration ID, checks it, and hands it to HondaReflashTool (§5) |
 | Not brought over | VTEC, boost, launch control, fuel/ignition tuning, immobiliser bypass (removes theft protection), full ROM/RAM reads (need security unlock) |
 
 ## 2. Kit
@@ -26,6 +26,13 @@ This is the step-by-step for writing a calibration made in the Insight Live **Ca
 - **13.5 V, ≥5 A bench supply** for the bench PCM; a **battery charger** on the car for the car flash.
 - Bench harness (+B, IG1, ground, F-CAN H/L, DLC pin 12 to the PCM pin it reaches in the car). Pinout still to be taken from the ZE2 PCM connector diagram (open item in the reflash plan).
 - The stock RWD for the PCM's exact version: `insight/rwd-library/HondaCalibFiles_RBJ_and_CRZ_IMA.tar` has every J-series one.
+
+## 2a. Wiring, CAN only
+
+- HRT talks to the PCM over **CAN only**: ISO-TP, 29-bit IDs (18DA11F1 / 18DAF111), 500 kbit/s, on the DLC's **pin 6 (CAN-H) and pin 14 (CAN-L)**. No K-line, no serial TX/RX.
+- **No write-enable pin.** The PCM's own bootloader does the write over CAN, exactly as a dealer flashes it through the DLC without opening the box. The SH7058's FWE/MD pins and its serial port only matter for boot-mode programming, the last resort if the bootloader itself were damaged, and an RWD write never touches the bootloader.
+- Bench PCM: +B (constant 12 V), IG1, grounds, and F-CAN H/L to the OpenPort's pins 6/14. Put a 120 Ω across CAN-H/L at the PCM end if the bench bus has no other node terminating it.
+- **PCM only.** HRT can address only the engine ECU (0x10, 0x11, 0x0E in its platform list). The CVT (0x1D) and the MCM's BECM/DMCM (0x03/0x04) are outside it, and we have no editing tooling for their RWDs. Honda's HDS "J2534 Rewrite" updates those with Honda's own stock files only.
 
 ## 3. How HRT writes our file
 
@@ -57,6 +64,18 @@ HRT's button names change between versions. The steps below say what to do; pick
 
 **Version upgrades are not edits.** If the PCM runs J540 and you want 3150's calibration, that's a Honda update (HDS or HRT with the stock 3150 file); preflight refuses an edited file whose version doesn't match the PCM. The editor edits J540 directly, so you don't need the upgrade.
 
+### 4a. The same steps from Insight Live (Flash and recover tab)
+
+The tab does steps 4–5 for you and points you through 6–7. HRT has no command-line options, so the hand-off is: checks, then start HRT, then paste the path.
+
+1. Fill in once (remembered): the path to HRT's `FlashToolTest.exe`, and the `backups` folder made by `pcm_diag.py backup`. **File to flash** fills in when you export from the Calibration editor.
+2. Board in diag mode → **Read from PCM** fills in the calibration ID (F181) and supply voltage (PID 0x42). Without the board, type the ID from step 1 and a meter reading.
+3. **Flash...** runs `preflight.py`'s five checks and shows them. Any FAIL is NO-GO and nothing starts.
+4. On GO it shows the file and the HRT steps; **OK** disconnects Insight Live from the board (so nothing of ours is on the bus during the write), puts the file's path on the clipboard and starts HRT.
+5. In HRT: Scan for J2534 Devices → Select Adapter → Connect ECU → **Flash Firmware (.bin|.rwd|.gz)** → paste the path (Ctrl+V) in the Open box → Enter. Unplug the logger board/CANable from the DLC before Connect ECU.
+
+Insight Live never sends a security-access, erase or transfer request; the write is entirely HRT's.
+
 ### Bench order (eBay PCM) before the car
 
 | Step | File | Proves |
@@ -74,6 +93,8 @@ Then the car: steps 1–9 with the charger on, the car's own PCM (a swapped PCM 
 HTS sells a "recovery mode". HRT has no separately documented one, and doesn't need it for our case: an RWD write never touches the bootloader, so a PCM whose write was interrupted is left **in the bootloader, which still accepts a new RWD write**. Recovery means writing the stock backup again.
 
 **If a write stops part-way (error, cable knocked, laptop crashed):**
+
+In Insight Live: **Flash and recover** tab → enter the calibration ID the PCM reported before the flash (it's in the backup's file name; the PCM may not answer while it sits in the bootloader) and the supply voltage → **Recover (re-flash stock backup)...**. It picks the newest backup recorded for exactly that ID, re-checks its SHA-256, and hands it to HRT. By hand:
 
 1. **Leave the PCM powered.** Don't turn the ignition off or pull the supply. Honda's advice in the [diag.net case](https://diag.net/discussion/stooitvcxf72kegdneqk4w30ht) below was the same: keep the module powered and retry.
 2. Check the supply is still 12.5–14.8 V. Fix it if not.
@@ -97,6 +118,6 @@ HTS sells a "recovery mode". HRT has no separately documented one, and doesn't n
 
 ## 6. What we deliberately don't do
 
-- No security-access (seed/key) or flashing code of our own. HRT and Honda's tool own the write path; `pcm_diag.py seed` only asks for a seed.
+- No security-access (seed/key) or flashing code of our own. HRT and Honda's tool own the write path; `pcm_diag.py seed` only asks for a seed. The Flash and Recover buttons only run our checks and start HRT.
 - No full ROM or live RAM reads (both need the unlock). The firmware analysis works from the RWDs.
 - No immobiliser bypass on the road car.

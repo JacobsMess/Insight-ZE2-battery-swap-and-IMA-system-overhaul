@@ -1,5 +1,5 @@
 """Insight Live: desktop GUI for the logger board (live data, gauges, CSV logging, diagnostics, calibration editor,
-overrides).
+overrides, flash and recover via HondaReflashTool).
 
     python -m insight_live              # connect over the board's Wi-Fi (192.168.4.1) or USB
     python -m insight_live --sim        # start with the built-in simulated board
@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QRadioButton, QSplitter, QTableWidget,
                                QTableWidgetItem, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from . import calib, datalog, diag, editor
+from . import calib, datalog, diag, editor, flasher
 from .decode import BUS_ROLE, OVERRIDDEN, Decoder
 from .link import DEFAULT_HOST, BoardError, Frame, Link
 from .overrides import Overrides
@@ -510,6 +510,7 @@ class CalTab(QWidget):
         except (OSError, ValueError, RuntimeError) as e:
             QMessageBox.critical(self, "Export refused", str(e))
             return
+        self.win.flash_tab.rwd.setText(out)
         self.win.on_log("\n".join(report))
         QMessageBox.information(self, "Export", report[-2] + "\n" + report[-1])
 
@@ -637,6 +638,166 @@ class CalTab(QWidget):
             self.table.setItem(r, c, item)
         self.table.resizeColumnsToContents()
         self._filling = False
+
+
+# ---------------------------------------------------------------- flash and recover (hand-off to HondaReflashTool)
+
+class FlashTab(QWidget):
+    """Preflight checks, then HondaReflashTool does the write. We never unlock or program the PCM ourselves."""
+
+    def __init__(self, win: "MainWindow"):
+        super().__init__()
+        self.win = win
+        self.settings = QSettings("open-sight", "insight-live")
+        self.hrt = QLineEdit(self.settings.value("hrt_exe", ""))
+        self.backups = QLineEdit(self.settings.value("backups", ""))
+        self.rwd = QLineEdit()
+        self.cal_id = QLineEdit(self.settings.value("pcm_cal_id", ""))
+        self.cal_id.setPlaceholderText("37805-RBJ-xxxx (Read from PCM, or from your backup's file name)")
+        self.volts = QLineEdit()
+        self.volts.setPlaceholderText("read from PCM, or measured with a meter")
+        form = QFormLayout()
+        for label, edit, pick in (("HondaReflashTool", self.hrt, self._pick_hrt),
+                                  ("Backups folder", self.backups, self._pick_backups),
+                                  ("File to flash", self.rwd, self._pick_rwd)):
+            row = QHBoxLayout()
+            row.addWidget(edit, 1)
+            b = QPushButton("Browse...")
+            b.clicked.connect(pick)
+            row.addWidget(b)
+            form.addRow(label, row)
+        row = QHBoxLayout()
+        row.addWidget(self.cal_id, 1)
+        row.addWidget(QLabel("Supply V"))
+        row.addWidget(self.volts)
+        read = QPushButton("Read from PCM")
+        read.clicked.connect(self.read_pcm)
+        row.addWidget(read)
+        form.addRow("PCM calibration ID", row)
+        self.flash_btn = QPushButton("Flash...")
+        self.flash_btn.clicked.connect(lambda: self.start("flash"))
+        self.recover_btn = QPushButton("Recover (re-flash stock backup)...")
+        self.recover_btn.clicked.connect(lambda: self.start("recover"))
+        btns = QHBoxLayout()
+        btns.addWidget(self.flash_btn)
+        btns.addWidget(self.recover_btn)
+        btns.addStretch()
+        self.status = QLabel("PCM only (HondaReflashTool can't address the CVT or MCM). "
+                             "Bench PCM first: docs/pcm-flash-guide.md.")
+        self.table = QTableWidget(0, 3)
+        self.table.setHorizontalHeaderLabels(["Check", "Result", "Detail"])
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
+        self.table.verticalHeader().hide()
+        self.steps = QPlainTextEdit(readOnly=True)
+        lay = QVBoxLayout(self)
+        lay.addLayout(form)
+        lay.addLayout(btns)
+        lay.addWidget(self.status)
+        lay.addWidget(self.table, 1)
+        lay.addWidget(QLabel("In HondaReflashTool"))
+        lay.addWidget(self.steps, 1)
+        self.busy = False
+
+    def _pick_hrt(self):
+        f, _ = QFileDialog.getOpenFileName(self, "HondaReflashTool", self.hrt.text(), f"HRT ({flasher.HRT_EXE});;*.exe")
+        if f:
+            self.hrt.setText(f)
+
+    def _pick_backups(self):
+        d = QFileDialog.getExistingDirectory(self, "Backups made by pcm_diag.py backup", self.backups.text())
+        if d:
+            self.backups.setText(d)
+
+    def _pick_rwd(self):
+        f, _ = QFileDialog.getOpenFileName(self, "RWD to flash", self.rwd.text(), "Honda RWD (*.RWD *.rwd *.gz)")
+        if f:
+            self.rwd.setText(f)
+
+    def read_pcm(self):
+        if self.busy or not self.win.link:
+            self.status.setText("Connect the board in diag mode, or type the ID and a meter reading.")
+            return
+        if self.win.mode != "diag" or self.win.pid_poller:
+            self.status.setText("Switch the board to diag mode and stop CSV PID polling first.")
+            return
+        self.busy = True
+        link = self.win.link
+
+        def job():
+            link.set_interest("diag", diag.DIAG_RX_IDS)
+            return flasher.read_pcm(diag.IsoTp(link))
+
+        self.win.run_async(job, self._got_pcm)
+
+    def _got_pcm(self, r):
+        self.busy = False
+        if isinstance(r, Exception):
+            self.status.setText(f"Read from PCM: {r}")
+            return
+        cal_id, volts = r
+        self.cal_id.setText(cal_id)
+        self.settings.setValue("pcm_cal_id", cal_id)
+        if volts is not None:
+            self.volts.setText(f"{volts:.2f}")
+        self.status.setText(f"PCM reports {cal_id}" + (f", {volts:.2f} V" if volts is not None else ""))
+
+    def start(self, action: str):
+        if self.busy:
+            return
+        try:
+            volts = float(self.volts.text()) if self.volts.text().strip() else None
+        except ValueError:
+            self.status.setText("Supply V must be a number.")
+            return
+        backups, cal_id = Path(self.backups.text()), self.cal_id.text().strip()
+        for k, v in (("hrt_exe", self.hrt.text()), ("backups", self.backups.text()), ("pcm_cal_id", cal_id)):
+            self.settings.setValue(k, v)
+        if action == "flash" and not self.rwd.text():
+            self.status.setText("Pick the file to flash (the Calibration editor's export fills it in).")
+            return
+        self.busy = True
+        self.status.setText("Running preflight checks...")
+        if action == "flash":
+            fn = lambda: flasher.plan_flash(Path(self.rwd.text()), backups, cal_id, volts)  # noqa: E731
+        else:
+            fn = lambda: flasher.plan_recover(backups, cal_id, volts)  # noqa: E731
+        self.win.run_async(fn, self._planned)
+
+    def _planned(self, plan):
+        self.busy = False
+        if isinstance(plan, Exception):
+            self.status.setText(f"Preflight: {plan}")
+            return
+        self.table.setRowCount(len(plan.checks))
+        for r, c in enumerate(plan.checks):
+            for col, text in enumerate((c.name, "PASS" if c.ok else "FAIL", c.detail)):
+                it = table_item(text)
+                if col == 1:
+                    it.setForeground(QBrush(QColor("#2e7d32" if c.ok else "#c62828")))
+                self.table.setItem(r, col, it)
+        if not plan.go:
+            self.status.setText("NO-GO: fix the FAIL lines. Nothing was started.")
+            return
+        what = "RECOVER with the stock backup" if plan.action == "recover" else "FLASH"
+        steps = "\n".join(f"{i}. {s}" for i, s in enumerate(plan.steps, 1))
+        if QMessageBox.warning(self, what, f"All preflight checks pass.\n\nFile: {plan.rwd}\n\n"
+                               f"Insight Live will disconnect from the board, put the file path on the clipboard "
+                               f"and start HondaReflashTool. Then in HondaReflashTool:\n\n{steps}",
+                               QMessageBox.Ok | QMessageBox.Cancel) != QMessageBox.Ok:
+            self.status.setText("Cancelled.")
+            return
+        if self.win.link:
+            self.win.toggle_connection()          # nothing of ours talks on the bus during the write
+        QApplication.clipboard().setText(str(plan.rwd))
+        self.steps.setPlainText(f"File (on the clipboard): {plan.rwd}\n\n{steps}")
+        try:
+            flasher.launch_hrt(self.hrt.text())
+            self.status.setText("HondaReflashTool started. Follow the steps below.")
+        except OSError as e:
+            self.status.setText(f"Couldn't start HondaReflashTool ({e}). Start it yourself; the path is on "
+                                f"the clipboard.")
+        self.win.on_log(f"{plan.action}: preflight GO for {plan.rwd}; handed to HondaReflashTool")
 
 
 # ---------------------------------------------------------------- board mode and overrides
@@ -841,11 +1002,13 @@ class MainWindow(QMainWindow):
         self.diag_tab = DiagTab(self)
         self.cal_tab = CalTab(self)
         self.overrides_tab = OverridesTab(self)
+        self.flash_tab = FlashTab(self)
         self.log = QPlainTextEdit(readOnly=True, maximumBlockCount=2000)
         self.tabs.addTab(self.live_tab, "Live data")
         self.tabs.addTab(self.gauges_tab, "Gauges")
         self.tabs.addTab(self.diag_tab, "Diagnostics")
         self.tabs.addTab(self.cal_tab, "Calibration editor")
+        self.tabs.addTab(self.flash_tab, "Flash and recover")
         self.tabs.addTab(self.overrides_tab, "Mode and overrides")
         self.tabs.addTab(self.log, "Board log")
 
