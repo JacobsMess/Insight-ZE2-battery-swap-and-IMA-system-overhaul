@@ -149,6 +149,11 @@ CATALOG = [
     Entry("Assist / regen maps", "Coast regen vs speed, 1B644", "1d", 0x1B644, x="kmh", z="W"),
     Entry("Assist / regen maps", "Brake regen vs speed, 1B650", "1d", 0x1B650, x="kmh", z="W"),
     Entry("Assist / regen maps", "Assist ramp gain vs rpm, 19144", "1d", 0x19144, x="rpm", z="ramp"),
+    # Auto-stop SOC permit (crz-forum ECU RE thread, CR-Z E060 0x18B90; read at 0x84B78, compared with SOC FFFF4646)
+    Entry("Auto-stop", "Auto-stop SOC to enter, 189B8", "1d", 0x189B8, z="soc",
+          note="SOC >= this allows auto-stop (stock 38.5 % flat). x is an internal index 0-9. Above 100 % = no auto-stop."),
+    Entry("Auto-stop", "Auto-stop SOC to stay, 189C4", "1d", 0x189C4, z="soc",
+          note="SOC >= this keeps auto-stop allowed (stock 37.0 %). Keep it at or below the enter table."),
 ]
 
 
