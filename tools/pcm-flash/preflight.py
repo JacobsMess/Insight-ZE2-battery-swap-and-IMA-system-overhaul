@@ -125,7 +125,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("rwd", type=Path, help="the RWD you are about to flash")
     ap.add_argument("--backups", type=Path, default=Path("backups"))
-    ap.add_argument("--interface", help="j2534, slcan, socketcan, gs_usb (canbus.py) for the live checks")
+    ap.add_argument("--interface", help="board, j2534, slcan, socketcan, gs_usb (canbus.py) for the live checks")
     ap.add_argument("--channel", help="port / interface / J2534 library path; default per interface")
     ap.add_argument("--bitrate", type=int, default=500_000)
     ap.add_argument("--addr", type=lambda s: int(s, 0), default=0x11)

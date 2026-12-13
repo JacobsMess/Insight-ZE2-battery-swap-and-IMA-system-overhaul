@@ -4,6 +4,8 @@
     open_bus("j2534:/path/lib.so")        ... with an explicit library path (Windows: the Tactrix DLL)
     open_bus("slcan:/dev/ttyACM0")        CANable / any slcan adapter
     open_bus("socketcan:can0")            anything Linux exposes as a CAN network (CANable gs_usb, PEAK, ...)
+    open_bus("board")                     the Insight logger board in diag mode, over its Wi-Fi (192.168.4.1)
+    open_bus("board:/dev/ttyUSB0")        ... or its USB port; the board's own read-only guard still applies
     open_bus("virtual:test")              tests
 
 Bit rate is 500 kbit/s (Honda F-CAN). Nothing here decides what may be sent; the callers only send reads.
@@ -15,6 +17,7 @@ import ctypes.util
 import os
 import sys
 import time
+from pathlib import Path
 
 import can
 
@@ -139,11 +142,72 @@ class J2534Bus(can.BusABC):
         self.lib.PassThruClose(self.dev)
 
 
+class BoardBus(can.BusABC):
+    """The logger board as a python-can bus for the diagnostic IDs only (it must already be in diag mode).
+
+    Frames go out with the board's `tx 0` command, which its firmware only accepts for read services, and the
+    replies come back through a subscription to the diagnostic reply IDs.
+    """
+
+    RX_IDS = {0x7E8, 0x18DAF111, 0x18DAF110, 0x18DAF11D, 0x18DAF103, 0x18DAF104}   # PCM (OBD, 11, 10), CVT, IMA
+
+    def __init__(self, channel: str | None = None, **kw):
+        import queue
+        live = Path(__file__).resolve().parents[1] / "insight-live"
+        if str(live) not in sys.path:
+            sys.path.insert(0, str(live))
+        from insight_live.link import DEFAULT_HOST, BoardError, Link
+        self._q: "queue.Queue" = queue.Queue()
+        self._err = BoardError
+        ch = channel or DEFAULT_HOST
+        try:
+            if ch.startswith(("/dev/", "COM")):
+                self.link = Link.serial(ch, on_frame=self._frame)
+            else:
+                host, _, port = ch.partition(":")
+                self.link = Link.tcp(host, int(port) if port else 2323, on_frame=self._frame)
+            mode = self.link.command("mode").split("=")[-1]
+        except (OSError, BoardError) as e:
+            raise can.CanInitializationError(f"logger board at {ch}: {e}") from e
+        if mode != "diag":
+            self.link.close()
+            raise can.CanInitializationError(f"the logger board is in {mode} mode; switch it to diag mode first "
+                                             "(Insight Live, Mode and overrides tab)")
+        self.link.set_interest("pcm-tools", self.RX_IDS)
+        self.channel_info = f"logger board {ch}"
+        super().__init__(channel=ch, **kw)
+
+    def _frame(self, f):
+        if f.flag == "r" and f.bus == 0:
+            self._q.put(can.Message(timestamp=time.time(), arbitration_id=f.id, is_extended_id=f.ext,
+                                    data=f.data, dlc=len(f.data)))
+
+    def send(self, msg: can.Message, timeout: float | None = None) -> None:
+        try:
+            self.link.command(f"tx 0 {msg.arbitration_id:X} {bytes(msg.data).hex().upper()}")
+        except self._err as e:
+            raise can.CanOperationError(f"board refused or didn't answer: {e}") from e
+
+    def _recv_internal(self, timeout: float | None):
+        import queue
+        try:
+            return self._q.get(timeout=timeout), False
+        except queue.Empty:
+            return None, False
+
+    def shutdown(self) -> None:
+        super().shutdown()
+        self.link.close()
+
+
 def open_bus(spec: str, bitrate: int = BITRATE) -> can.BusABC:
-    """`kind[:channel]` -> python-can bus. kind is j2534, slcan, socketcan, gs_usb, virtual or any python-can name."""
+    """`kind[:channel]` -> python-can bus. kind is board, j2534, slcan, socketcan, gs_usb, virtual or any python-can
+    name."""
     kind, _, channel = spec.partition(":")
     if kind == "j2534":
         return J2534Bus(channel or None, bitrate)
+    if kind == "board":
+        return BoardBus(channel or None)
     if kind == "slcan":
         return can.Bus(interface="slcan", channel=channel or "/dev/ttyACM0", bitrate=bitrate)
     if kind == "socketcan":

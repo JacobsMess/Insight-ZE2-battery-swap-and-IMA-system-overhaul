@@ -43,3 +43,36 @@ def test_open_bus_virtual():
     with canbus.open_bus("virtual:x") as a, canbus.open_bus("virtual:x") as b:
         a.send(can.Message(arbitration_id=0x7E0, is_extended_id=False, data=b"\x02\x01\x0c"))
         assert b.recv(1).arbitration_id == 0x7E0
+
+
+@pytest.fixture()
+def sim_board():
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "insight-live"))
+    from insight_live.sim import serve
+    srv, board = serve(port=0)
+    yield f"127.0.0.1:{srv.server_address[1]}", board
+    srv.stop_event.set()
+    srv.shutdown()
+
+
+def test_board_bus_needs_diag_mode(sim_board):
+    addr, board = sim_board
+    with pytest.raises(can.CanInitializationError, match="diag mode"):
+        canbus.open_bus(f"board:{addr}")
+
+
+def test_pcm_tools_through_logger_board(sim_board, tmp_path, capsys):
+    import preflight
+    from test_preflight import backup
+    from test_pcm_flash import make_rwd
+    addr, board = sim_board
+    board.mode = "diag"
+    assert pcm_diag.main(["--interface", "board", "--channel", addr, "ident"]) == 0
+    assert "CAL 37805-RBJ-3150" in capsys.readouterr().out          # F181 is a multi-frame reply
+    src = make_rwd(tmp_path)
+    bk = backup(tmp_path, src)
+    assert preflight.main([str(src), "--backups", str(bk), "--interface", "board", "--channel", addr,
+                           "--volts", "13.4"]) == 0
+    assert all(d[0] >> 4 in (0, 3) for _, d in board.sent)           # only reads and flow control went out

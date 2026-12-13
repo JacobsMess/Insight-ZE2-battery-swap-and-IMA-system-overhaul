@@ -104,7 +104,7 @@ def find_rwd(cal_id: str, rwd_dir: Path) -> Path:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--interface", default="socketcan", help="j2534, slcan, socketcan, gs_usb (see canbus.py)")
+    ap.add_argument("--interface", default="socketcan", help="board, j2534, slcan, socketcan, gs_usb (see canbus.py)")
     ap.add_argument("--channel", help="port / interface / J2534 library path; default per interface")
     ap.add_argument("--bitrate", type=int, default=500_000)
     ap.add_argument("--addr", type=lambda s: int(s, 0), default=0x11, help="0x11 PCM, 0x1D CVT")

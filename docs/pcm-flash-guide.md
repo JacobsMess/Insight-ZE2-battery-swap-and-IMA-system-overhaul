@@ -1,6 +1,6 @@
 # Flashing an edited PCM calibration with HondaReflashTool, and recovering from a bad flash (12 Dec 2026)
 
-This is the step-by-step for writing a calibration made in the Insight Live **Calibration editor** (or with `tools/pcm-flash/patch_rwd.py`) to the ZE2 PCM. It uses the open-source [HondaReflashTool](https://github.com/bouletmarc/HondaReflashTool) (HRT) and a **genuine Tactrix OpenPort 2.0**. It goes with [pcm-reflash-plan.md](pcm-reflash-plan.md), which covers why and what to change.
+This is the step-by-step for writing a calibration made in the Insight Live **Calibration editor** (or with `tools/pcm-flash/patch_rwd.py`) to the ZE2 PCM. It uses the open-source [HondaReflashTool](https://github.com/bouletmarc/HondaReflashTool) (HRT) and **J's green Mongoose Pro clone** (the adapter that already works with HDS) on a borrowed Windows PC. HRT lists Mongoose among the J2534 adapters it works with, clones included, but a clone is the usual cause of a dropped write, so everything is proven on the bench PCM first. It goes with [pcm-reflash-plan.md](pcm-reflash-plan.md), which covers why and what to change.
 
 **Rule zero: every first flash goes onto the bench PCM (eBay 37820-RBJ-E76), never the car.** The car follows only after the bench steps B1–B4 pass.
 
@@ -14,18 +14,21 @@ This is the step-by-step for writing a calibration made in the Insight Live **Ca
 | Load a map / share a tune | **Load patch set** (the presets in `tools/pcm-flash/patches/` or any exported `.json`), relocated to your version automatically |
 | Datalogging | Live data tab → **Start CSV log** (every decoded IMA/F-CAN signal at 1–20 Hz, plus engine PIDs from the PCM in diag mode); **Gauges** tab |
 | DTC read/clear, ECU info | Diagnostics tab (already there) |
-| Flash write | **HondaReflashTool + OpenPort** (this guide). We don't write our own unlock or flashing code |
+| Flash write | **HondaReflashTool + the Mongoose clone** on Windows (this guide). We don't write our own unlock or flashing code |
 | Recovery mode | `preflight.py` safeguards before the flash, the stock backup of the exact version, and the recovery procedure in §5 |
 | Not brought over | VTEC, boost, launch control, fuel/ignition tuning, immobiliser bypass (removes theft protection), full ROM/RAM reads (need security unlock) |
 
 ## 2. Kit
 
-- **Tactrix OpenPort 2.0, genuine.** HRT says clones work, but clones are the usual cause of a dropped flash. Install the Tactrix J2534 driver (from Tactrix's site) on the Windows laptop.
-- **Windows laptop** with HondaReflashTool from its [releases page](https://github.com/bouletmarc/HondaReflashTool/releases) (or `bin/debug` in the repo). Mains power on, sleep and Windows Update off for the session.
-- For `pcm_diag.py`, `preflight.py` and Insight Live: the same OpenPort on Linux (`--interface j2534`, see [linux-obd.md](linux-obd.md)), or a CANable. Only one tool on the OBD bus at a time: close them before HRT connects.
+- **Green Mongoose Pro clone** with the Windows J2534 driver it came with (the one HDS already uses). The black "Compatible HDS" clone is the spare, for recovery (§5).
+- **Borrowed Windows PC** with HondaReflashTool from its [releases page](https://github.com/bouletmarc/HondaReflashTool/releases) (or `bin/debug` in the repo). On mains power; sleep, screen saver and Windows Update off for the session; in Device Manager turn off USB power saving ("Allow the computer to turn off this device") for the adapter and its USB root hub; plug the adapter straight into the PC, no hub or extension.
+- **Linux laptop with the logger board** for `pcm_diag.py`, `preflight.py` and Insight Live (`--interface board`, see [linux-obd.md](linux-obd.md)). Disconnect the board's tap or switch it to tap mode before HRT connects, so only one tool talks on the bus.
 - **13.5 V, ≥5 A bench supply** for the bench PCM; a **battery charger** on the car for the car flash.
-- Bench harness (+B, IG1, ground, F-CAN H/L, DLC pin 12 to the PCM pin it reaches in the car). Pinout still to be taken from the ZE2 PCM connector diagram (open item in the reflash plan).
+- Bench harness with a female OBD socket (pinout in [linux-obd.md](linux-obd.md)); the PCM pin numbers are still the open item in the reflash plan.
+- A USB stick to carry the stock backup, the edited RWD and its `.json` between the laptops.
 - The stock RWD for the PCM's exact version: `insight/rwd-library/HondaCalibFiles_RBJ_and_CRZ_IMA.tar` has every J-series one.
+
+**Clone checks before the first real write (bench):** HRT connects and reads ECU info five times in a row without an error; a stock re-flash (B1) completes twice. If either fails, try the black clone, then stop and reconsider before touching the car.
 
 ## 3. How HRT writes our file
 
@@ -43,17 +46,17 @@ HRT's button names change between versions. The steps below say what to do; pick
 
 | # | Do | Pass |
 |---|---|---|
-| 1 | `python pcm_diag.py --interface slcan --channel COMx ident` | VIN + calibration ID (F181) reported, 37805-RBJ-xxxx, 1 MB family |
-| 2 | `python pcm_diag.py … backup --rwd-dir <stock RWDs>` (once per PCM) | `backups/<VIN>_<cal>_<date>.RWD` + `.json` with SHA-256 |
+| 1 | Logger board in diag mode, then `python pcm_diag.py --interface board ident` | VIN + calibration ID (F181) reported, 37805-RBJ-xxxx, 1 MB family |
+| 2 | `python pcm_diag.py --interface board backup --rwd-dir <stock RWDs>` (once per PCM) | `backups/<VIN>_<cal>_<date>.RWD` + `.json` with SHA-256 |
 | 3 | Open that same stock RWD in the Calibration editor, edit (or Load patch set), **Export patched RWD** | Export report ends "verified by re-decrypting" |
-| 4 | `python preflight.py edited.RWD --backups backups --interface slcan --channel COMx` | All five lines PASS and **GO** (file, backup, diff, pcm, battery) |
-| 5 | Close the Linux tools (or unplug the CANable) and move the OpenPort to the Windows machine. Charger/PSU on, ignition ON, engine OFF, all loads off (lights, fan, radio) | |
-| 6 | HRT: connect the OpenPort 2.0 J2534 device, read ECU info | HRT sees the PCM |
+| 4 | `python preflight.py edited.RWD --backups backups --interface board --volts <meter>` | All five lines PASS and **GO** (file, backup, diff, pcm, battery) |
+| 5 | Close the Linux tools and put the logger board in tap mode (or unclip it). Copy the files to the Windows PC. Plug the Mongoose into the OBD socket. Charger/PSU on, ignition ON, engine OFF, all loads off (lights, fan, radio) | |
+| 6 | HRT: pick the Mongoose J2534 device, connect, read ECU info | HRT sees the PCM |
 | 7 | HRT: write firmware file, choose `edited.RWD` | Completes. **Do not touch anything until it says it's done** |
-| 8 | Ignition OFF for 30 s, ON again. Back on Linux: `pcm_diag.py --interface j2534 ident` | Same calibration ID as step 1 |
+| 8 | Ignition OFF for 30 s, ON again. Unplug the Mongoose. Back on Linux, board in diag mode: `pcm_diag.py --interface board ident` | Same calibration ID as step 1 |
 | 9 | Insight Live: Diagnostics → DTCs on PCM and IMA, then Live data / Gauges | No new DTCs; IMA values look like before |
 
-`preflight.py` without an adapter: `--cal-id <F181 from step 1> --volts <meter reading>`. It refuses (NO-GO) if the backup is missing or altered, the PCM runs a different version than the file, any byte outside the calibration area changed, or the supply is outside 12.5–14.8 V.
+`preflight.py` without the board: `--cal-id <F181 from step 1> --volts <meter reading>`. It refuses (NO-GO) if the backup is missing or altered, the PCM runs a different version than the file, any byte outside the calibration area changed, or the supply is outside 12.5–14.8 V.
 
 **Version upgrades are not edits.** If the PCM runs J540 and you want 3150's calibration, that's a Honda update (HDS or HRT with the stock 3150 file); preflight refuses an edited file whose version doesn't match the PCM. The editor edits J540 directly, so you don't need the upgrade.
 
@@ -77,15 +80,15 @@ HTS sells a "recovery mode". HRT has no separately documented one, and doesn't n
 
 1. **Leave the PCM powered.** Don't turn the ignition off or pull the supply. Honda's advice in the [diag.net case](https://diag.net/discussion/stooitvcxf72kegdneqk4w30ht) below was the same: keep the module powered and retry.
 2. Check the supply is still 12.5–14.8 V. Fix it if not.
-3. Close and restart HRT. Reconnect the OpenPort (re-plug USB if Windows lost it).
+3. Close and restart HRT. Reconnect the Mongoose (re-plug USB if Windows lost it).
 4. Write the **stock backup RWD** from `backups/` (same version, SHA-256 checked by preflight), not the edited file.
 5. When it completes: ignition off 30 s, on, `pcm_diag.py ident`, clear DTCs, check Live data.
 
 **If HRT no longer identifies the PCM:**
 
 6. Power-cycle the PCM once (bench: PSU off 10 s; car: ignition off 30 s), then retry steps 3–4. A tool that lost the session sometimes only finds the PCM again after a fresh power-up.
-7. Try Honda's own tool: HDS / i-HDS "J2534 Rewrite" with the genuine OpenPort writes Honda's stock RWDs, and our backup is the exact Honda file. It uses Honda's own programming sequence, so it's the best second opinion. A Honda dealer can do the same.
-8. Try another J2534 adapter. A [diag.net thread](https://diag.net/discussion/stooitvcxf72kegdneqk4w30ht) has a bricked Honda PCM that several interfaces couldn't see, which Honda's own VCM II recovered.
+7. Try Honda's own tool: HDS "J2534 Rewrite" with the Mongoose (it already works with HDS) writes Honda's stock RWDs, and our backup is the exact Honda file. It uses Honda's own programming sequence, so it's the best second opinion. A Honda dealer can do the same.
+8. Try the black "Compatible HDS" clone (driver installed on the Windows PC beforehand). A [diag.net thread](https://diag.net/discussion/stooitvcxf72kegdneqk4w30ht) has a bricked Honda PCM that several interfaces couldn't see, which Honda's own VCM II recovered.
 9. HTS as the paid fallback: its VIP licence includes a recovery mode for RBJ PCMs (see `docs/hts-guide.md`, PR 13). Ask HTS first whether it recovers a PCM HRT left in the bootloader.
 
 **If none of that works:**
