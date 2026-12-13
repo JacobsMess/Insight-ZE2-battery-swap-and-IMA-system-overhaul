@@ -44,10 +44,12 @@ All of these are checked against the stock files; `tools/pcm-flash` rebuilds the
 
 ## 4. Procedure
 
+The hands-on version, with the calibration editor, `preflight.py` safeguards and the recovery steps, is [pcm-flash-guide.md](pcm-flash-guide.md).
+
 **Kit**
-- Tactrix OpenPort 2.0. Buy a genuine one: cheap clones drop out mid-flash.
+- J2534 adapter: J's green Mongoose Pro clone (works with HDS) on a borrowed Windows PC, proven on the bench first ([pcm-flash-guide.md](pcm-flash-guide.md)). A genuine Tactrix OpenPort 2.0 is the safer option if budget allows: clones can drop out mid-flash.
 - Windows laptop with HondaReflashTool.
-- A CAN adapter for `pcm_diag.py`: a CANable (slcan/gs_usb) or the OpenPort under Linux/socketcan.
+- For `pcm_diag.py` on Linux: the logger board in diag mode (`--interface board`), see [linux-obd.md](linux-obd.md).
 - Bench PSU, 13.5 V, at least 5 A.
 - Bench harness: +B, IG1, ground, F-CAN H/L, and whatever the J2534 drives on DLC pin 12 (it sets programming voltage there), all wired to the PCM pins those DLC pins reach in the car. **Pinout still to be taken from the ZE2 PCM connector diagram.**
 

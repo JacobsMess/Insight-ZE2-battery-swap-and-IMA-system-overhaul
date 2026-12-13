@@ -108,18 +108,25 @@ def main(argv=None) -> int:
             raise SystemExit(f"{src.accepted_ids[-1]} is not in {spec['base_ids']}; "
                              f"pass --ref with one of those stock RWDs to relocate")
         spec, moved = relocate(honda_rwd.load(a.ref), src, spec)
-    img, report = apply(src, spec)
-    report = moved + report
-    out = honda_rwd.build(src, bytes(img))
-    Path(a.out).write_bytes(out)
-    check = honda_rwd.load(a.out)                     # round trip: must decrypt to what we meant
-    if check.image != bytes(img) or check.headers != src.headers:
-        Path(a.out).unlink()
-        raise SystemExit("round-trip verification failed; output removed")
-    changed = sum(x != y for x, y in zip(src.image, img))
+    try:
+        report = moved + write(src, spec, a.out)
+    except RuntimeError as e:
+        raise SystemExit(str(e))
     print("\n".join(report))
-    print(f"{changed} bytes changed; wrote {a.out}; verified by re-decrypting")
     return 0
+
+
+def write(src: honda_rwd.Rwd, spec: dict, out_path: str | Path) -> list[str]:
+    """Apply `spec` to `src` (exact stock-value match), rebuild, write `out_path` and verify by re-decrypting."""
+    out_path = Path(out_path)
+    img, report = apply(src, spec)
+    out_path.write_bytes(honda_rwd.build(src, bytes(img)))
+    check = honda_rwd.load(out_path)                  # round trip: must decrypt to what we meant
+    if check.image != bytes(img) or check.headers != src.headers:
+        out_path.unlink()
+        raise RuntimeError("round-trip verification failed; output removed")
+    changed = sum(x != y for x, y in zip(src.image, img))
+    return report + [f"{changed} bytes changed; wrote {out_path}; verified by re-decrypting"]
 
 
 if __name__ == "__main__":
