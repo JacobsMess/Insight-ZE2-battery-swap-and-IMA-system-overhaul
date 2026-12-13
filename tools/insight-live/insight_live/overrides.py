@@ -72,12 +72,14 @@ class Overrides:
     evc_cap: int = 2000         # 40 Nm to start (ev-cruise-slider.md §4)
     evc_soc_floor: int = 3000
 
-    def command(self) -> str:
-        """The `ovr` command that sets every field at once."""
-        return (f"ovr on={int(self.on)} soc={int(self.soc_on)},{self.soc_in_lo},{self.soc_out_lo},"
-                f"{self.soc_knee},{self.soc_slew} lim={int(self.lim_on)},{self.lim_max},{self.lim_min} "
-                f"req={int(self.req_on)},{self.req_gain} "
-                f"evc={int(self.evc_on)},{self.evc_target},{self.evc_cap},{self.evc_soc_floor}")
+    def command(self, parts: tuple[str, ...] = ("on", "soc", "lim", "req", "evc")) -> str:
+        """The `ovr` command that sets these groups (default: every field at once)."""
+        kv = {"on": f"on={int(self.on)}",
+              "soc": f"soc={int(self.soc_on)},{self.soc_in_lo},{self.soc_out_lo},{self.soc_knee},{self.soc_slew}",
+              "lim": f"lim={int(self.lim_on)},{self.lim_max},{self.lim_min}",
+              "req": f"req={int(self.req_on)},{self.req_gain}",
+              "evc": f"evc={int(self.evc_on)},{self.evc_target},{self.evc_cap},{self.evc_soc_floor}"}
+        return "ovr " + " ".join(kv[p] for p in parts)
 
     @classmethod
     def parse(cls, reply: str) -> "Overrides":

@@ -21,10 +21,11 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QRadioButton, QSplitter, QTableWidget,
                                QTableWidgetItem, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from . import calib, datalog, diag, editor, flasher
+from . import calib, datalog, diag, editor, flasher, presets
 from .decode import BUS_ROLE, OVERRIDDEN, Decoder
 from .link import DEFAULT_HOST, BoardError, Frame, Link
 from .overrides import Overrides
+from .panels import BatteryTab, ChecklistTab, DidScanBox, EvCruiseTab
 
 MODE_HELP = {
     "tap": "Listen only on both buses. Works with the current backprobe wiring. SavvyCAN works as before.",
@@ -33,6 +34,9 @@ MODE_HELP = {
     "inline": "IMA-CAN must be CUT at the MCM: bus 0 to the PCM side, bus 1 to the MCM side. The board forwards "
               "every frame and applies the overrides. Without the cut, this mode puts duplicate frames on the bus.",
 }
+
+
+HB_MS = 200
 
 
 class Bridge(QObject):
@@ -62,7 +66,7 @@ class LiveTab(QWidget):
     def __init__(self, win: "MainWindow"):
         super().__init__()
         self.win = win
-        self.filter = QLineEdit(placeholderText="Filter: message, signal or ID (e.g. SOC, 141, Torque)")
+        self.filter = QLineEdit(placeholderText="Filter: message, signal or ID (e.g. SOC, 141, Torque; a|b for either)")
         self.table = QTableWidget(0, len(self.COLS))
         self.table.setHorizontalHeaderLabels(self.COLS)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
@@ -135,10 +139,10 @@ class LiveTab(QWidget):
         roles = BUS_ROLE[dec.mode]
         self.note.setText(f"Bus 0 = {roles[0]}, bus 1 = {roles[1]}.  "
                           "'Sent by board' shows a value the board rewrote (inline mode, overrides on).")
-        f = self.filter.text().strip().lower()
+        f = self.filter.text()
         now = time.monotonic()
         vals = [v for k, v in sorted(dec.values.items()) if now - v.t < 10
-                and (not f or f in v.msg.lower() or f in v.signal.lower() or f in f"{v.can_id:x}")]
+                and datalog.matches(f, v.msg, v.signal, v.can_id)]
         keys = [(v.bus, v.can_id, v.signal) for v in vals]
         if keys != self._keys:
             self.table.setRowCount(len(vals))
@@ -294,6 +298,8 @@ class DiagTab(QWidget):
         top.addStretch()
         top.addWidget(self.to_diag)
         lay.addLayout(top)
+        self.did_box = DidScanBox(self)
+        lay.addWidget(self.did_box)
         lay.addWidget(self.table)
         self.busy = False
         self.poll_timer = QTimer(self, interval=1000, timeout=self._poll)
@@ -387,6 +393,12 @@ class CalTab(QWidget):
                           ("Revert all", self.revert_all), ("Export patched RWD...", self.export)):
             b = QPushButton(label)
             b.clicked.connect(lambda _=False, f=fn: f())
+            bar.addWidget(b)
+        bar.addWidget(QLabel("  One-click:"))
+        for name, (_, tip) in presets.PRESETS.items():
+            b = QPushButton(name)
+            b.setToolTip(tip)
+            b.clicked.connect(lambda _=False, n=name: self.preset(n))
             bar.addWidget(b)
         bar.addStretch()
         bar.addWidget(self.raw)
@@ -483,6 +495,18 @@ class CalTab(QWidget):
             QMessageBox.warning(self, "Load patch set", str(e))
             return
         self.win.on_log("\n".join(report))
+        self.refresh_all()
+
+    def preset(self, name: str):
+        if not self.session:
+            QMessageBox.information(self, name, "Open the stock RWD for your PCM's version first.")
+            return
+        try:
+            report = presets.apply(self.session, name)
+        except (OSError, ValueError, KeyError) as e:
+            QMessageBox.warning(self, name, f"{e}\n\nPresets apply to stock cells; Stock first, then the preset.")
+            return
+        self.win.on_log(f"{name} on {self.session.version}: " + "; ".join(report))
         self.refresh_all()
 
     def export(self):
@@ -831,10 +855,11 @@ class OverridesTab(QWidget):
             s.valueChanged.connect(self.preview)
             return s
 
-        self.soc_on = QCheckBox("SOC remap: 0x231 and 0x307 B2B3, MCM to PCM")
-        self.soc = [pct() for _ in range(4)]
+        self.soc_on = QCheckBox("SOC remap, bottom of the range only: 0x231 and 0x307 B2B3, MCM to PCM. Above the "
+                                "knee the real SOC passes through, so the PCM's charge stop and regen cut-off stay stock")
+        self.soc = [pct(0, 75), pct(0, 75), pct(0, 75), pct(0, 10, 0.1)]
         srow = QHBoxLayout()
-        for lab, w in zip(("real from", "to", "reported from", "to"), self.soc):
+        for lab, w in zip(("real", "reported as", "knee (identity above)", "slew %/s"), self.soc):
             srow.addWidget(QLabel(lab))
             srow.addWidget(w)
         srow.addStretch()
@@ -883,7 +908,8 @@ class OverridesTab(QWidget):
     def load(self, o: Overrides):
         self.master.setChecked(o.on)
         self.soc_on.setChecked(o.soc_on)
-        for w, v in zip(self.soc, (o.soc_in_lo, o.soc_in_hi, o.soc_out_lo, o.soc_out_hi)):
+        self.board_evc = o                       # the slider's fields belong to the EV cruise tab
+        for w, v in zip(self.soc, (o.soc_in_lo, o.soc_out_lo, o.soc_knee, o.soc_slew)):
             w.setValue(v / 100)
         self.lim_on.setChecked(o.lim_on)
         self.lim_max.setValue(o.lim_max * 0.02)
@@ -893,17 +919,20 @@ class OverridesTab(QWidget):
         self.preview()
 
     def current(self) -> Overrides:
+        b = getattr(self, "board_evc", Overrides())
         return Overrides(self.master.isChecked(), self.soc_on.isChecked(),
                          *(round(w.value() * 100) for w in self.soc), self.lim_on.isChecked(),
                          round(self.lim_max.value() / 0.02), round(self.lim_min.value() / 0.02),
-                         self.req_on.isChecked(), round(self.req_gain.value() * 256))
+                         self.req_on.isChecked(), round(self.req_gain.value() * 256),
+                         b.evc_on, b.evc_target, b.evc_cap, b.evc_soc_floor)
 
     def preview(self):
         o = self.current()
-        pts = ", ".join(f"{r} % -> {o.map_soc(r * 100) / 100:g} %" for r in (20, 30, 45, 60, 75, 85, 95))
+        pts = ", ".join(f"{r} % -> {o.map_soc(r * 100) / 100:g} %" for r in (20, 25, 30, 45, 60, 72, 85))
         self.soc_preview.setText(f"real -> reported: {pts}")
 
     def show_board(self, o: Overrides):
+        self.board_evc = o
         self.readback.setText(o.command().replace("ovr ", ""))
         self.win.set_override_banner(o.on and self.win.mode == "inline")
 
@@ -929,7 +958,7 @@ class OverridesTab(QWidget):
             QMessageBox.information(self, "Overrides", "Saved on the board, but nothing is rewritten until the "
                                     "board is in inline mode.")
         try:
-            self.show_board(Overrides.parse(self.win.link.command(o.command())))
+            self.show_board(Overrides.parse(self.win.link.command(o.command(("on", "soc", "lim", "req")))))
         except BoardError as e:
             QMessageBox.warning(self, "Overrides", str(e))
 
@@ -1003,6 +1032,9 @@ class MainWindow(QMainWindow):
         self.cal_tab = CalTab(self)
         self.overrides_tab = OverridesTab(self)
         self.flash_tab = FlashTab(self)
+        self.evc_tab = EvCruiseTab(self)
+        self.battery_tab = BatteryTab(self)
+        self.checklist_tab = ChecklistTab(self)
         self.log = QPlainTextEdit(readOnly=True, maximumBlockCount=2000)
         self.tabs.addTab(self.live_tab, "Live data")
         self.tabs.addTab(self.gauges_tab, "Gauges")
@@ -1010,6 +1042,9 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.cal_tab, "Calibration editor")
         self.tabs.addTab(self.flash_tab, "Flash and recover")
         self.tabs.addTab(self.overrides_tab, "Mode and overrides")
+        self.tabs.addTab(self.evc_tab, "EV cruise")
+        self.tabs.addTab(self.battery_tab, "Battery")
+        self.tabs.addTab(self.checklist_tab, "Test checklists")
         self.tabs.addTab(self.log, "Board log")
 
         root = QWidget()
@@ -1023,7 +1058,10 @@ class MainWindow(QMainWindow):
         QTimer(self, interval=250, timeout=self.live_tab.refresh).start()
         QTimer(self, interval=100, timeout=self.gauges_tab.refresh).start()
         QTimer(self, interval=1000, timeout=self.poll_stats).start()
+        QTimer(self, interval=250, timeout=self.battery_tab.refresh).start()
+        QTimer(self, interval=HB_MS, timeout=self.keepalive).start()
         self._stat_busy = False
+        self._hb_busy = False
 
         if sim:
             self.transport.setCurrentText("Simulator")
@@ -1128,6 +1166,24 @@ class MainWindow(QMainWindow):
             self.set_override_banner(kv.get("ovr") == "1" and kv.get("mode") == "inline")
         self.run_async(lambda: link.command("stat"), show)
 
+    def keepalive(self):
+        """Every 200 ms: the board's link watchdog needs this while any override or the slider is on (1.5 s
+        silence = all off, 0.5 s = slider ramps out). Also carries slider changes and reads its status."""
+        if not self.link or self._hb_busy:
+            return
+        self._hb_busy = True
+        link, pending = self.link, self.evc_tab.pending_command()
+
+        def work():
+            if pending:
+                link.command(pending)
+            return link.command("hb")
+
+        def done(r):
+            self._hb_busy = False
+            self.evc_tab.show_status(r)
+        self.run_async(work, done)
+
     def on_log(self, line: str):
         # called from the link thread: hand it to the GUI thread
         self.bridge.done.emit(self.log.appendPlainText, line)
@@ -1144,6 +1200,7 @@ class MainWindow(QMainWindow):
             return
         self.overrides_tab.master.setChecked(False)
         self.overrides_tab.show_board(o)
+        self.evc_tab.disarmed_locally()
 
     def set_override_banner(self, on: bool):
         self.banner.setVisible(on)
