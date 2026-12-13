@@ -1,7 +1,9 @@
 # Insight Live
 
 Desktop GUI (Python, Qt) for the [Insight CAN logger board](../insight-can-logger) (ESP32VWMITM v1.1). It connects over
-the board's Wi-Fi hotspot or its USB port. SavvyCAN keeps working alongside it: the GUI uses its own port (2323),
+the board's Wi-Fi hotspot or its USB port, or **straight to an OBD cable** (OpenPort 2.0 via J2534, CANable,
+SocketCAN; Linux included): see [docs/linux-obd.md](../../docs/linux-obd.md). With a cable it works like the board
+in diag mode (F-CAN live data, diagnostics, logging, gauges), under the same read-only rule. SavvyCAN keeps working alongside it: the GUI uses its own port (2323),
 and SavvyCAN still uses GVRET on port 23.
 
 | Tab | What it does | Wiring it needs |
@@ -37,6 +39,7 @@ J610–J650) differ in a few EV-permit words, which stay unavailable there.
     pip install -r requirements.txt
     python -m insight_live                  # Wi-Fi: join InsightCAN, host 192.168.4.1; or pick USB and the port
     python -m insight_live --sim            # try it without the car (built-in simulated board)
+    python -m insight_live --obd j2534      # OBD cable: OpenPort 2.0 (or slcan:/dev/ttyACM0, socketcan:can0)
     python -m insight_live --rwd /path/37805-RBJ-J540-M1.rwd.gz     # opens the calibration editor
 
 The board needs the logger firmware from this branch (`tools/insight-can-logger`, control protocol 1). USB runs at
@@ -85,6 +88,7 @@ itself is stored, because the board must forward from power-up when it's wired i
 | `insight_live/editor.py` | edit session: cell writes, undo/redo, diff, patch-set import/export through `tools/pcm-flash` |
 | `insight_live/flasher.py` | Flash/Recover plans (preflight gate, stock-backup lookup), F181 + volts read, HondaReflashTool launch |
 | `insight_live/datalog.py` | CSV logger and PCM PID poller |
+| `insight_live/obd.py` | direct OBD-cable link (same commands as the board) and the read-only transmit guard |
 | `insight_live/overrides.py` | override settings, and the Python copy of the board's rewrite rules |
 | `insight_live/sim.py` | simulated board (same protocol) |
 | `insight_live/app.py` | the Qt window |

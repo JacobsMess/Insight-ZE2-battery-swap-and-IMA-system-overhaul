@@ -960,7 +960,7 @@ class OverridesTab(QWidget):
 # ---------------------------------------------------------------- main window
 
 class MainWindow(QMainWindow):
-    def __init__(self, sim: bool = False, rwd: str | None = None):
+    def __init__(self, sim: bool = False, rwd: str | None = None, obd: str | None = None):
         super().__init__()
         self.setWindowTitle("Insight Live")
         self.resize(1250, 800)
@@ -975,8 +975,13 @@ class MainWindow(QMainWindow):
 
         # connection bar
         self.transport = QComboBox()
-        self.transport.addItems(["Wi-Fi", "USB", "Simulator"])
+        self.transport.addItems(["Wi-Fi", "USB", "OBD adapter", "Simulator"])
         self.host = QLineEdit(DEFAULT_HOST)
+        self.adapter = QComboBox(editable=True)
+        self.adapter.addItems(["j2534", "slcan:/dev/ttyACM0", "socketcan:can0", "gs_usb"])
+        self.adapter.setToolTip("OBD adapter: j2534 = Tactrix OpenPort 2.0 (Linux: dschultzca/j2534 library), "
+                                "slcan:<port> = CANable, socketcan:<if>, gs_usb")
+        self.adapter.setCurrentText(QSettings("open-sight", "insight-live").value("adapter", "j2534"))
         self.port = QComboBox(editable=True)
         self.refresh_ports()
         self.connect_btn = QPushButton("Connect")
@@ -988,7 +993,7 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("F12"), self, activated=self.instant_off)
         bar = QHBoxLayout()
         for w in (QLabel("Connect via"), self.transport, QLabel("Host"), self.host, QLabel("Serial port"),
-                  self.port, self.connect_btn):
+                  self.port, QLabel("Adapter"), self.adapter, self.connect_btn):
             bar.addWidget(w)
         bar.addWidget(self.status, 1)
         bar.addWidget(self.off_btn)
@@ -1027,6 +1032,10 @@ class MainWindow(QMainWindow):
 
         if sim:
             self.transport.setCurrentText("Simulator")
+            self.toggle_connection()
+        elif obd:
+            self.transport.setCurrentText("OBD adapter")
+            self.adapter.setCurrentText(obd)
             self.toggle_connection()
         if rwd:
             self.cal_tab.open(rwd)
@@ -1068,13 +1077,18 @@ class MainWindow(QMainWindow):
                 link = Link.tcp(host, port, on_frame=self.frames.put, on_log=self.on_log)
             elif kind == "USB":
                 link = Link.serial(self.port.currentText(), on_frame=self.frames.put, on_log=self.on_log)
+            elif kind == "OBD adapter":
+                from .obd import CanLink
+                spec = self.adapter.currentText().strip()
+                link = CanLink.open(spec, on_frame=self.frames.put, on_log=self.on_log)
+                QSettings("open-sight", "insight-live").setValue("adapter", spec)
             else:
                 link = Link.tcp(self.host.text().strip(), on_frame=self.frames.put, on_log=self.on_log)
             hello = link.command("hello")
         except (OSError, BoardError) as e:
-            QMessageBox.warning(self, "Connect", f"Could not reach the board: {e}\n\nWi-Fi: join InsightCAN, "
+            QMessageBox.warning(self, "Connect", f"Could not connect: {e}\n\nWi-Fi: join InsightCAN, "
                                 "host 192.168.4.1. USB: pick the DevKitC's port. The board needs the v2 logger "
-                                "firmware (tools/insight-can-logger).")
+                                "firmware (tools/insight-can-logger). OBD adapter: see docs/linux-obd.md.")
             return
         self.link = link
         self.connect_btn.setText("Disconnect")
@@ -1153,9 +1167,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Insight Live: GUI for the Insight CAN logger board")
     ap.add_argument("--sim", action="store_true", help="connect to a built-in simulated board")
     ap.add_argument("--rwd", help="open this stock PCM RWD in the calibration editor")
+    ap.add_argument("--obd", metavar="ADAPTER", help="connect straight to an OBD adapter: j2534, "
+                    "slcan:/dev/ttyACM0, socketcan:can0, gs_usb")
     a = ap.parse_args(argv)
     app = QApplication(sys.argv[:1])
-    w = MainWindow(sim=a.sim, rwd=a.rwd)
+    w = MainWindow(sim=a.sim, rwd=a.rwd, obd=a.obd)
     w.show()
     return app.exec()
 
