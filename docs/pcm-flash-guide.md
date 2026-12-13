@@ -22,7 +22,7 @@ This is the step-by-step for writing a calibration made in the Insight Live **Ca
 
 - **Tactrix OpenPort 2.0, genuine.** HRT says clones work, but clones are the usual cause of a dropped flash. Install the Tactrix J2534 driver (from Tactrix's site) on the Windows laptop.
 - **Windows laptop** with HondaReflashTool from its [releases page](https://github.com/bouletmarc/HondaReflashTool/releases) (or `bin/debug` in the repo). Mains power on, sleep and Windows Update off for the session.
-- **CANable** (or any python-can adapter) for `pcm_diag.py` and `preflight.py`. Only one tool on the OBD bus at a time: unplug it before HRT connects.
+- For `pcm_diag.py`, `preflight.py` and Insight Live: the same OpenPort on Linux (`--interface j2534`, see [linux-obd.md](linux-obd.md)), or a CANable. Only one tool on the OBD bus at a time: close them before HRT connects.
 - **13.5 V, ≥5 A bench supply** for the bench PCM; a **battery charger** on the car for the car flash.
 - Bench harness (+B, IG1, ground, F-CAN H/L, DLC pin 12 to the PCM pin it reaches in the car). Pinout still to be taken from the ZE2 PCM connector diagram (open item in the reflash plan).
 - The stock RWD for the PCM's exact version: `insight/rwd-library/HondaCalibFiles_RBJ_and_CRZ_IMA.tar` has every J-series one.
@@ -47,10 +47,10 @@ HRT's button names change between versions. The steps below say what to do; pick
 | 2 | `python pcm_diag.py … backup --rwd-dir <stock RWDs>` (once per PCM) | `backups/<VIN>_<cal>_<date>.RWD` + `.json` with SHA-256 |
 | 3 | Open that same stock RWD in the Calibration editor, edit (or Load patch set), **Export patched RWD** | Export report ends "verified by re-decrypting" |
 | 4 | `python preflight.py edited.RWD --backups backups --interface slcan --channel COMx` | All five lines PASS and **GO** (file, backup, diff, pcm, battery) |
-| 5 | Unplug the CANable. Plug in the OpenPort. Charger/PSU on, ignition ON, engine OFF, all loads off (lights, fan, radio) | |
+| 5 | Close the Linux tools (or unplug the CANable) and move the OpenPort to the Windows machine. Charger/PSU on, ignition ON, engine OFF, all loads off (lights, fan, radio) | |
 | 6 | HRT: connect the OpenPort 2.0 J2534 device, read ECU info | HRT sees the PCM |
 | 7 | HRT: write firmware file, choose `edited.RWD` | Completes. **Do not touch anything until it says it's done** |
-| 8 | Ignition OFF for 30 s, ON again. Unplug the OpenPort, plug in the CANable, `pcm_diag.py ident` | Same calibration ID as step 1 |
+| 8 | Ignition OFF for 30 s, ON again. Back on Linux: `pcm_diag.py --interface j2534 ident` | Same calibration ID as step 1 |
 | 9 | Insight Live: Diagnostics → DTCs on PCM and IMA, then Live data / Gauges | No new DTCs; IMA values look like before |
 
 `preflight.py` without an adapter: `--cal-id <F181 from step 1> --volts <meter reading>`. It refuses (NO-GO) if the backup is missing or altered, the PCM runs a different version than the file, any byte outside the calibration area changed, or the supply is outside 12.5–14.8 V.

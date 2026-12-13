@@ -125,8 +125,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("rwd", type=Path, help="the RWD you are about to flash")
     ap.add_argument("--backups", type=Path, default=Path("backups"))
-    ap.add_argument("--interface", help="python-can interface (slcan, socketcan, ...) for the live checks")
-    ap.add_argument("--channel")
+    ap.add_argument("--interface", help="j2534, slcan, socketcan, gs_usb (canbus.py) for the live checks")
+    ap.add_argument("--channel", help="port / interface / J2534 library path; default per interface")
     ap.add_argument("--bitrate", type=int, default=500_000)
     ap.add_argument("--addr", type=lambda s: int(s, 0), default=0x11)
     ap.add_argument("--cal-id", default="", help="F181 from `pcm_diag.py ident`, if no adapter is connected")
@@ -134,17 +134,18 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     cal_id, volts = a.cal_id, a.volts
     if a.interface:
-        import can
-
+        import canbus
         import pcm_diag
-        with can.Bus(interface=a.interface, channel=a.channel, bitrate=a.bitrate) as bus:
+        with canbus.open_bus(f"{a.interface}:{a.channel or ''}", a.bitrate) as bus:
             with pcm_diag.Pcm(bus, a.addr) as pcm:
                 cal_id = pcm_diag.text(pcm.did(0xF181))
             if volts is None:
                 try:
                     volts = pcm_diag.obd_volts(bus)
                 except RuntimeError as e:
-                    print(f"PID 0x42: {e}; measure with a meter and pass --volts")
+                    volts = bus.battery_volts() if hasattr(bus, "battery_volts") else None
+                    print(f"PID 0x42: {e}; " + (f"using the adapter's OBD pin 16 reading" if volts else
+                                                  "measure with a meter and pass --volts"))
     checks = run(a.rwd, a.backups, cal_id, volts)
     for c in checks:
         print(f"{'PASS' if c.ok else 'FAIL'}  {c.name:8} {c.detail}")
