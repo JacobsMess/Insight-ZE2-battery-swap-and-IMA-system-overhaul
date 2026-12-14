@@ -21,7 +21,10 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QRadioButton, QSplitter, QTableWidget,
                                QTableWidgetItem, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from . import calib, datalog, diag, editor, flasher, presets
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+from matplotlib.figure import Figure
+
+from . import calib, datalog, diag, editor, flasher, plot, presets
 from .decode import BUS_ROLE, OVERRIDDEN, Decoder
 from .link import DEFAULT_HOST, BoardError, Frame, Link
 from .overrides import Overrides
@@ -421,6 +424,13 @@ class CalTab(QWidget):
         self.title.setWordWrap(True)
         self.table = QTableWidget()
         self.table.itemChanged.connect(self.edited)
+        self.view = QComboBox()
+        self.view.addItems(plot.VIEWS)
+        self.view.setCurrentText(self.settings.value("chart_view", "Curves"))
+        self.view.currentTextChanged.connect(self._view_changed)
+        self.fig = Figure(figsize=(5, 4), dpi=100, layout="constrained")
+        self.canvas = FigureCanvasQTAgg(self.fig)
+        self._plot: plot.Data | None = None
         self.changes = QTreeWidget()
         self.changes.setHeaderLabels(["Table", "Cell", "Stock", "New", "Unit"])
         self.changes.header().setSectionResizeMode(QHeaderView.ResizeToContents)
@@ -431,7 +441,20 @@ class CalTab(QWidget):
         top = QWidget()
         tl = QVBoxLayout(top)
         tl.addWidget(self.title)
-        tl.addWidget(self.table)
+        chart = QWidget()
+        cl = QVBoxLayout(chart)
+        cl.setContentsMargins(0, 0, 0, 0)
+        vr = QHBoxLayout()
+        vr.addWidget(QLabel("Chart vs stock:"))
+        vr.addWidget(self.view)
+        vr.addStretch()
+        cl.addLayout(vr)
+        cl.addWidget(self.canvas, 1)
+        table_chart = QSplitter()
+        table_chart.addWidget(self.table)
+        table_chart.addWidget(chart)
+        table_chart.setSizes([500, 450])
+        tl.addWidget(table_chart, 1)
         bottom = QWidget()
         bl = QVBoxLayout(bottom)
         bl.addWidget(QLabel("Changes from stock"))
@@ -595,12 +618,14 @@ class CalTab(QWidget):
         if not s:
             self.title.setText(f"<b>{e.name}</b><br>{e.note}<br><i>Open an RWD to see the values.</i>")
             self.table.clear()
+            self._draw(None)
             return
         try:
             t, st = s.table(idx), s.stock_table(idx)
         except ValueError as err:
             self.title.setText(f"<b>{e.name}</b><br>Not available in {s.version}: {err}")
             self.table.clear()
+            self._draw(None)
             return
         raw = self.raw.isChecked()
         zu = "raw" if raw else calib.unit(e.z)
@@ -662,6 +687,26 @@ class CalTab(QWidget):
             self.table.setItem(r, c, item)
         self.table.resizeColumnsToContents()
         self._filling = False
+        words = e.kind == "words"
+        self._draw(plot.Data(e.name, e.kind, t.x_labels if words else t.x, t.y, rows,
+                             st.x_labels if words else st.x, st.y, stock_rows,
+                             "" if words else calib.unit(e.x), calib.unit(e.y) if e.kind == "2d" else "", zu))
+
+    # ---- chart ----
+    def _view_changed(self, view: str):
+        self.settings.setValue("chart_view", view)
+        self._draw(self._plot)
+
+    def _draw(self, d: "plot.Data | None"):
+        self._plot = d
+        if d is None:
+            self.fig.clear()
+        else:
+            allowed = plot.views(d.kind)
+            for i in range(self.view.count()):          # 3D only for 2D tables
+                self.view.model().item(i).setEnabled(self.view.itemText(i) in allowed)
+            plot.draw(self.fig, d, self.view.currentText())
+        self.canvas.draw_idle()
 
 
 # ---------------------------------------------------------------- flash and recover (hand-off to HondaReflashTool)

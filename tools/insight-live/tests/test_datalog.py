@@ -77,6 +77,10 @@ def test_gui_tabs_smoke(tmp_path):
     ct.table.item(5, 10).setText("9000")                  # 80 % row, 100 km/h column
     assert [(c.cell, c.new) for c in ct.session.changes()] == [("80 %, 100 km/h", 9000)]
     assert ct.changes.topLevelItemCount() == 1
+    assert ct._plot.delta()[4][9] == 9000 - 8000 and ct.fig.axes      # chart follows the edit
+    for view in ("Heatmaps", "Difference", "3D"):
+        ct.view.setCurrentText(view)
+        assert view.lower() in ct.fig._suptitle.get_text()
     ct.undo()
     assert not ct.session.changes()
     t0 = time.monotonic()
