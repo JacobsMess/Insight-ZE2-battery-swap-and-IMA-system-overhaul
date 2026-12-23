@@ -115,7 +115,7 @@ Rules: never command torque that the PCM hasn't requested beyond a configured ca
 3. **Logic-analyse the BECM↔DMCM UART (60-byte frame) and the helper-chip SIO0 link on the donor MCM**; confirm `0x179` limits (done in firmware), `0x231` D5D6 and the `0x141` status bits. Pulling sensors on the donor MCM on the bench produces the fault patterns.
 4. **SCIMD/SCIDM DC-DC serial** (logic analyser on the car, MCM connected).
 5. **Bench measurements** from [`measurements.md`](measurements.md): outline, gate inputs, contactors, resolver pairing, IPUA.
-6. **Resolver offset from HDS**, plus motor parameters (pole pairs, Ld/Lq, flux) for OI.
+6. **Resolver offset from HDS** for OI. Pole pairs (6), Ld/Lq and flux are estimated in [`motor-model.md`](../analysis/firmware-j-series/motor-model.md).
 7. **MPI non-destructive voltage checks** (~170 V ceiling, 34S2P).
 8. **v0.3 board layout**, then order.
 9. **Bench bring-up** with the donor MPI and motor: spin, torque, IMA crank at 0 rpm.
