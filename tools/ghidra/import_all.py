@@ -30,6 +30,7 @@ sys.path.insert(0, str(REPO / "tools" / "pcm-flash"))
 import honda_rwd  # noqa: E402
 
 SH, V850, M32R = "SuperH:BE:32:SH-2A", "V850:LE:32:default", "m32r:BE:32:fpu-32176"
+CSPEC = {M32R: ("-cspec", "cc32r")}  # arguments in R4-R7, the module's default is R0-R3
 # (module, image size) -> chip, Ghidra language. SH-2A is the closest Ghidra has to the SH-2E parts.
 CHIPS = {
     ("37805-RBJ", 0xF8000): ("SH7058", SH),
@@ -98,7 +99,7 @@ def analyse(ghidra: Path, rwd: Path, gzf: Path, log: Path) -> str:
         image, packed = Path(tmp) / gzf.stem, Path(tmp) / "out.gzf"
         image.write_bytes(r.image)
         text = headless(
-            ghidra, tmp, "tmp", "-import", image, "-processor", language,
+            ghidra, tmp, "tmp", "-import", image, "-processor", language, *CSPEC.get(language, ()),
             "-loader", "BinaryLoader", "-loader-baseAddr", hex(r.start), "-scriptPath", HERE,
             "-preScript", "HondaFirmware.java", "setup", chip,
             "-postScript", "HondaFirmware.java", "finish", chip, packed, log=log)

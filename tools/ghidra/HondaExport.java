@@ -13,6 +13,7 @@ import ghidra.app.util.parser.FunctionSignatureParser;
 import ghidra.program.database.SpecExtension;
 import ghidra.program.model.address.*;
 import ghidra.program.model.data.*;
+import ghidra.program.model.lang.CompilerSpecID;
 import ghidra.program.model.listing.*;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.*;
@@ -38,12 +39,23 @@ public class HondaExport extends GhidraScript {
 		calStart = toAddr(args[1]);
 		calEnd = toAddr(args[2]);
 		File out = new File(args[3]);
+		useCc32r();
 		prepareCalibration();
 		label(Files.readAllLines(Path.of(args[0])));
 		typeCalibrationScalars(new File(out, "scalars.tsv"));
 		end(true); // the decompiler threads read the committed program
 		start();
 		decompile(out);
+	}
+
+	// Honda built the battery ECU with a compiler that passes arguments in R4 to R7. Projects made before
+	// import_all.py chose it have the M32R module's default (R0 to R3), which loses every argument.
+	private void useCc32r() throws Exception {
+		CompilerSpecID cc32r = new CompilerSpecID("cc32r");
+		if (currentProgram.getLanguageID().toString().startsWith("m32r:") &&
+			!currentProgram.getCompilerSpec().getCompilerSpecID().equals(cc32r)) {
+			currentProgram.setLanguage(currentProgram.getLanguage(), cc32r, false, monitor);
+		}
 	}
 
 	// Calibration is data: undo code found there, and make it writable so that the C names each
@@ -219,13 +231,13 @@ public class HondaExport extends GhidraScript {
 	}
 
 	private static String readType(String mnemonic) {
-		String m = mnemonic.replace("_", "");
+		String m = mnemonic.toLowerCase().replace("_", "");
 		switch (m) {
-			case "mov.b": case "ld.b": case "sld.b": return "s8";
-			case "ld.bu": case "sld.bu": return "u8";
-			case "mov.w": case "ld.h": case "sld.h": return "s16";
-			case "ld.hu": case "sld.hu": return "u16";
-			case "mov.l": case "ld.w": case "sld.w": return "s32";
+			case "mov.b": case "ld.b": case "sld.b": case "ldb": return "s8";
+			case "ld.bu": case "sld.bu": case "ldub": return "u8";
+			case "mov.w": case "ld.h": case "sld.h": case "ldh": return "s16";
+			case "ld.hu": case "sld.hu": case "lduh": return "u16";
+			case "mov.l": case "ld.w": case "sld.w": case "ld": return "s32";
 			default: return null;
 		}
 	}
