@@ -58,9 +58,9 @@ ffff8a46	s16	motor_torque_actual_cvt	V	808A in the CVT unit
 ffff8a48	s16	motor_torque_request_cvt	V	8080 in the CVT unit
 ffff8ab3	u8	range_code	I	range selector
 ffff8b79	u8	mcm_can_fault_latch	V	0x141 or 0x179 lost; cleared only at init
-ffff8c96	u8	motor_torque_fallback_b	V	cause unknown
-ffff8cbf	u8	motor_torque_fallback_a	V	cause unknown
-ffff8df8	u8	motor_torque_fallback_c	V	cause unknown
+ffff8c96	u8	motor_torque_fallback_b	V	any of ten IMA-CAN frames invalid (list 0x1BFDC)
+ffff8cbf	u8	motor_torque_fallback_a	V	latched bus-off, PCM lost or MCM lost (matrix 0xC726)
+ffff8df8	u8	motor_torque_fallback_c	V	0x179 B5 == 6
 ffff90b6	u8	range_flag_13D_b5	I	0x13D B4 b5, probably D range
 ffff9170	u8	reverse_state	I	set in reverse on the logged drive
 ffffd692	s16	tx_161_b2b3	V	1260 constant in the log; meaning unknown
