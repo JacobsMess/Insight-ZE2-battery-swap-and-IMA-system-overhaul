@@ -1,0 +1,155 @@
+# addr	type	name	conf	note
+4830c	func	default_irq_handler	V	target of every unused interrupt vector
+264f8	func	app_main	I	RAM test, then the main loop
+41524	func	hardware_init	I	peripheral set-up, called once at start
+4e5d4	func	motor_torque_limits_from_maps	V	(power map P(rpm,V) * 9549/(10*rpm)) combined with the +/-100 Nm clamp, thermal and temperature limits: outputs max, min (0.01 Nm) and two angle limits
+4cc50	func	motor_thermal_limits	V	thermal index (torque, rpm, V, temperature) and HV-side temperature, each to a ramped torque limit
+575d0	func	motor_control_task	V	derating gain, final torque limits, actual torque filter, Id/Iq references and current control
+59460	func	can_and_limits_task	V	receives the tunnelled I-CAN frames, runs the torque limits, builds 0x111/0x141/0x143/0x19C
+5288c	func	drive_mode_task	V	mode state machine: turns the 0x115 command into a drive request
+5200c	func	set_drive_request	V	(on, drive mode, torque Q8 Nm, speed?, angle?, control method, ...)
+51358	func	hv_sense_frame_decode	V	UARTC0 frame from the isolated HV side: DC-link voltage, status bits, temperature
+2e840	func	hv_sense_frame_decode_early	I	second copy of the decoder with RAM scaling constants, probably used at start-up
+284c0	func	hv_sense_uart_rx	V	UARTC0 DMA receive into a 2 x 6 byte double buffer
+4a37c	func	hv_sense_frame_get	V	copies the newest UARTC0 frame out of the double buffer
+27350	func	becm_uart_task	V	UARTC1 link to the battery ECU (BECM): 5 byte status frame and frame tunnel
+2fcf8	func	uart2_monitor_handler	V	UARTC2 memory-read diagnostic protocol
+4fd08	func	can_rx_supervise	V	(id, slot, bus, enabled, ...): timeout state and field decode; bus 0 = F-CAN, bus 1 = I-CAN tunnelled from the BECM
+4f508	func	can_tx_tunnel	V	(id, length, data): puts a frame into the BECM tunnel buffer
+607a8	func	tunnel_tx_offset	V	0x111=0, 0x141=8, 0x19C=16, 0x143=24
+607e8	func	tunnel_tx_route	V	2 = send through the BECM tunnel
+4abfc	func	fcan_register_id	V	(kind, id, option): 0 = receive, 1 = diagnostic receive, 2 = transmit
+4b6d4	func	lookup_2d	V	lookup_2d(&map2d, x, y)
+4beac	func	lookup_1d	V	lookup_1d(&map1d, x)
+4c418	func	sat_s16	V	saturate to signed 16 bit
+4c3a0	func	clamp	V	clamp(x, lo, hi)
+4c450	func	abs_s32	V	saturated absolute value
+4c31c	func	lowpass_q16	V	(old, new, k): old + (new - old) * k / 65536, state kept x256
+67fc2	func	mul_div_s32	V	a * b / c, 64 bit intermediate, saturated
+685a0	func	mul_shift_round	V	(a * b) >> n, rounded and saturated
+685d8	func	mul_shift	V	(a * b) >> n
+68574	func	lowpass_step	V	(target, state[2], k): first order lag
+684c0	func	interpolate_q16	V	a + (b - a) * frac / 65536: called as (frac, a, b)
+684d0	func	isqrt	V	integer square root
+686a4	func	sin_cos	V	(angle, *sin, *cos): 16384 counts per turn, 0x4000 = 1.0
+49f8c	func	atan2_angle	I	(y, x): angle, 16384 counts per turn
+47ec8	func	split_u16	V	returns the high byte, stores the low byte
+4826c	func	critical_enter	I	(level)
+48260	func	critical_exit	I	
+49f78	func	get_supply_voltages	I	two filtered 16 bit readings compared with start-up thresholds
+60c90	func	get_hv_voltage	V	(value 0.05 V, status): status 1 = valid
+60bac	func	get_motor_rpm	V	(value rpm, status): status 1 = valid
+60ca4	func	get_hv_side_temperature	V	(value 0.1 C, status): status 1 = valid
+106d0	s16[16384]	sin_table	V	sin(2*pi*i/16384) * 16384
+18776	s16	cal_default_temperature	V	=250 0.1 C
+18778	s16	cal_default_hv_voltage	V	=200 0.05 V = 10 V
+1877e	s16	cal_default_rpm	V	=0
+18854	map2d	map_thermal_heat_vs_rpm_voltage	I	x = rpm, y = voltage in 0.01 V: term added to torque in the thermal index
+188c8	s16	cal_thermal_index_release	V	=3277 0.2
+188ca	s16	cal_thermal_index_trip	V	=13107 0.8
+188cc	s16	cal_thermal_limit_ramp	V	=200 0.01 Nm per tick
+188ce	s16	cal_thermal_hot_max	V	=10000 0.01 Nm: limit while tripped
+188d0	s16	cal_thermal_hot_min	V	=-2000 0.01 Nm: regen cut to -20 Nm while tripped
+188d2	s16	cal_thermal_ok_max	V	=10000 0.01 Nm
+188d4	s16	cal_thermal_ok_min	V	=-10000 0.01 Nm
+188e8	s16[5]	cal_temperature_limit_max	V	=10000,10000,10000,10000,10000 0.01 Nm: hottest, hot, warm, normal, fault. No cut at any temperature in J040
+188f2	s16[5]	cal_temperature_limit_min	V	=-10000,-10000,-10000,-10000,-10000 0.01 Nm
+188fc	s16	cal_temperature_limit_ramp	V	=200 0.01 Nm per tick
+188fe	s16[6]	cal_temperature_thresholds	V	=32767,32767,32767,32767,32767,32767 enter/stay pairs, 0.1 C: never reached, so the temperature limit is switched off in J040
+18aa4	s16	cal_assist_torque_default	V	=10000 0.01 Nm, used when voltage or rpm is invalid
+18aa6	s16	cal_regen_torque_default	V	=-10000 0.01 Nm, used when voltage or rpm is invalid
+18ae8	map2d	map_assist_power	V	W. x = motor rpm, y = HV voltage in 0.05 V. Limits assist in the drive logs
+18afc	map2d	map_regen_power	V	W. x = motor rpm, y = HV voltage in 0.05 V. Limits regen in the drive logs
+18b28	s16	cal_angle_max_default	V	=4779
+18caa	s16	cal_angle_min_default	V	=-4551
+18cec	map2d	map_angle_limit_max	I	x = motor rpm, y = HV voltage in 0.05 V: voltage-vector angle limit, 4096 = 90 degrees
+18d00	map2d	map_angle_limit_min	I	x = motor rpm, y = HV voltage in 0.05 V: voltage-vector angle limit
+18d14	s16	cal_torque_clamp_max	V	=10000 0.01 Nm = +100 Nm
+18d16	s16	cal_torque_clamp_min	V	=-10000 0.01 Nm = -100 Nm
+18d30	s32	cal_cNm_to_q8_a	V	=42949673 2^32/100: (x * this) >> 24 turns 0.01 Nm into Nm * 256
+18d6c	s32	cal_cNm_to_q8_b	V	=42949673 2^32/100
+1a032	s16	cal_gain_ramp_down	V	=16 of 16384 per tick, while the voltage angle is at its limit
+1a034	s16	cal_gain_ramp_up	V	=16 of 16384 per tick
+1a038	s32	cal_overspeed_start	V	=1638400 rpm * 256 = 6400 rpm: torque falls to 0 over the next 256 rpm
+1a03c	s32	cal_undervoltage_start	V	=18893 V * 256 = 73.8 V: full torque above
+1a040	s32	cal_undervoltage_end	V	=12800 V * 256 = 50 V: no torque below
+1a044	s32	cal_undervoltage_slope	V	=44057 1 / (73.8 - 50) V scaled
+1a048	s32	cal_actual_torque_lag	V	=1677722 0.1 per tick
+1a076	s16	cal_angle_clamp_max	V	=4779
+1a078	s16	cal_angle_clamp_min	V	=-4551
+1a088	s32[21]	table_id_positive_torque	V	Id reference per 10 Nm, 0 to 200 Nm, flat from 100 Nm; probably A * 256
+1a0dc	s32[21]	table_id_negative_torque	V	Id reference per -10 Nm, flat from -100 Nm; probably A * 256
+1a130	s32[21]	table_iq_positive_torque	V	Iq reference per 10 Nm, flat from 100 Nm; probably A * 256
+1a184	s32[21]	table_iq_negative_torque	V	Iq reference per -10 Nm, flat from -100 Nm; probably A * 256
+1a1e8	s32	cal_hv_present_threshold	I	=14080 V * 256 = 55 V, precharge or enable condition
+1a330	s32	cal_hv_voltage_gain	V	=4259840 65.0 * 65536: raw count to V * 256
+1a338	s32	cal_hv_voltage_min_valid	V	=2560 10 V
+1a33c	s32	cal_hv_voltage_offset	V	=2560 10 V
+3ff4008	u8[6]	hv_sense_rx_buffer_a	V	UARTC0 frame
+3ff400e	u8[6]	hv_sense_rx_buffer_b	V	UARTC0 frame
+3ff40ac	u8[5]	becm_uart_tx_frame	V	0x80|seq, length 5, 0, mode, checksum
+3ff4941	u8	temperature_limit_active	V	
+3ff4978	s16	hv_side_temperature	V	0.1 C, probably the inverter
+3ff497a	u8	hv_voltage_status	V	1 = valid
+3ff497c	s16	hv_voltage_limits	V	0.05 V, input of the power maps
+3ff4989	u8	motor_rpm_status	V	1 = valid
+3ff498a	s16	motor_rpm_limits	V	rpm, input of the power maps
+3ff49a4	s16	thermal_limit_max_ramped	V	0.01 Nm
+3ff49a6	s16	thermal_limit_min_ramped	V	0.01 Nm
+3ff49a8	s16	thermal_limit_max_target	V	0.01 Nm
+3ff49aa	s16	thermal_limit_min_target	V	0.01 Nm
+3ff49b2	s16	temperature_limit_max_target	V	0.01 Nm
+3ff49b4	s16	temperature_limit_min_target	V	0.01 Nm
+3ff49b6	s16	temperature_limit_max	V	0.01 Nm
+3ff49b8	s16	temperature_limit_min	V	0.01 Nm
+3ff49ba	s16	hv_side_temperature_filtered	V	0.1 C
+3ff49bc	s16	assist_power_limit	V	W
+3ff49be	s16	regen_power_limit	V	W, negative
+3ff49c0	s16	assist_torque_from_map	V	0.01 Nm
+3ff49c2	s16	regen_torque_from_map	V	0.01 Nm
+3ff49c4	s16	angle_limit_max_map	I	
+3ff49c6	s16	angle_limit_min_map	I	
+3ff49c8	s16	thermal_limit_max	V	0.01 Nm
+3ff49ca	s16	thermal_limit_min	V	0.01 Nm
+3ff4b7c	s32	torque_limit_max_q8	V	Nm * 256, before derating
+3ff4b80	s32	torque_limit_min_q8	V	Nm * 256, before derating
+3ff4b96	s16	motor_rpm	V	rpm
+3ff4b9a	s16	hv_voltage_005v	V	0.05 V
+3ff4cd4	s32	torque_command_q8	V	Nm * 256, from 0x115
+3ff5034	u8	gain_ramp_state	V	2 = falling, 3 = rising
+3ff506c	s32	torque_max_final_q8	V	Nm * 256, sent as 0x141 bytes 0-1
+3ff5070	s32	torque_min_final_q8	V	Nm * 256, sent as 0x141 bytes 2-3
+3ff5074	s16	derating_gain	V	ramp * overspeed * undervoltage, 0x4000 = 1.0
+3ff5076	s16	gain_ramp	V	0x4000 = 1.0
+3ff5078	s32	undervoltage_factor	V	
+3ff507c	s32	overspeed_factor	V	0x10000 = 1.0
+3ff5080	u8	drive_mode_request	I	0 or 0x12 forces torque to 0
+3ff5088	s32	torque_request_q8	V	Nm * 256
+3ff5098	s32	torque_actual_q8	V	Nm * 256: filtered request, sent as 0x141 bytes 4-5. This is a model value, not a measurement
+3ff509c	s32	torque_actual_copy_q8	V	Nm * 256
+3ff50a0	s32[2]	torque_actual_filter_state	V	
+3ff5118	s32	motor_speed_q8	V	rpm * 256
+3ff5140	u8	control_method	V	0x21 = Id/Iq tables; 0x23 and 0x24 = other current control
+3ff5173	u8	rx_115_status	V	
+3ff5174	u8	rx_179_status	V	
+3ff5175	u8	rx_17D_status	V	
+3ff5176	u8	rx_318_status	V	
+3ff5223	u8	rx_115_mode	V	0x115 byte 0
+3ff5224	u8	rx_115_mode_used	V	
+3ff5226	s16	rx_115_torque_request	V	0.01 Nm (0x115 bytes 1-2 are 0.02 Nm)
+3ff522a	u16	vehicle_speed	I	0x158 bytes 0-1 / 100
+3ff524e	s16	tx_111_hv_voltage	V	0.05 V, sent x5 as 0.01 V
+3ff5250	u16	tx_111_motor_rpm	V	rpm
+3ff5254	s16	tx_141_torque_max	V	0.01 Nm, sent /2
+3ff5256	s16	tx_141_torque_min	V	0.01 Nm, sent /2
+3ff5258	s16	tx_141_torque_actual	V	0.01 Nm, sent /2
+3ff5262	u8[40]	becm_tunnel_tx_payload	V	0x111 at 0, 0x141 at 8, 0x19C at 16, 0x143 at 24
+3ff5298	u8[5]	hv_sense_frame	V	type byte, voltage, status, data
+3ff52cc	s32	motor_speed_signed_q8	I	rpm * 256
+3ff53da	u8	hv_sense_status_bit0	V	
+3ff53dc	u8	hv_sense_status_bit1	V	
+3ff53f0	s32	hv_voltage_inverse	V	0x40000000 / (hv_voltage_q8 / 4)
+3ff53f4	s32	hv_voltage_q8	V	V * 256
+3ff9066	s16	motor_thermal_index	V	0x4000 = 1.0: trips at 0.8, releases at 0.2
+fffff148	u8	reg_fault_latch	I	bit 7 = hardware fault, switches the PWM off
+fffff7e3	u8	reg_pwm_output_enable	I	

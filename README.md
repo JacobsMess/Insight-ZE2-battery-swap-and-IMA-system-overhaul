@@ -41,7 +41,7 @@ stays as the reference design and fallback, and option C as the route to more vo
 | [`analysis/ima-firmware`](analysis/ima-firmware) | firmware comparisons and target Program IDs, measured assist envelope, electric-cruise findings and stock-MCM pack integration |
 | [`tools/insight-can-logger`](tools/insight-can-logger) | ESP32VWMITM firmware that logs F-CAN and IMA-CAN together and streams to SavvyCAN over Wi-Fi; tap (listen-only), diag and inline (MITM) modes |
 | [`tools/insight-live`](tools/insight-live) | Desktop GUI for that board: live decoded data, OBD/UDS reads, PCM calibration viewer, override control with instant off |
-| [`tools/ghidra`](tools/ghidra) | One command that decrypts every stock RWD and builds an analysed Ghidra 12.2 project from them (`python3 tools/ghidra/import_all.py`) |
+| [`tools/ghidra`](tools/ghidra) | One command that decrypts every stock RWD and builds an analysed Ghidra 12.2 project from them (`python3 tools/ghidra/import_all.py`), and one that labels the PCM, CVT and motor ECU programs and exports them as C with their calibration tables (`python3 tools/ghidra/export_c.py`) |
 | [`docs/route-recommendation.md`](docs/route-recommendation.md) | 9 Dec comparison of all routes against the firmware findings and the ~170 V MPI ceiling; recommends the stock MCM with a pack-input spoof and `0x231` SOC MITM |
 | [`docs/measurements.md`](docs/measurements.md) | the measurements still needed before the swap, using a donor IPU on the bench and back-probing the running car |
 | [`TODO.md`](TODO.md) | the running list of captures, decode work and build steps |

@@ -1,0 +1,116 @@
+# addr	type	name	conf	note
+8b08	func:int(int x)	sat_s16	V	saturate to signed 16 bit
+8adc	func:int(int x)	sat_abs	V	saturated absolute value
+9062	func:int(map2d *map, int x, int y)	lookup_2d	V	2-D table lookup: lookup_2d(&map2d, x, y)
+9690	func:uint(ushort value, byte *out)	split_u16	V	stores the low byte at out, returns the high byte
+1e870	func	app_main	I	called by the start stub at 0x8008
+26c20	func	ican_register_mailboxes	V	I-CAN (IMA-CAN) mailbox setup
+26d3e	func	can_mailbox_read	V	read a received CAN mailbox
+27340	func	can_rx_check	V	Honda nibble checksum check
+27dd4	func	rx_115_decode	V	0x115 torque request from the PCM
+27ed4	func	rx_12F_decode	V	0x12F demand from the PCM
+27f98	func	rx_141_handler	V	0x141 receive, timeout and fault latch
+28086	func	rx_141_decode	V	0x141 motor torque max/min/actual
+28770	func	rx_17D_decode	V	0x17D from the PCM
+285fc	func	rx_179_decode	V	0x179 battery allowances
+2c5a8	note	-	V	0x179 receive, timeout and fault latch
+2c3a8	func	can_tx_builders_and_rx_179	V	builds 0x13D and other CVT frames, handles received 0x179
+2e700	func	input_torque_estimate	V	engine map + motor torque +/- margin
+473a6	func	motor_torque_select	V	larger magnitude of 0x141 actual and 0x115 request, plus margin
+5c04c	func	motor_torque_unit_convert	V	0.02 Nm to the CVT internal unit
+3f10a	func	pressure_gain_select	I	writes the Q14 gain FFFF8466
+5a2b4	func	input_torque_gain_offset	V	(x - 8474) * gain, saturated, then mode-dependent processing
+53a40	func	dtc_p1890_monitor	V	pulley speed error monitor that selects P1890
+51dec	func	range_state_9170	I	writes FFFF9170, set in reverse on the logged drive
+30c54	func	torque_arbitration	I	large routine that includes the 0x13D ceiling choice
+31648	note	-	V	0x13D B5B6 ceiling: 8750 or 5250
+ffff8080	s16	rx_115_torque_request	V	0x115 B1B2, 0.02 Nm
+ffff8082	s16	rx_12F_b4b5	V	meaning unknown
+ffff8084	s16	rx_12F_b6_x4	V	pedal sensor B raw
+ffff8086	s16	rx_12F_total_demand	V	0x12F B2B3, 0.02 Nm
+ffff8088	s16	rx_12F_b0b1	V	meaning unknown
+ffff808a	s16	motor_torque_actual	V	0x141 B4B5, 0.02 Nm
+ffff808c	s16	motor_torque_max	V	0x141 B0B1; stored, no reader found
+ffff808e	s16	motor_torque_min	V	0x141 B2B3; stored, no reader found
+ffff80a0	s16	battery_discharge_limit_179	V	0x179 B2B3, W; stored, no reader found
+ffff80a2	s16	battery_charge_limit_179	V	0x179 B0B1, W; stored, no reader found
+ffff8136	s16	input_torque	V	input-torque estimate with margin, about 0.05 Nm per bit
+ffff8138	s16	input_torque_base	V	estimate before the margin
+ffff813a	s16	engine_torque_model	V	raw output of engine map 0xBB50
+ffff8140	s16	torque_ceiling_tx	V	0x13D B5B6
+ffff8466	s16	torque_gain_q14	V	16384 = 1.0
+ffff8474	s16	torque_offset	V
+ffff8664	s16	motor_torque_selected	V
+ffff8666	s16	motor_torque_used	V
+ffff8668	s16	motor_torque_margin	V
+ffff866a	s16	motor_margin_gain	V	/65536
+ffff86c4	s16	engine_speed	I	probably 0.25 rpm per bit
+ffff8708	s16	engine_load	I
+ffff8736	s16	tx_161_b0b1	V	meaning unknown
+ffff8738	s16	tx_161_b6_source	V	meaning unknown
+ffff8746	s16	pressure_calc_output	I	computed from 89BA; not shown to be a pressure
+ffff8944	s16	pulley_speed_a	I	compared in the P1890 monitor
+ffff8188	s16	pulley_speed_b	I	compared in the P1890 monitor
+ffff89b2	s16	input_torque_scaled	V	(8136 - 8474) * gain
+ffff89ba	s16	torque_calc_result	V	read by the caller of 0x5A2B4
+ffff8a34	s16	engine_torque_correction	I	subtracted from the engine model
+ffff8a46	s16	motor_torque_actual_cvt	V	808A in the CVT unit
+ffff8a48	s16	motor_torque_request_cvt	V	8080 in the CVT unit
+ffff8ab3	u8	range_code	I	range selector
+ffff8b79	u8	mcm_can_fault_latch	V	0x141 or 0x179 lost; cleared only at init
+ffff8c96	u8	motor_torque_fallback_b	V	cause unknown
+ffff8cbf	u8	motor_torque_fallback_a	V	cause unknown
+ffff8df8	u8	motor_torque_fallback_c	V	cause unknown
+ffff90b6	u8	range_flag_13D_b5	I	0x13D B4 b5, probably D range
+ffff9170	u8	reverse_state	I	set in reverse on the logged drive
+ffffd692	s16	tx_161_b2b3	V	1260 constant in the log; meaning unknown
+8400	u8	cal_balance_byte	V	makes the image byte sum 0 mod 256
+b92c	s16	cal_input_torque_adder	V
+bb50	map2d	map_engine_torque_model	V	speed x load, internal unit about 0.05 Nm
+bb64	s16	cal_torque_ceiling_normal	V	=8750 0.02 Nm = 175 Nm
+bb66	s16	cal_torque_ceiling_reverse	V	=5250 0.02 Nm = 105 Nm
+14890	map1d	map_motor_torque_fallback_assist	V	used when a fallback flag is set
+1489c	map1d	map_motor_torque_fallback_regen	V	used when a fallback flag is set
+148a8	map1d	map_motor_margin_gain	V	/65536, 0.96 to 8.11 %
+151fa	s16	cal_torque_gain_reverse	V	=29262 Q14, 1.786
+1060c	map2d	map_torque_offset	V
+17b34	s16[8]	cal_p1890_thresholds	I
+16158	s16	cal_pressure_calc_floor	V	=200
+9c80	u16	dtc_p1898	V	=6296
+9c82	u16	dtc_p1899	V	=6297
+# compiler run-time helpers, shown as operators in the C
+637b0	helper	div_s32	V	signed divide, r1 / r0
+637b8	helper	div_u32	V	unsigned divide, r1 / r0 (0 for divide by zero)
+638a4	helper	mod_u32	V	unsigned remainder, r1 % r0
+63a44	helper	shl_u32	V	shift r0 left by r1
+63b04	helper	shr_u32	V	logical shift r0 right by r1
+63be4	helper	sar_s32	V	arithmetic shift r0 right by r1
+63d80	helper	sar7	V	arithmetic shift right by 7
+63d82	helper	sar6	V	arithmetic shift right by 6
+63d90	helper	sar10	V	arithmetic shift right by 10
+63da4	helper	sar11	V	arithmetic shift right by 11
+63db8	helper	sar12	V	arithmetic shift right by 12
+63dcc	helper	sar13	V	arithmetic shift right by 13
+63980	func	copy_block	V	copies r0 bytes from r2 to r1 (register arguments are not shown)
+# shared maths helpers
+8900	func:int(int count)	delay_loop	V	busy-wait delay
+8ac2	func:int(int x)	abs_s16	V	absolute value, 16 bit
+8af2	func:uint(int x)	sat_u16	V	clamp to 0..65535
+8b1c	func:int(int x)	clamp_0_32767	V	clamp to 0..32767
+8b30	func:uint(int x)	sat_u8	V	clamp to 0..255
+8b46	func:int(int x)	sat_s8	V	clamp to -128..127
+8b5c	func:int(int x)	clamp_0_127	V	clamp to 0..127
+8b70	func:int(int x, int lo, int hi)	clamp	V	clamp(x, lo, hi)
+8b82	func:int(int a, int b)	min_s	V	signed minimum
+8b8c	func:int(int a, int b)	max_s	V	signed maximum
+8c3e	func:int(short old, uint *fraction, short new, ushort k)	lowpass_s16	V	old + (new - old) * k / 65536, signed
+8c9c	func:int(byte **list)	any_flag_in_list	V	OR over a list of flag pointers
+8cc4	func:int(map1d *map, int x)	lookup_1d	V	1-D table lookup
+9444	func:int(int a, int b)	add_sat_s32	V	saturated add
+9456	func:uint(uint a, uint b)	add_sat_u32	V	saturated add
+9464	func:int(int a, int b, int c)	mul_div_s32	V	a * b / c, 64 bit intermediate, saturated
+9568	func:uint(uint a, uint b, uint c)	mul_div_u32	V	a * b / c, 64 bit intermediate, saturated
+21b70	func:uint(void)	get_irq_mask	V	interrupt level from the status register
+8b96	func:int(int x0, int y0, int x1, int y1, int x)	interpolate	V	straight line between two points, flat outside
+8bc0	func:int(int old_x256, int new, ushort k)	lowpass_q16	V	(old * (65536 - k) + new * k) / 65536, result x256
+8bf8	func:uint(ushort old, ushort *fraction, ushort new, ushort k)	lowpass_u16	V	old + (new - old) * k / 65536, unsigned
