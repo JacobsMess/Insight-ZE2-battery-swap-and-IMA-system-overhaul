@@ -26,6 +26,6 @@ python preflight.py edited.RWD --backups backups --interface slcan --channel /de
 RWD_DIR=~/Desktop/Insight/rwd python -m pytest -q tests     # real-file tests run only with RWD_DIR set
 ```
 
-Honda firmware is not committed. The stock RWDs are in the project files (`uploads/hearth/77d4dcb5…`, a tar.gz) and every J-series version is in `insight/rwd-library/HondaCalibFiles_RBJ_and_CRZ_IMA.tar` (from bouletmarc/HondaCalibFiles).
+The stock PCM, CVT and MCM RWDs are in `firmware/stock-rwd/`. The originals are also in the project files (`uploads/hearth/77d4dcb5…`, a tar.gz) and every J-series version is in `insight/rwd-library/HondaCalibFiles_RBJ_and_CRZ_IMA.tar` (from bouletmarc/HondaCalibFiles).
 
 **Relocation.** Each patch is located in the target by the reference's bytes around it (±64 down to ±4 B, first unique match wins), and patches within 0x200 of each other must move by the same offset. Anything else is refused. All three sets relocate onto J510–J550, J570/J580, J610–J650, J670/J680 and 3050/3060 (EV tables −0x3E8…+0x1260, motor/battery caps −0x150…+0x2E4). Other markets' 1 MB images (A/L/D) have different EV tables and are refused; the 2 MB family (diag 0x0E: J040, E040, N/P/Q/T) is refused as a different layout with no 0x8400 balance byte.
