@@ -46,6 +46,13 @@ def test_load_and_identity_rebuild(tmp_path):
     assert honda_rwd.build(r, r.image) == p.read_bytes()
 
 
+def test_cipher_is_picked_by_byte_sum():
+    # A530 decodes its marker with two different op orders; the wrong one garbles 32 byte values.
+    stock = Path(__file__).resolve().parents[3] / "firmware" / "stock-rwd"
+    r = honda_rwd.load(next(stock.rglob("1K101-RBJ-A530-M1.rwd")))
+    assert sum(r.image) & 0xFF == 0
+
+
 def test_build_rejects_unbalanced(tmp_path):
     r = honda_rwd.load(make_rwd(tmp_path))
     img = bytearray(r.image); img[0x5000] ^= 1

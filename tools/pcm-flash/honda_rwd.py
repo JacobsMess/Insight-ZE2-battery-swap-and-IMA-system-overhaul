@@ -58,12 +58,19 @@ def _table(key: bytes, cipher: tuple) -> bytes:
 
 
 def _find_cipher(key: bytes, enc: bytes, marker: bytes) -> tuple:
+    """Several op orders can decode the marker; only the right one also gives a zero byte sum."""
+    fallback = None
     for perm in itertools.permutations(range(3)):
         for ops in itertools.product(OPS, repeat=3):
             cipher = (*perm, *ops)
             tbl = _table(key, cipher)
-            if len(set(tbl)) == 256 and marker in enc.translate(tbl):
+            if len(set(tbl)) != 256 or marker not in (img := enc.translate(tbl)):
+                continue
+            if sum(img) & 0xFF == 0:
                 return cipher
+            fallback = fallback or cipher
+    if fallback:
+        return fallback
     raise ValueError("cipher not found")
 
 
