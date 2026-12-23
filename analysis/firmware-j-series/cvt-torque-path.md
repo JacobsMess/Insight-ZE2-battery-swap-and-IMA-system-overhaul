@@ -74,7 +74,7 @@ Honda's published figures for the ZE2: engine 121 Nm net at 4500 rpm, motor 78 N
 
 So the CVT allows roughly 2–3× stock motor power from 3000 rpm up without changing anything on the CVT side. It binds only at low rpm, where the stock motor is already near the ceiling. The real limits for "substantially more" are the ones already documented:
 - PCM: assist map, 100 Nm hard cap (`0x1824C`), 13 kW cap (`0x18338`), `0x261`/`0x141` clamps ([pcm-maps.md](pcm-maps.md), [ima-control-overview.md](ima-control-overview.md)).
-- MCM/MPI current and voltage (stock ~10 kW; Open-sight estimate 15–20 kW bursts) and the pack's discharge power.
+- MCM/MPI current and voltage (stock ~10 kW; motor limit about 14 kW at 130 V, see [motor-model.md](motor-model.md)) and the pack's discharge power.
 
 ## 4. Control framing
 

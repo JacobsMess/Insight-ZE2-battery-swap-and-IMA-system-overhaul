@@ -80,7 +80,7 @@ Scripts are in scripts/mcm2:
   | Positive | 0x1b764 | −39181 | 0x1b80c | 69530 |
   | Negative | 0x1b7b8 | −31949 | 0x1b860 | −71565 |
 
-- **Current scaling (M/L).** If the units are Q8 A, then 100 Nm ≈ Iq 272 A with Id −153 A, about 312 A peak.
+- **Current scaling (V).** Q8 A in power-invariant dq, so 100 Nm = Iq 272 A with Id −153 A = 312 A dq = 180 A RMS per phase (255 A peak). See [motor-model.md](motor-model.md).
 - **Phase-current ADC (V).** Read from 0xFFFFF226/0xFFFFF228 (12-bit, masked 0xfff0) → gp+2058/2056. No software over-current threshold was found.
 - **Hardware over-current/fault latches (L):**
   - 0xFFFFF148 bit 7 gives fault code 8 and disables the PWM via 0xFFFFF7E3 bit 1;
@@ -166,7 +166,7 @@ Residual outliers are transients, explained by the input lag and the LPF (V).
 | | PI trim | 0x18930–0x18936. | — |
 | | Battery-path defaults | 0x187a2/4. | — |
 | **Full replacement** (inverter + controller) | — | Removes every firmware limit. | The PCM still needs 0x141, 0x169/0x179 and 0x261. The PCM-side 13 kW cap and its CVT gating (0x179 B2B3 ≥ 1500) remain unless the PCM is also changed. |
-| **Hard limits** | Hardware | Motor and IGBT current capability, roughly 300 A peak at the stock 100 Nm point (L); the hardware over-current latch; motor thermal limits. | Unknown margin. The 100 Nm Id/Iq table end suggests the factory design point. |
+| **Hard limits** | Hardware | Motor and IGBT current capability, 255 A peak (180 A RMS) at the stock 100 Nm point (V); the hardware over-current latch; motor thermal limits. | Unknown margin. The 100 Nm Id/Iq table end suggests the factory design point. |
 
 ## 8. Open items
 
@@ -175,4 +175,3 @@ Residual outliers are transients, explained by the input lag and the LPF (V).
 - BECM SOC integration and voltage resets.
 - DC-DC link identification.
 - The meaning of gp+4608.
-- The current-sensor gain in A/count.
