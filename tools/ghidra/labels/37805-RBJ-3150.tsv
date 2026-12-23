@@ -1,0 +1,305 @@
+# addr	type	name	conf	note
+8b0a	func:int(int x)	sat_s16	V	saturate to signed 16 bit
+8b26	func:int(int x)	clamp_0_32767	V	clamp to 0..32767
+8b7e	func:int(int x, int lo, int hi)	clamp	V	clamp(x, lo, hi)
+8b92	func:int(int a, int b)	min_s	V	signed minimum
+8b9c	func:int(int a, int b)	max_s	V	signed maximum
+8cb0	func	any_flag_in_list	V	OR over a list of flag pointers
+8ce0	func:int(map1d *map, int x)	lookup_1d	V	1-D table lookup: lookup_1d(&map1d, x)
+90b4	func:int(map2d *map, int x, int y)	lookup_2d	V	2-D table lookup: lookup_2d(&map2d, x, y)
+99e4	func:uint(ushort value, byte *out)	split_u16	V	stores the low byte at out, returns the high byte
+338ec	func	app_main	I	called by the start stub at 0x8008
+39834	func:byte(byte b7, byte b6, byte b5, byte b4, byte b3, byte b2, byte b1, byte b0)	pack_bits8	V	pack eight flags into one byte
+39612	func	can_mailbox_read	V	read a received CAN mailbox
+3bdfe	func	can_rx_check	V	Honda nibble checksum and rolling counter check
+3bf4a	func	can_checksum	V	Honda nibble checksum
+3901c	func	fcan_register_mailboxes	V	F-CAN mailbox setup
+394d0	func	ican_register_mailboxes	V	I-CAN (IMA-CAN) mailbox setup
+37168	func	pulse_output_dispatch	V	per-channel timed pulse requests; pin mapping not traced
+2b594	func	pulse_output_timer	V	pulse timer helper for one channel
+3e764	func	rx_111_decode	V	0x111 motor rpm and HV voltage
+3e8e4	func	rx_13D_decode	V	0x13D from the CVT: range flags and input-torque ceiling
+3eb68	func	rx_141_decode	V	0x141 motor torque max/min/actual
+3edca	func	rx_147_decode	V	0x147 from the CVT
+3efe8	func	rx_169_decode	V	0x169 battery power and limits
+3f18c	func	rx_179_decode	V	0x179 battery charge/discharge allowances
+3f286	func	rx_231_decode	V	0x231 state of charge
+3f33a	func	rx_261_decode	V	0x261 torque limits from the battery ECU
+3f398	func	rx_307_decode	V	0x307 SOC copy and a temperature-like byte
+3f554	func	rx_41B_decode	V	0x41B from the CVT
+3c368	func	rx_1AA_decode	V	F-CAN 0x1AA, VSA status
+3c306	func	rx_1A4_decode	V	F-CAN 0x1A4
+3f5f8	func	pedal_process	V	accelerator pedal sensors to pedal words
+4cf02	func	ican_task	V	I-CAN receive/transmit task
+5854c	func	ev_fuel_cut_master_permit	V	ANDs all fuel-cut/EV permits into FFFF7137, then resolves the fuel-cut state FFFF713F
+59138	func	cylinder_idle_sequencer	V	all-cylinder idle (valve pause) state FFFF715A / FFFF7154
+57246	func	cylinder_idle_transition	V	per-cylinder transition into idle
+59438	func	cylinder_idle_time_limit	V	counter FFFF4C34 against cal 0xDED8
+59048	func	ev_fault_inhibit	V	OR of the fault list at 0x2160C and pedal faults
+713e8	func	valve_pause_permit	V	writes FFFF74BE
+5490a	func	catalyst_temp_model	I	writes FFFF4B52, 0.1 C
+53da6	func	crank_start_flags	I	writes FFFF70D1 / FFFF70D4
+5ac46	func	pedal_to_load_maps	V	two pedal maps indexed by pedal and speed
+5ab84	func	pedal_load_scale	V
+5a050	func	pedal_or_cruise_load	V	max of pedal load and cruise-control load
+5aeda	func	driver_load_request	V	writes FFFF4D1E, blend with the idle-control load
+831e0	func	soc_band_classifier	V	SOC bands with hysteresis from cal 0x18286
+8219c	func	ima_torque_limits	V	assist ceiling and regen floor: min/max of own maps, 0x261 and 0x141
+82e44	func	battery_to_shaft_power	V	battery power through the efficiency maps (power, HV volts, motor rpm)
+82f76	func	power_to_torque	V	T[0.02 Nm] = 477.46 * P[W] / n[rpm]
+83696	func	battery_power_limits	V	assist 5792 and regen 5796 battery power caps
+83db0	func	cruise_charge_target	I	writes FFFF57A6
+848d6	func	ima_manager_step_2	I	second call of the IMA manager, purpose not traced
+84da2	func	ima_mode_inputs	I	mode selection inputs
+8594a	func	ima_mode_state_machine	V	writes the 0x115 mode byte FFFF78D0: 0x21 start, 0x22 idle, 0x23 auto-stop, 0x40 drive
+8629e	func	ima_torque_idle_start_stop	V	torque request in modes 0x21, 0x22 and 0x23
+86944	note	-	I	auto-stop spin-down brake torque, writes torque_request_auto_stop
+86aca	func	ev_budget_to_load_and_compare	V	converts the EV torque budget to load limits, then sets FFFF78E8 when the driver load exceeds them
+86d26	note	-	V	EV pedal-exit compare: driver load against the EV budget load
+87602	func	regen_target	I	coast and brake regeneration
+87aec	func	ima_torque_drive	V	torque request in drive mode, writes FFFF592C (assist, regen and EV)
+88374	func	assist_candidates	V	four assist candidates, assist permit and the EV pedal/regen permit FFFF78E7
+88a26	func	total_torque_demand	V	clamps total demand to the CVT ceiling, writes FFFF58B8
+88b84	func	driver_torque_demand	I
+88fa4	func	friction_torques	I	engine friction and pumping torque tables
+89654	func	torque_windows	V	motor torque windows 594C/594E and the EV torque budget
+89934	func	torque_windows_from_169	I	windows 5968/596A
+89b3a	func	charge_torque	I	writes FFFF5984
+89d86	func	ima_manager	V	calls the IMA torque functions in order, then arbitrates the request FFFF5942
+803e6	func	task_803e6	I	periodic task that runs the EV permit; period unknown
+ffff44c4	s16	app_a_raw	V	accelerator pedal sensor A, AN0 >> 6
+ffff44c6	s16	app_b_raw	V	accelerator pedal sensor B, AN16 >> 6
+ffff4538	s16	demand_floor_45xx	I	floor for the total demand
+ffff45ba	s16	baro_pressure	I	0.1 mmHg
+ffff45c8	s16	manifold_pressure	I	0.1 mmHg
+ffff45f2	s16	coolant_temp	I	0.1 C
+ffff4628	s16	motor_rpm	V	0x111 B0B1
+ffff462a	s16	hv_voltage	V	0.05 V (0x111 bytes 2-3 / 5)
+ffff462c	s16	cvt_echo_total_demand	V	0x13D B0B1, echoes 0x12F B2B3
+ffff462e	s16	cvt_torque_ceiling	V	0x13D B5B6, 0.02 Nm; 8750 normal, 5250 in reverse
+ffff4630	s16	rx_13D_b2b3	V	meaning unknown
+ffff4632	s16	motor_torque_actual	V	0x141 B4B5, 0.02 Nm
+ffff4634	s16	motor_torque_max	V	0x141 B0B1, 0.02 Nm
+ffff4636	s16	motor_torque_min	V	0x141 B2B3, 0.02 Nm
+ffff463c	s16	battery_power	V	0x169 B0B1, W
+ffff463e	s16	battery_discharge_limit_169	V	0x169 B4B5, W
+ffff4640	s16	battery_charge_limit_169	V	0x169 B2B3, W
+ffff4642	s16	battery_discharge_limit_179	V	0x179 B2B3, W
+ffff4644	s16	battery_charge_limit_179	V	0x179 B0B1, W
+ffff4646	s16	soc	V	0x231 B2B3, 0.01 %
+ffff4648	s16	accessory_power	V	0x231 B4B5, W (DC-DC load)
+ffff464a	s16	torque_max_261	V	0x261 B0B1, 0.02 Nm
+ffff464c	s16	torque_min_261	V	0x261 B2B3, 0.02 Nm
+ffff464e	s16	soc_307	V	0x307 B0 * 100
+ffff4650	s16	rx_307_b2b3	V	SOC copy
+ffff4652	s16	temperature_307	I	0x307 B1 * 10 - 400, 0.1 C
+ffff465e	s16	pedal_a	V	scaled pedal A
+ffff4664	s16	pedal_b	V	scaled pedal B
+ffff4666	s16	pedal_percent	V	0.01 %, sent on F-CAN 0x13A
+ffff4668	s16	pedal_torque_path	V	pedal used by the torque path, 0..20000
+ffff4832	s16	engine_rpm	V	crank speed
+ffff48b0	s16	vehicle_speed	V	km/h
+ffff48b2	s16	vehicle_speed_delta	I
+ffff48ba	s16	intake_minus_baro	I
+ffff4b52	s16	catalyst_temp	I	0.1 C
+ffff4bc0	s16	map_minus_baro	V	45C8 - 45BA, intake vacuum
+ffff4c24	s16	ev_entry_delay	I
+ffff4c34	s16	cylinder_idle_counter	V	time limit counter, limit cal 0xDED8
+ffff4c78	s16	motor_torque_tracking_error	V	|actual - requested|
+ffff4cc8	s16	pedal_load	V	16660 = full load
+ffff4ce0	s16	idle_control_load	I
+ffff4d1e	s16	driver_load_request_value	V	compared with the EV budget load 5830
+ffff4d50	s16	pedal_or_cruise_load_value	V
+ffff4d92	s16	idle_target_rpm_a	I
+ffff4d96	s16	idle_target_rpm_b	I
+ffff5712	s16	engine_rpm_ima	I
+ffff5724	s16	battery_power_filtered	V	filtered 463C
+ffff572a	s16	accessory_power_filtered	V	filtered 4648
+ffff5738	s16	motor_cmd_max	V	0.02 Nm
+ffff573a	s16	motor_cmd_min	V	0.02 Nm
+ffff5758	s16	assist_ceiling	V	min(575C, 464A, 4634)
+ffff575a	s16	regen_floor	V	max(575E, 464C, 4636)
+ffff575c	s16	assist_map_torque	V	from map 0x18250
+ffff575e	s16	regen_map_torque	V	from map 0x1825C
+ffff578e	s16	charge_power_target_sel	I
+ffff5792	s16	battery_power_cap_assist	V	W
+ffff5796	s16	battery_power_cap_regen	V	W
+ffff579c	s16	battery_power_target	I	W
+ffff57a0	s16	idle_charge_target	I	W
+ffff57a6	s16	cruise_charge_target_value	I	W
+ffff57ea	s16	idle_charge_torque	I
+ffff57ee	s16	torque_request_idle	V	used in mode 0x22
+ffff57fa	s16	torque_request_auto_stop	V	used in mode 0x23
+ffff5814	s16	start_pi_integrator	V
+ffff5820	s16	start_target_rpm	V
+ffff5824	s16	torque_request_start	V	used in mode 0x21
+ffff5830	s16	ev_exit_load	V	driver load above this ends EV
+ffff5832	s16	ev_exit_load_hysteresis	V
+ffff58a2	s16	pedal_blend_threshold	I
+ffff58b2	s16	total_torque_demand_raw	V	0x12F B2B3, 0.02 Nm
+ffff58b4	s16	engine_part_of_demand	I
+ffff58b6	s16	motor_part_of_demand	I
+ffff58b8	s16	total_torque_demand_limited	V	after the CVT ceiling
+ffff58ca	s16	engine_torque_demand	I
+ffff58d8	s16	engine_friction_torque	I	from table 0x1AE3C
+ffff58e0	s16	engine_torque_target	V	58B8 - 5908
+ffff58e8	s16	assist_candidate_cruise	V
+ffff58f2	s16	assist_selected	V	largest enabled candidate
+ffff58f6	s16	assist_candidate_wot	I
+ffff58fc	s16	assist_candidate_speed	I
+ffff5900	s16	assist_candidate_rpm	I
+ffff5906	s16	motor_demand	V
+ffff5908	s16	motor_share	V	subtracted from total demand to give the engine target
+ffff5926	s16	regen_torque_target	V
+ffff592a	s16	motor_target_unfiltered	V
+ffff592c	s16	torque_request_drive	V	used in mode 0x40, 0.02 Nm
+ffff5942	s16	torque_request_115	V	final request, 0x115 B1B2, 0.02 Nm
+ffff594c	s16	motor_window_max	V	0.02 Nm
+ffff594e	s16	motor_window_min	V	0.02 Nm
+ffff5968	s16	motor_window2_max	I
+ffff596a	s16	motor_window2_min	I
+ffff5984	s16	charge_torque_value	I
+ffff598a	s16	ev_torque_budget	V	min(598C, 594C)
+ffff598c	s16	ev_torque_budget_raw	V	from map 0x1BE6C or 0x1BE80
+ffff6b46	u8	brake_switch	V	sent as F-CAN 0x17C B4 b0
+ffff6bca	u8	ev_permit_unknown_6bca	V	required by the EV permit; no writer found, meaning unknown
+ffff6cd3	u8	vsa_status	V	0x1AA B2 bits 1:0; EV needs 1
+ffff6d46	u8	cvt_range_flag	V	0x13D B4 b5, probably D range
+ffff6d9a	u8	mcm_can_fault_latch	V	any of the seven MCM frames lost; cleared only at init
+ffff6db5	u8	cvt_can_fault_latch	V
+ffff70f4	u8	ev_test_mode	I
+ffff7136	u8	ev_permit_idle_control	V
+ffff7137	u8	ev_master_permit	V
+ffff7138	u8	ev_inhibit_rpm_high	V
+ffff7139	u8	ev_permit_speed	V
+ffff713a	u8	ev_motor_torque_positive	V
+ffff713b	u8	ev_permit_rpm_floor	V
+ffff713c	u8	ev_permit_intake_pressure	V
+ffff713d	u8	ev_permit_catalyst_temp	I
+ffff713e	u8	fuel_cut_request	V	4 = cut
+ffff713f	u8	fuel_cut_state	V	4 = cut
+ffff7140	u8	ev_inhibit_hard_decel	V
+ffff7142	u8	ev_inhibit_time_limit	V
+ffff7143	u8	ev_inhibit_fault	V
+ffff7144	u8	cylinder_idle_possible	V
+ffff714e	u8	fuel_cut_state_changed	V	0x173 D1 bit 6
+ffff714f	u8	fuel_cut_transition	V	4 = entering, 0x40 = leaving
+ffff7152	u8	cylinder_transition_pending	V
+ffff7154	u8	all_cylinders_idle	V	0x173 D2 bit 7
+ffff715a	u8	cylinder_idle_state	V	4 = all idle
+ffff71ea	u8	idle_control_state	I
+ffff7200	u8	fuel_cut_reported	V	0x17D D3 bit 0
+ffff74be	u8	ev_inhibit_valve_pause	V
+ffff781c	u8	ev_budget_alt_select	V	with 7823 > 8 selects map 0x1BE80; cause unknown
+ffff782e	u8	soc_band	V	8 high, 4 normal, 2 low, 1 very low
+ffff7802	u8	pedal_pressed	V
+ffff78c0	u8	mode_start_request	I
+ffff78c6	u8	mode_drive_request	I
+ffff78d0	u8	ima_mode	V	0x115 B0
+ffff78d2	u8	select_torque_idle	V
+ffff78d3	u8	select_torque_drive	V
+ffff78d4	u8	select_torque_start	V
+ffff78e2	u8	select_torque_auto_stop	V
+ffff78e7	u8	ev_permit_pedal_and_regen	V
+ffff78e8	u8	ev_demand_above_budget	V
+ffff78ea	u8	ev_inhibit_regen_window	V
+ffff78ec	u8	assist_permit	V
+ffff7906	u8	regen_enable	V
+ffff793c	u8	torque_request_zero	V
+ffff794b	u8	discharge_allowance_ok	V	0x179 B2B3 above cal 0x1BCAE
+ffff7953	u8	force_charge	I
+ffff7be4	s16	ev_idle_control_timer	V
+ffff7be8	s16	ev_entry_timer	V	reload cal 0xDEB0
+ffff7bea	s16	ev_reentry_lockout_timer	V	reload cal 0xDEB2
+ffff7c24	s16	fuel_telemetry_14D	V	0x14D D2D3; scaling unknown
+8400	u8	cal_balance_byte	V	makes the image byte sum 0 mod 256
+de3a	s16	cal_ev_idle_control_ticks	V	=400
+de3c	s16	cal_ev_rpm_max_enter	V	=3200
+de3e	s16	cal_ev_rpm_max_stay	V	=3000
+de40	s16	cal_ev_baro_min	I	=4390 0.1 mmHg
+de42	s16	cal_ev_coolant_min	I	=600 0.1 C
+de68	s16[6]	cal_ev_speed_min	V	=25,22,18,15,12,15 km/h; enter/stay pairs are [0]/[1], [2]/[5] and [3]/[4]
+de74	s16	cal_ev_motor_torque_enter	V	=1
+de76	s16	cal_ev_motor_torque_stay	V	=-150
+de78	s16[12]	cal_ev_rpm_floor	V	=1600,1200,1000,950,1100,1050 rpm, then offsets
+de96	s16	cal_ev_intake_pressure	V	=98
+deac	s16	cal_ev_catalyst_enter	I	=3000 0.1 C
+deae	s16	cal_ev_catalyst_stay	I	=2500 0.1 C
+deb0	s16	cal_ev_entry_delay_ticks	V	=45
+deb2	s16	cal_ev_reentry_lockout_ticks	V	=100
+ded8	s16	cal_cyl_idle_limit_ticks	V	=480
+deda	s16	cal_cyl_idle_clear_below	V	=1
+dedc	s16	cal_cyl_idle_decrement	V	=8
+dede	s16	cal_cyl_idle_increment	V	=1
+16f78	s16	cal_pedal_pressed_threshold	V	=40
+1824c	s16	cal_torque_cap_max	V	=5000 0.02 Nm = 100 Nm
+1824e	s16	cal_torque_cap_min	V	=-5000
+18250	map1d	map_assist_power_vs_motor_rpm	V	W vs rpm
+1825c	map1d	map_regen_power_vs_motor_rpm	V	W vs rpm
+18286	s16[10]	cal_soc_bands	V	=8000,7500,3000,2501,5000,4500 0.01 %, enter/leave pairs
+18338	s16	cal_assist_battery_power_cap	V	=13000 W
+18354	map1d	map_assist_soc_factor_fast	V	above 30 km/h
+18360	map1d	map_assist_soc_factor_slow	V	below 20 km/h
+18372	s16	cal_regen_battery_power_floor	V	=-10700 W
+18380	map1d	map_regen_soc_fade	V	factor vs SOC
+183ac	map1d	map_idle_charge_vs_rpm	I
+1868c	map1d	map_cruise_charge_floor	I	W
+18698	map2d	map_cruise_charge_b	I	W, rpm x vacuum
+186ac	map2d	map_cruise_charge_c	I	W, rpm x vacuum
+186c0	map2d	map_cruise_charge_a	I	W, rpm x vacuum
+186fc	map1d	map_cruise_charge_baro	I
+18708	map1d	map_cruise_charge_speed	I
+189b8	map1d	map_auto_stop_soc_enter	V	0.01 %
+189c4	map1d	map_auto_stop_soc_stay	V	0.01 %
+18bb8	map1d	map_start_target_rpm	V
+19144	map1d	map_assist_ramp_gain	I
+19378	s16	cal_ev_exit_hysteresis_torque	V	=500 0.02 Nm = 10 Nm
+17e98	map2d	map_efficiency_84V	V	battery to shaft power
+17eac	map2d	map_efficiency_112V	V	battery to shaft power
+17ec0	map2d	map_efficiency_134V	V	battery to shaft power
+17ed4	s16	cal_power_to_torque_factor	V	=9778
+1ae3c	map1d	map_engine_friction	I	0.02 Nm vs rpm
+1b25c	map1d	map_cruise_assist_soc_gain_alt	V
+1b268	map1d	map_cruise_assist_soc_gain	V
+1b28c	map2d	map_cruise_assist_alt	V	0.02 Nm, rpm x vacuum
+1b2a0	map2d	map_cruise_assist	V	0.02 Nm, rpm x vacuum
+1b2cc	map1d	map_assist_cap_vs_speed	I
+1b334	map1d	map_wot_assist_rpm	I
+1b340	map1d	map_wot_assist_speed	I
+1b644	map1d	map_coast_regen_vs_speed	I	W
+1b650	map1d	map_brake_regen_vs_speed	I	W
+1bcae	s16	cal_discharge_permit_enter	V	=2000 W
+1bcb0	s16	cal_discharge_permit_stay	V	=1500 W
+1be6c	map2d	map_ev_power_budget	V	W, speed x SOC
+1be80	map2d	map_ev_power_budget_alt	V	W, speed x SOC
+e910	map2d	map_pedal_a	V	pedal x speed
+e8fc	map2d	map_pedal_b	V	pedal x speed
+e7e0	map1d	map_pedal_to_load	V
+2160c	ptr[43]	ev_fault_flag_list	V	43 pointers to fault flags
+240c8	ptr[20]	torque_to_load_map_list	I	20 rpm-banded torque to load tables
+# compiler run-time helpers, shown as operators in the C
+a2dcc	helper	div_s32	V	signed divide, r1 / r0
+a2dd4	helper	div_u32	V	unsigned divide, r1 / r0 (0 for divide by zero)
+a2ea8	helper	div_s16	V	16 bit signed divide, r1 / r0
+a2eec	helper	mod_s32	V	signed remainder, r1 % r0
+a2f04	helper	mod_u32	V	unsigned remainder, r1 % r0
+a3000	helper	shl_u32	V	shift r0 left by r1
+a30c0	helper	shr_u32	V	logical shift r0 right by r1
+a3180	helper	sar_s32	V	arithmetic shift r0 right by r1
+# shared maths helpers
+8900	func:int(int count)	delay_loop	V	busy-wait delay
+8ac2	func:int(int x)	abs_s16	V	absolute value, 16 bit
+8ade	func:int(int x)	abs_s32	V	absolute value, 32 bit
+8af4	func:uint(int x)	sat_u16	V	clamp to 0..65535
+8b3e	func:uint(int x)	sat_u8	V	clamp to 0..255
+8b54	func:int(int x)	sat_s8	V	clamp to -128..127
+8b6a	func:int(int x)	clamp_0_127	V	clamp to 0..127
+8ba6	func:int(int x0, int y0, int x1, int y1, int x)	interpolate	V	straight line between two points, flat outside
+8bd0	func:int(int old_x256, int new, ushort k)	lowpass_q16	V	(old * (65536 - k) + new * k) / 65536, result x256
+8c06	func:uint(ushort old, ushort *fraction, ushort new, ushort k)	lowpass_u16	V	old + (new - old) * k / 65536, unsigned
+8c52	func:int(short old, uint *fraction, short new, ushort k)	lowpass_s16	V	old + (new - old) * k / 65536, signed
+9798	func:int(int a, int b)	add_sat_s32	V	saturated add
+97aa	func:uint(uint a, uint b)	add_sat_u32	V	saturated add
+97b8	func:int(int a, int b, int c)	mul_div_s32	V	a * b / c, 64 bit intermediate, saturated
+98bc	func:uint(uint a, uint b, uint c)	mul_div_u32	V	a * b / c, 64 bit intermediate, saturated
+2aec8	func:uint(void)	get_irq_mask	V	interrupt level from the status register
