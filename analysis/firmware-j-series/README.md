@@ -22,6 +22,7 @@ It also covers Peter Perkins' CR-Z forum material, which includes the IMAC&C sou
 | [ev-cruise-slider.md](ev-cruise-slider.md) | Slider-driven EV cruise with the pedal at rest: coast fuel-cut limits, no PCM torque-mismatch DTC, CVT coast ratio, `0x115` substitution plan |
 | [pcm-maps.md](pcm-maps.md) | PCM torque modes, demand chain, assist/regen maps and limits |
 | [mcm-limits.md](mcm-limits.md) | DMCM `0x141` chain (car matches J040), `0x261` from the BECM, current clamps |
+| [motor-model.md](motor-model.md) | IMA motor constants, torque and power limits at 130 V, back-EMF |
 | [torque-power-rpm-full-system.md](torque-power-rpm-full-system.md) | Cross-ECU torque, power and rpm limits, the EV table selection and road-slope signal, and the state of the patch sets |
 | `scripts/` | Disassemblers (SH, V850, M32R subsets) and table and xref tools used above |
 
