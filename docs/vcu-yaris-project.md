@@ -43,13 +43,22 @@ Confidence: **[V]** checked in firmware, logs or a bench test. **[I]** inferred 
 | PCM | Stock calibration first | A reflash is only useful once the hardware works at stock limits |
 | VCU | STM32G474, three CAN buses, no high voltage on the board | Three built-in CAN controllers. Reuses the repo's existing STM32 design and Captur code |
 
-**Power.** The BMS reported a 20.4–23.1 kW discharge limit on the bench. **That isn't the pack's full rating:** it was read at only 23.5 %
-charge and 15–18 °C, and it rose with temperature, from 20.4 kW at 15 °C to 23.1 kW at 17 °C [V]. It should be higher when warm and around half
-charged [I]. Regen read a constant 35 kW. In the Captur the pack works with a 36 kW motor and an 18 kW starter-generator (Renault's figures). That
-fits a stronger pack but doesn't prove 36 kW from the battery, because the engine can feed the motor through the starter-generator.
+**Power.** The cells are Vehicle Energy Japan (VE-J) 5 Ah hybrid cells. VE-J publishes no Captur power figure, but rates its 38-cell module of
+5 Ah cells at 24 kW ([VE-J modules](https://www.ve-j.co.jp/en/product-01.html)). Scaled to 68 cells that's **about 43 kW [I]**. VE-J doesn't
+say for how long, at what charge or at what temperature, so treat it as a short-burst figure.
 
-So the design target is **about 25 kW at the crankshaft in short bursts**, needing about 30 kW from the battery. The VCU always follows the
-live BMS limit. Allow for voltage sag: at about 0.19 ohm [V, BMS value], 130 A pulls the pack down by about 24 V.
+| Limit | Power from the pack |
+|---|---|
+| BMS limit read on the bench, 23.5 % charge, 15–18 °C | 20.4–23.1 kW [V], rising with temperature |
+| Needed for 25 kW at the crankshaft | about 30 kW, 120–140 A |
+| VE-J module rating scaled to 68 cells | about 43 kW [I] |
+| Pack fuse, 225 A, allowing for voltage sag | about 44–52 kW. It protects the wiring; it isn't a cell rating |
+
+So the design target stays at **about 25 kW at the crankshaft in short bursts**. At that level the motor and the inverter's 200 A RMS limit
+are reached before the cells' estimated rating. The VCU always follows the live BMS limit. The BMS also reported only 3.4 kW when the pack was
+nearly empty, so expect power to fall away sharply at low charge.
+
+At about 0.19 ohm [V, BMS value], 130 A pulls the pack down by about 25 V and makes about 3.2 kW of heat inside it. 25 kW is for bursts only.
 
 **What the motor could do** (model from Honda's firmware, 200 A RMS, not measured):
 
@@ -116,7 +125,7 @@ between two modules.
 3. **Add a main- contactor.** The Captur pack switches the positive side only; its negative is hard-wired [V]. A second contactor
    gives a full disconnect and a backup if main+ welds.
 4. **Add a DC fuse** next to the pack, rated for at least 450 V DC. 30 kW from a sagging pack is about 130–145 A, so expect a
-   175 A class fuse. The pack's own fuse was described as 225 A, 500 V: read its label. Size it to protect the cable too.
+   175 A class fuse. The pack's own fuse is 225 A, 500 V (reported by the owner). Size the new one to protect the cable too.
 5. **No extra HV sensor is needed.** Battery-side voltage and current come from the Captur BMS, and inverter-side voltage from the
    inverter board, all over CAN (section 4.1). If the BMS current fails its test, add an isolated CAN current sensor then.
 6. **Bypass the boost stage** as the OpenInverter wiki describes: the pack feeds the inverter bus through contactors and precharge.
@@ -186,13 +195,13 @@ insulation test still comes first.
 
 - **Repair the pack first.** Some bus bars were cut for an earlier 34S2P plan. They must be properly repaired, any parallel links removed,
   and the original 68S layout proven before anything else here.
-- Cells were identified as VEJ 5 Ah prismatic. The voltage limits still need confirming.
+- Cells: VE-J 5 Ah prismatic, NMC. Renault's E-Tech training manual gives the chemistry and 285 V, which is 4.19 V per cell.
 - **The VCU drives the contactors.** The BMS has no connection to the coils [V]. On the bench it has never requested closure
   (91CA/91CB stay 0), so the VCU uses its own checks and doesn't wait for that request.
-- **Cell chemistry and limits aren't confirmed [?].** The existing firmware uses 4.15 V and 3.10 V soft limits, 4.20 V and 3.00 V
-  hard limits. Confirm the chemistry before trusting the upper values, and start with 4.05 V.
+- **The cells' exact voltage limits aren't confirmed [?].** The existing firmware uses 4.15 V and 3.10 V soft limits, 4.20 V and 3.00 V
+  hard limits. Start with a 4.05 V maximum.
 - **No regen below 5 °C** until there's data to support it.
-- The pack is liquid cooled. Its cooling thermistor input needs identifying (LV pins 8 and 12) [?].
+- **Check how the pack is cooled [?].** Bench notes say liquid, Renault's manual says air, and VE-J says indirect. Look for coolant ports. Its cooling thermistor input needs identifying (LV pins 8 and 12) [?].
 
 ### 4.1 Voltage, current and precharge
 
@@ -295,7 +304,7 @@ generated voltage, and the resolver offset and direction.
 ## 8. Cooling and packaging
 
 - **Location:** put the inverter in the old IPU bay if it fits. The phase cables, resolver wiring and MCM connectors already end there.
-- **Cooling:** both the inverter and pack need liquid cooling; the stock IPU used air. Fit a pump, a small radiator with fan, a header
+- **Cooling:** the inverter needs liquid cooling, and the pack does too if it has coolant ports (section 4); the stock IPU used air. Fit a pump, a small radiator with fan, a header
   tank and two temperature sensors. The pack wants cooler water than the inverter, so put the pack first or give it its own loop.
 - Mount the pack and inverter to structure that will hold in a crash. Keep the pack inside the original protected area, sealed from
   the cabin and vented outside.
@@ -678,7 +687,7 @@ T1 needs a 500 V insulation tester, which has to be borrowed or bought.
 | Yaris DC-DC resistor values the same as the Prius? Output current? | T4 |
 | Inverter torque command: smooth through zero? | T5 |
 | Is BMS current (900D) correct with real current flowing? | T4 |
-| Captur cell chemistry, real power limits, precharge resistor, internal fuse | T4 |
+| Captur cell voltage limits, BMS power limit when warm and half charged, cooling type, precharge resistor | T4 |
 | Does the PCM accept 250 V on `0x111`? | later, optional |
 | Which PCM and CVT versions are in the car? | T10 |
 | Does the 12 V starter work in all conditions? | T3 |
