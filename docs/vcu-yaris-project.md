@@ -36,7 +36,7 @@ Confidence: **[V]** checked in firmware, logs or a bench test. **[I]** inferred 
 
 | Item | Choice | Why |
 |---|---|---|
-| Pack | Captur 1.2 kWh, 68S, about 200–285 V, about 240 V nominal | Its original wiring. Half the current of 34S2P for the same power |
+| Pack | Captur 1.2 kWh, 68S, about 200–285 V, about 250 V nominal (240 V at 23.5 % charge) | Its original wiring. Half the current of 34S2P for the same power |
 | Inverter | Gen3 Toyota Yaris, EVBMW small board, MG2 stage | Boost stage bypassed: the pack feeds the DC bus directly |
 | 12 V supply | Yaris DC-DC with the eight-resistor change | Simpler than running the boost stage as a step-down |
 | Motor | Stock Honda IMA motor, 100 Nm limit | Stock torque limit. The motor's real margin is unknown |
@@ -172,7 +172,7 @@ Required design measures:
    another reason to change its resistors. An unmodified one shuts down at about 240 V.
 2. **Above 4,000 rpm, a fault response means "controlled zero torque", not "gates off"**, as long as the inverter itself is healthy.
 3. **If the inverter itself fails at speed, keep the contactors closed** unless there is an HV safety fault or the pack can't accept charge.
-   The pack then holds the voltage down. Opening them lets the bus rise to about 310 V, which measure 1 makes survivable. Find out whether the inverter firmware can short the three phases deliberately [?], which is the usual cure.
+   The pack then holds the voltage down. Opening them lets the bus rise to about 310 V, which measure 1 makes survivable. Stock OpenInverter firmware can't short the three phases on a fault, which is the usual cure (section 5.2).
 4. Warn the driver to keep engine speed under 3,500 rpm after any inverter fault.
 
 A similar G1 Insight motor has been run at up to 250 V by others. That's second-hand. The winding insulation should
@@ -253,14 +253,23 @@ insulation test still comes first.
 5. Wire the motor's resolver and temperature sensor to the board.
 6. Set the software voltage trip above the pack maximum (about 300 V) and a low phase-current limit for first tests.
 
-### 5.2 Torque command
+### 5.2 Torque command and firmware changes
 
-- The standard `0x3F` control message carries a throttle value, direction bits, a counter and a CRC. It does not carry signed torque.
-- Newer firmware has a bidirectional throttle mode, where one value sets both torque and direction [I]. Test that it moves smoothly
-  through zero.
-- **If it isn't smooth, make a small firmware change:** a signed current command with counter, CRC and a 50 ms timeout. That's
-  cleaner, because the CVT depends on accurate torque.
-- Loss of the command must take torque to zero inside the inverter, whatever the VCU is doing.
+Checked in the OpenInverter source (`stm32-sine` master, 1dfab855, 10 May 2026) [V in code, untested]:
+
+| Topic | Stock behaviour |
+|---|---|
+| `0x3F` command | throttle, direction, regen level, counter and CRC. No signed torque |
+| Bidirectional throttle mode | **Don't use it.** While the motor is turning, asking for the opposite direction gives a fixed regen level, not a variable one |
+| Normal throttle mode | Regen can be varied: throttle at zero, with the regen level (`regenpreset`, 0–100 %) scaling `offthrotregen`. It moves in 1 % steps |
+| Command timeout | 500 ms, fixed in the code. The design needs 50 ms |
+| Bad frames | After 5 more bad frames than good ones, the inverter ignores commands until it's restarted |
+| Fault response | All outputs off. There's no code to short the three phases |
+
+**Make a small firmware change:** a signed current command with counter, CRC and a 50 ms timeout. Shorting the phases on a fault is a separate,
+later change: it needs a check of short-circuit current, magnet safety and drag torque first. Until then, use the contactor rule in section 3.3.
+
+Loss of the command must take torque to zero inside the inverter, whatever the VCU is doing. Test this with the engine off and again at idle.
 
 ---
 
@@ -385,7 +394,7 @@ Add the parts below. Keep the watchdog latch from [`boards/mcm-spoof`](../boards
 | Master enable | flip-flop clocked by the watchdog kick (TPS3431). A missed kick clears it |
 | High-side outputs | inverter 12 V, BMS 12 V, DC-DC enable, pump relay, fan relay |
 | Inputs | ignition, interlock sense, crash sense, emergency-stop sense, brake switch (hard-wired backup) |
-| Analogue | motor temperature, inlet and outlet coolant, 12 V, coil currents |
+| Analogue | motor temperature, inlet and outlet coolant, 12 V, coil currents, DC-DC output current (isolated Hall sensor on the 12 V output cable) |
 | Logging | UART to an ESP32 module. Transmit-only from the STM32 while the key is on |
 | Outputs to driver | one fault lamp and buzzer |
 
@@ -407,7 +416,8 @@ in CubeMX before layout.
 | PC13 / PA7 | IG1 / IGA sense | | PC0 / PC1 | main / precharge coil current (new) |
 | PB1 | 12 V measurement | | PC3 | motor temperature |
 | PB10 / PB11 | ESP32 logger UART (new) | | PA1 / PB0 | coolant temperatures (new) |
-| PA2 / PA3 | debug UART | | PB14 / PB15 | spare digital |
+| PA2 / PA3 | debug UART | | PB14 / PB15 | spare |
+| PB2 | DC-DC output current (new; freed from the DC-DC serial link) | | | |
 
 ### 11.3 Connections to the car
 
@@ -471,9 +481,10 @@ Reject any frame with a bad checksum, a repeated counter or the wrong length.
 | Read | `0x1D0` | wheel speeds, for slip detection |
 | Read | `0x13A` | pedal position (candidate) |
 | Read | `0x1AA` | brake pressure (candidate) |
+| Read | `0x320` | ECON button: B2 bit 5 = on, bit 4 = off [V]. Optional input for a gentler torque limit. Changing the PCM's own maps needs a PCM patch |
 | Send, after capture | `0x143` | 4 bytes, 10 ms, data 00 00 00 [V content] |
 | Send, after capture | `0x166` | 4 bytes, 10 ms, B0 = 10, B1–2 a battery value [?] |
-| Possibly send | `0x1CF` | hybrid gauge and battery bars; sender unknown [?] |
+| **Never send** | `0x1CF` | hybrid gauge and battery bars. The PCM sends it [V], so a second sender would clash |
 
 **One capture settles this:** with the MCM unplugged and the key on, any message that disappears came from the MCM.
 Diagnostics (`0x18DA03F1`, `0x18DA04F1`) can be added later; without them HDS shows the IMA as not responding.
@@ -557,7 +568,7 @@ T_min   = −min(stage torque, P_chg / (efficiency × w), motor heat limit, inve
 - Start with efficiency 0.80, then use measured values.
 - Limits fall immediately and rise at no more than 50 Nm/s.
 - **Discharge** fades from full at 3.40 V per cell to zero at 3.10 V. **Regen** fades from full at 3.95 V to zero at 4.05 V.
-  All are starting values until the chemistry is known.
+  All are starting values until the cell limits are confirmed.
 - Temperature: no regen below 5 °C; discharge halves below 0 °C; both fade from 40 °C to zero at 50 °C (section 8).
 
 ### 13.4 Torque path
@@ -565,16 +576,25 @@ T_min   = −min(stage torque, P_chg / (efficiency × w), motor heat limit, inve
 ```
 request  = 0x115 torque, only if the frame is fresh, valid and mode is 22 or 40
 command  = limit(request, T_min, T_max), then the slew limit
-actual   = 1.5 × pole pairs × (flux × Iq + (Ld − Lq) × Id × Iq)      from the inverter's measured currents (peak-per-phase units)
+actual   = Honda's current-to-torque table, from the inverter's measured Id and Iq
 0x141    = T_max, T_min, actual
 ```
 
 - Increases: at most 200 Nm/s. Decreases: immediate.
-- **Independent check:** compare `actual` with BMS power (9005 × 900D, less the DC-DC load) ÷ speed, both averaged. A difference over
-  15 Nm for 500 ms means the torque model is wrong:
-  go to LIMP at 20 Nm.
+- **Torque estimate.** Use the stock Id/Iq table (`0x1A088`, `0x1A130` in 1K001-J040) as a lookup, not one fixed magnet value. At Honda's
+  100 Nm point, the constants in motor-model.md give 109–124 Nm.
+  **Unit trap:** Honda's currents and flux are power-invariant dq. Multiply both by 0.816 to get peak-per-phase units. The usual
+  1.5 × pole pairs formula with Honda's flux left unconverted reads 126–144 Nm at that point.
+- **Independent check:** compare `actual` × speed with bus voltage (`0x190`) × pack current (900D), less the DC-DC load and losses. Average
+  over 1 s, because 900D is polled every 80 ms and 9005 only every 720 ms. A difference over 15 Nm for 1 s means the torque
+  estimate is wrong: go to LIMP at 20 Nm.
+- **DC-DC load:** measured output current × 12 V-side voltage ÷ 0.85 [starting value]. The sensor is in section 11.1. If it fails, assume
+  1.5 kW for limits and suspend the independent check.
 - Mode 21 (motor start) and mode 23 (auto-stop) give zero torque until test T9 passes.
 - Brake and wheel slip: if a wheel locks or VSA acts, regen goes to zero at once.
+- **Belt or clutch slip:** if motor rpm climbs faster than 3,000 rpm/s while wheel speed doesn't follow, assist goes to zero at once and
+  returns slowly. The 1 December log peaked at about 2,050 rpm/s in gentle driving, so log only at first and set the value from harder
+  driving. Kickdown must not trigger it.
 
 ### 13.5 Reported state of charge
 
@@ -619,7 +639,7 @@ the true value before moving off.
 | Limp | torque mismatch, `0x13D` lost | 20 Nm limit |
 | Zero torque | `0x115` or inverter lost for 50 ms, no cell data for 500 ms, slip | controlled zero torque now, contactors stay closed |
 | Open contactors | cell past hard limit, over-temperature, BMS silent for 1 s, interlock, insulation fault | zero torque, then open. Latched until key-off |
-| Inverter failed or tripped at speed | gates off above 4,000 rpm | zero limits on IMA-CAN, warn the driver, keep the contactors closed and watch cell voltage and current. Open them only if the pack can't take the charge |
+| Inverter failed or tripped at speed | gates off above 4,000 rpm | zero limits on IMA-CAN, warn the driver, keep the contactors closed and watch cell voltage and current. Open them only if a cell reaches the 4.20 V hard limit, the pack reaches 60 °C, 900E reads 0 while charging above 5 A for 1 s, or there is an HV safety fault. Otherwise this row overrides "BMS silent" until the motor is below 4,000 rpm |
 | Hardware | crash switch, emergency stop, watchdog | contactors drop at once; the bus can rise to about 310 V |
 
 ---
@@ -696,7 +716,7 @@ T1 needs a 500 V insulation tester, which has to be borrowed or bought.
 |---|---|
 | What does the MCM send at key-on, and on F-CAN? | T3 |
 | Motor insulation, voltage per rpm, resolver pairing | T5 |
-| Can the inverter firmware short the three phases on a fault? | S3 |
+| Is shorting the three phases safe for this motor, and worth adding to the inverter firmware? | S3 |
 | Pack bus bars: condition and repair | T4 |
 | Yaris phase-current rating | S3 |
 | Yaris DC-DC resistor values the same as the Prius? Output current? | T4 |
