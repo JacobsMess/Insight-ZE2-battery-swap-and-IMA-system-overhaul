@@ -109,7 +109,7 @@ between two modules.
 | IMA motor and resolver | MPI power stage | Yaris inverter with small board |
 | 12 V battery | NiMH pack, junction board | Captur pack and BMS |
 | Phase cables, if rated and long enough [?] | Honda DC-DC | HV fuse, main- contactor, HV cable |
-| MCM connector A and B wiring | IPU fan | Liquid cooling loop |
+| MCM connector A and B wiring | IPU fan | Liquid cooling loop for the inverter |
 
 ---
 
@@ -201,7 +201,7 @@ insulation test still comes first.
 - **The cells' exact voltage limits aren't confirmed [?].** The existing firmware uses 4.15 V and 3.10 V soft limits, 4.20 V and 3.00 V
   hard limits. Start with a 4.05 V maximum.
 - **No regen below 5 °C** until there's data to support it.
-- **Check how the pack is cooled [?].** Bench notes say liquid, Renault's manual says air, and VE-J says indirect. Look for coolant ports. Its cooling thermistor input needs identifying (LV pins 8 and 12) [?].
+- The pack is liquid cooled as built (confirmed by the owner). The plan is to run it without coolant at first; see section 8. Its cooling thermistor input needs identifying (LV pins 8 and 12) [?].
 
 ### 4.1 Voltage, current and precharge
 
@@ -304,8 +304,23 @@ generated voltage, and the resolver offset and direction.
 ## 8. Cooling and packaging
 
 - **Location:** put the inverter in the old IPU bay if it fits. The phase cables, resolver wiring and MCM connectors already end there.
-- **Cooling:** the inverter needs liquid cooling, and the pack does too if it has coolant ports (section 4); the stock IPU used air. Fit a pump, a small radiator with fan, a header
-  tank and two temperature sensors. The pack wants cooler water than the inverter, so put the pack first or give it its own loop.
+- **Inverter cooling:** liquid. Fit a pump, a small radiator with fan, a header tank and a coolant temperature sensor.
+- **Pack cooling: start without coolant, with temperature limits.** Heating depends on the average current, not the peak. Estimates for the
+  1 December drive log (11.5 minutes) with the pack at 0.19 ohm and 245 V:
+
+  | Case | Average heat in the pack |
+  |---|---|
+  | Stock IMA power | about 13 W |
+  | Double the stock power | about 50 W |
+  | 2.5 × assist, 1.5 × regen (23 kW peak) | about 65 W |
+  | 10 s at 30 kW every minute, recharged at 10 kW | about 700 W |
+
+  The first three should be manageable without coolant [I]. The last isn't: it would heat the cells by about 3 °C a minute. One 10 s burst at
+  30 kW adds about 2.6 °C.
+  - Keep the cooling plate and its ports, capped, so a loop can be added later. Fix the pack to metal and leave space for a fan.
+  - Reduce power from 40 °C to zero at 50 °C, using the hottest BMS sensor [starting values]. VE-J lists 60 °C as the module's maximum.
+    The sensors lag behind the cell cores, so don't set these higher without data.
+  - Log pack temperature on every drive. Add cooling if it passes 40 °C in normal use or is still rising at the end of a long drive.
 - Mount the pack and inverter to structure that will hold in a crash. Keep the pack inside the original protected area, sealed from
   the cabin and vented outside.
 - Tell the insurer, and get the finished HV work inspected by someone qualified before road use.
@@ -543,7 +558,7 @@ T_min   = −min(stage torque, P_chg / (efficiency × w), motor heat limit, inve
 - Limits fall immediately and rise at no more than 50 Nm/s.
 - **Discharge** fades from full at 3.40 V per cell to zero at 3.10 V. **Regen** fades from full at 3.95 V to zero at 4.05 V.
   All are starting values until the chemistry is known.
-- Temperature: no regen below 5 °C; discharge halves below 0 °C; both fade from 45 to 55 °C.
+- Temperature: no regen below 5 °C; discharge halves below 0 °C; both fade from 40 °C to zero at 50 °C (section 8).
 
 ### 13.4 Torque path
 
@@ -687,7 +702,7 @@ T1 needs a 500 V insulation tester, which has to be borrowed or bought.
 | Yaris DC-DC resistor values the same as the Prius? Output current? | T4 |
 | Inverter torque command: smooth through zero? | T5 |
 | Is BMS current (900D) correct with real current flowing? | T4 |
-| Captur cell voltage limits, BMS power limit when warm and half charged, cooling type, precharge resistor | T4 |
+| Captur cell voltage limits, BMS power limit when warm and half charged, precharge resistor | T4 |
 | Does the PCM accept 250 V on `0x111`? | later, optional |
 | Which PCM and CVT versions are in the car? | T10 |
 | Does the 12 V starter work in all conditions? | T3 |
