@@ -1,0 +1,66 @@
+# VCU firmware
+
+The parts of the VCU firmware that don't depend on the key-on capture, from
+[design section 14](../../docs/vcu-yaris-project.md#14-vcu-firmware). C for the STM32G474, no HAL, no heap.
+
+**Tested on a PC only. It has never run on a processor, and nothing has been flashed.**
+
+    ./build.sh               # PC tests, then build/vcu.bin (23 KB)
+    ./build.sh test          # PC tests only
+    ./build.sh soak 24       # hours of simulated driving with random faults
+    ./build.sh replay LOG    # replay a SavvyCAN IMA-CAN log
+    ./params.py --stage 1 params.bin
+
+| Where | What |
+|---|---|
+| `src/` | All behaviour. No hardware access, so the PC tests run the same code as the car |
+| `src/config.h` | Every limit and timing. "Start" marks a guess to be confirmed |
+| `stm32/pins.h` | Every pin and analogue scale |
+| `stm32/main.c` | Drivers, main loop, watchdogs |
+| `test/` | Unit tests, log replay, random faults, and the car model they share |
+| `params.py` | Makes the settings block. A bad or missing block gives stage 0, a fixed 36 % SOC and no torque above 3,000 rpm |
+
+## Test results, 28 December 2026
+
+| Design test | Result |
+|---|---|
+| Rebuild every MCM frame in the can1 log | 317,496 of 317,496 identical. `0x179` byte 6 is `0F` in 12,890 of them and is compared as `07`; its meaning is unknown |
+| Replay can1 requests | 62,197 control passes with torque: none over the request or limits, none in the wrong direction |
+| Contactor faults; lost, late and corrupt messages | 48 tests pass, with the address and undefined-behaviour checkers on |
+| 24 hours with random faults | 5,680 faults, no broken rule, no IMA-CAN gap |
+| Current tables | Match `1K001-RBJ-J040` `0x1A088` and `0x1A130` within 0.005 A |
+
+The car model is simple. It proves the logic, not the timing or strength of anything real.
+
+## Evidence
+
+- **Verified:** Honda message layouts and checksums (1 December log). Id and Iq tables (firmware `1K001-RBJ-J040`, above). Captur frames and
+  reading IDs (bench captures of this pack). The command frame's CRC matches [`firmware/inverter`](../inverter).
+- **Inferred:** torque from measured current away from Honda's own current path (motor model). Motor voltage per rpm. Which way pack current
+  is signed. Pins and analogue scales, until the board is laid out.
+- **Guesses:** everything marked "Start" in `config.h`.
+
+## Found while testing
+
+Revving the engine during precharge lifts the bus above the pack through the inverter's diodes, and main+ would close onto a difference of
+30 V. The VCU now opens, waits for the revs to drop and the bus to bleed down, then tries again. Section 13.2 doesn't cover this yet.
+
+## Not done
+
+Waiting for the key-on capture:
+
+- The key-on and key-off exchange with the PCM. For now the VCU sends its normal frames from key-on.
+- F-CAN `0x143` and `0x166`. The F-CAN controller is listen-only.
+- What IGA does.
+
+Waiting for something else:
+
+- Checking the BMS's SOC by counting current: needs the current sign (T4).
+- Motor winding temperature: no sensor yet.
+- Limiting torque on an engine flare: logged only, until harder driving has been logged.
+- Pump PWM and the brake switch: read or wired, not used.
+
+## Settings
+
+`params.bin` goes at `0x0800F000`. Firmware and settings stay in the first 64 KB, because the second half of a 128 KB part isn't contiguous in
+dual-bank mode [I, from RM0440, not checked on a chip].

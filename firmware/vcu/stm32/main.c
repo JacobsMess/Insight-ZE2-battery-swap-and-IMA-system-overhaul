@@ -1,0 +1,370 @@
+// STM32G474 drivers and main loop. Registers only, no HAL and no heap. Compiled, never run on hardware.
+//   SysTick, 1 ms:       IMA-CAN transmit
+//   CAN interrupts:      received frames into a ring
+//   main loop:           receive, BMS polling every 1 ms, control every 10 ms, watchdogs, logging
+#include <math.h>
+#include <string.h>
+
+#include "pins.h"
+#include "../src/config.h"
+#include "../src/vcu.h"
+
+#define CLOCK_HZ     80000000u
+#define PARAM_FLASH  ((const void *)0x0800F000)      // keep in step with stm32g474.ld and params.py
+#define LOG_MS       100
+
+static vcu_t vcu;
+static volatile uint32_t ms;
+
+// ------------------------------------------------------------------ pins
+static void put(pin_t p, bool on) { p.port->BSRR = 1u << (p.n + (on ? 0 : 16)); }
+static bool get(pin_t p) { return p.port->IDR >> p.n & 1; }
+static void mode(pin_t p, uint32_t m) { p.port->MODER = (p.port->MODER & ~(3u << 2 * p.n)) | m << 2 * p.n; }
+static void output(pin_t p, bool on) { put(p, on); p.port->OTYPER &= ~(1u << p.n); mode(p, 1); }
+static void input(pin_t p) { p.port->PUPDR &= ~(3u << 2 * p.n); mode(p, 0); }
+static void alternate(pin_t p, uint32_t af)
+{
+    __IO uint32_t *r = &p.port->AFR[p.n >> 3];
+    uint32_t s = 4 * (p.n & 7u);
+    *r = (*r & ~(15u << s)) | af << s;
+    p.port->OSPEEDR |= 1u << 2 * p.n;
+    mode(p, 2);
+}
+
+static void write_outputs(const vcu_out_t *o)
+{
+    // the enable latch only follows PIN_ENABLE at the next kick, so the coil drives are what act at once
+    put(PIN_COIL_P, o->coil[COIL_P]);
+    put(PIN_COIL_PRE, o->coil[COIL_PRE]);
+    put(PIN_COIL_N, o->coil[COIL_N]);
+    put(PIN_ENABLE, o->master_enable);
+    put(PIN_INV_12V, o->inverter_12v);
+    put(PIN_BMS_12V, o->bms_12v);
+    put(PIN_DCDC, o->dcdc);
+    put(PIN_PUMP, o->pump);
+    put(PIN_FAN, o->fan);
+    put(PIN_HOLD, o->hold);
+    put(PIN_LAMP, o->lamp);
+    put(PIN_BUZZER, o->buzzer);
+}
+
+static void pins_init(void)
+{
+    static const vcu_out_t OFF;
+    RCC->AHB2ENR |= RCC_AHB2ENR_GPIOAEN | RCC_AHB2ENR_GPIOBEN | RCC_AHB2ENR_GPIOCEN | RCC_AHB2ENR_GPIODEN | RCC_AHB2ENR_ADC12EN;
+    (void)RCC->AHB2ENR;
+    write_outputs(&OFF);
+    const pin_t outs[] = {PIN_COIL_P, PIN_COIL_PRE, PIN_COIL_N, PIN_ENABLE, PIN_INV_12V, PIN_BMS_12V, PIN_DCDC,
+                          PIN_PUMP, PIN_FAN, PIN_HOLD, PIN_LAMP, PIN_BUZZER, PIN_LED};
+    for (unsigned i = 0; i < sizeof outs / sizeof outs[0]; i++) output(outs[i], false);
+    output(PIN_KICK, true);
+    const pin_t ins[] = {PIN_IG1, PIN_INTERLOCK, PIN_CRASH, PIN_BRAKE};
+    for (unsigned i = 0; i < sizeof ins / sizeof ins[0]; i++) input(ins[i]);
+}
+
+// ------------------------------------------------------------------ clock: 8 MHz crystal, 80 MHz core and CAN
+void SystemInit(void)
+{
+    SCB->CPACR |= 0xFu << 20;     // FPU
+    __DSB(); __ISB();
+}
+
+void _init(void) {}               // called by newlib's start-up
+
+static void clock_init(void)
+{
+    // No crystal: stay here with everything off until the watchdog resets us. The internal clock is too loose for CAN
+    RCC->CR |= RCC_CR_HSEON;
+    while (!(RCC->CR & RCC_CR_HSERDY)) {}
+    FLASH->ACR = (FLASH->ACR & ~FLASH_ACR_LATENCY) | FLASH_ACR_LATENCY_2WS | FLASH_ACR_PRFTEN;
+    while ((FLASH->ACR & FLASH_ACR_LATENCY) != FLASH_ACR_LATENCY_2WS) {}
+    // 8 MHz / 2 x 40 = 160 MHz, / 2 for the core (R) and for CAN (Q)
+    RCC->PLLCFGR = RCC_PLLCFGR_PLLSRC_HSE | 1u << RCC_PLLCFGR_PLLM_Pos | 40u << RCC_PLLCFGR_PLLN_Pos | RCC_PLLCFGR_PLLREN | RCC_PLLCFGR_PLLQEN;
+    RCC->CR |= RCC_CR_PLLON;
+    while (!(RCC->CR & RCC_CR_PLLRDY)) {}
+    RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_SW) | RCC_CFGR_SW_PLL;
+    while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) {}
+    RCC->CR |= RCC_CR_CSSON;      // crystal lost: NMI, reset
+    RCC->CCIPR = (RCC->CCIPR & ~RCC_CCIPR_FDCANSEL) | RCC_CCIPR_FDCANSEL_0;
+}
+
+// Any crash: reset at once. Pins float, so the coil drives go off without waiting for the watchdogs
+void NMI_Handler(void) { NVIC_SystemReset(); }
+void HardFault_Handler(void) { NVIC_SystemReset(); }
+
+// ------------------------------------------------------------------ CAN, 500 kbit/s classic
+typedef struct {      // the G4's fixed message RAM layout, one per controller
+    uint32_t std_filter[28], ext_filter[16];
+    uint32_t rx0[3][18], rx1[3][18], tx_event[6], tx[3][18];
+} msg_ram_t;
+_Static_assert(sizeof(msg_ram_t) == 0x350, "message RAM layout");
+#define MSG_RAM ((volatile msg_ram_t *)SRAMCAN_BASE)
+static FDCAN_GlobalTypeDef *const CAN[BUS_COUNT] = {[BUS_IMA] = FDCAN1, [BUS_F] = FDCAN2, [BUS_PRIV] = FDCAN3};
+
+#define RING 128      // power of 2
+static can_t ring[RING];
+static volatile uint32_t ring_in, ring_out, ring_lost;     // ring_lost is for the debugger
+static volatile uint32_t t_ima_sent;
+static uint32_t t_tx_idle[BUS_COUNT];      // each used only in the context that sends on that bus
+
+static void can_init(bus_t bus)
+{
+    FDCAN_GlobalTypeDef *c = CAN[bus];
+    volatile uint32_t *ram = (volatile uint32_t *)&MSG_RAM[bus];
+    c->CCCR |= FDCAN_CCCR_INIT;
+    while (!(c->CCCR & FDCAN_CCCR_INIT)) {}
+    c->CCCR |= FDCAN_CCCR_CCE;
+    for (unsigned i = 0; i < sizeof(msg_ram_t) / 4; i++) ram[i] = 0;
+    // F-CAN: listen only, no acknowledge. Transmitting there waits for the key-on capture
+    if (bus == BUS_F) c->CCCR |= FDCAN_CCCR_MON;
+    // 80 MHz / 5 / 32 = 500 kbit/s, sample point 87.5 %
+    c->NBTP = 3u << FDCAN_NBTP_NSJW_Pos | 4u << FDCAN_NBTP_NBRP_Pos | 26u << FDCAN_NBTP_NTSEG1_Pos | 3u << FDCAN_NBTP_NTSEG2_Pos;
+    c->RXGFC = 0;                          // no filters: everything goes to FIFO 0
+    c->TXBTIE = 7;                         // sets IR.TC for each frame sent (polled, no interrupt)
+    c->IR = 0xFFFFFFFF;
+    c->IE = FDCAN_IE_RF0NE;
+    c->ILE = FDCAN_ILE_EINT0;
+    c->CCCR &= ~FDCAN_CCCR_INIT;
+}
+
+static void can_all_init(void)
+{
+    RCC->APB1ENR1 |= RCC_APB1ENR1_FDCANEN;
+    (void)RCC->APB1ENR1;
+    alternate(PIN_IMA_RX, 9); alternate(PIN_IMA_TX, 9);
+    alternate(PIN_F_RX, 9); alternate(PIN_F_TX, 9);
+    alternate(PIN_PRIV_RX, 11); alternate(PIN_PRIV_TX, 11);
+    for (int b = 0; b < BUS_COUNT; b++) can_init((bus_t)b);
+    NVIC_EnableIRQ(FDCAN1_IT0_IRQn); NVIC_EnableIRQ(FDCAN2_IT0_IRQn); NVIC_EnableIRQ(FDCAN3_IT0_IRQn);
+}
+
+static void can_rx_irq(bus_t bus)
+{
+    FDCAN_GlobalTypeDef *c = CAN[bus];
+    c->IR = FDCAN_IR_RF0N;
+    while (c->RXF0S & FDCAN_RXF0S_F0FL) {
+        uint32_t i = (c->RXF0S & FDCAN_RXF0S_F0GI) >> FDCAN_RXF0S_F0GI_Pos;
+        volatile uint32_t *e = MSG_RAM[bus].rx0[i];
+        uint32_t h = e[0], w[2] = {e[2], e[3]};
+        can_t f = {.ext = h >> 30 & 1, .bus = (uint8_t)bus, .len = (uint8_t)(e[1] >> 16 & 15), .ms = ms};
+        f.id = f.ext ? h & 0x1FFFFFFF : h >> 18 & 0x7FF;
+        if (f.len > 8) f.len = 8;
+        memcpy(f.d, w, f.len);
+        c->RXF0A = i;
+        if (h >> 29 & 1) continue;         // remote frame
+        if (ring_in - ring_out >= RING) { ring_lost++; continue; }
+        ring[ring_in % RING] = f;
+        __DMB();
+        ring_in++;
+    }
+}
+void FDCAN1_IT0_IRQHandler(void) { can_rx_irq(BUS_IMA); }
+void FDCAN2_IT0_IRQHandler(void) { can_rx_irq(BUS_F); }
+void FDCAN3_IT0_IRQHandler(void) { can_rx_irq(BUS_PRIV); }
+
+// IMA-CAN is sent from SysTick and the private bus from the main loop, so no bus has two callers
+bool can_send(const can_t *f)
+{
+    if (f->bus == BUS_F) return false;
+    FDCAN_GlobalTypeDef *c = CAN[f->bus];
+    if (!c->TXBRP) t_tx_idle[f->bus] = ms;
+    else if (ms - t_tx_idle[f->bus] > 20) c->TXBCR = 7;       // nobody is acknowledging: never deliver an old command later
+    if (c->TXFQS & FDCAN_TXFQS_TFQF) return false;
+    uint32_t i = (c->TXFQS & FDCAN_TXFQS_TFQPI) >> FDCAN_TXFQS_TFQPI_Pos, w[2];
+    volatile uint32_t *e = MSG_RAM[f->bus].tx[i];
+    memcpy(w, f->d, 8);
+    e[0] = f->ext ? 1u << 30 | f->id : f->id << 18;
+    e[1] = (uint32_t)f->len << 16;
+    e[2] = w[0];
+    e[3] = w[1];
+    __DMB();
+    c->TXBAR = 1u << i;
+    return true;
+}
+
+static void can_recover(void)      // after bus-off the controller stops until told to rejoin
+{
+    for (int b = 0; b < BUS_COUNT; b++)
+        if (CAN[b]->PSR & FDCAN_PSR_BO && CAN[b]->CCCR & FDCAN_CCCR_INIT) CAN[b]->CCCR &= ~FDCAN_CCCR_INIT;
+}
+
+void SysTick_Handler(void)
+{
+    ms++;
+    if (FDCAN1->IR & FDCAN_IR_TC) { FDCAN1->IR = FDCAN_IR_TC; t_ima_sent = ms; }
+    vcu_tx_1ms(&vcu, ms);
+}
+
+// ------------------------------------------------------------------ ADC, polled
+static void wait_us(uint32_t us)
+{
+    uint32_t t0 = DWT->CYCCNT;
+    while (DWT->CYCCNT - t0 < us * (CLOCK_HZ / 1000000)) {}
+}
+
+static void adc_init(void)
+{
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+    ADC12_COMMON->CCR = 3u << ADC_CCR_CKMODE_Pos;          // 80 MHz / 4
+    ADC_TypeDef *const adcs[] = {ADC1, ADC2};
+    for (int i = 0; i < 2; i++) {
+        ADC_TypeDef *a = adcs[i];
+        a->CR = 0;                                         // out of deep power-down
+        a->CR = ADC_CR_ADVREGEN;
+        wait_us(30);
+        a->CR |= ADC_CR_ADCAL;
+        while (a->CR & ADC_CR_ADCAL) {}
+        wait_us(2);
+        a->ISR = ADC_ISR_ADRDY;
+        a->CR |= ADC_CR_ADEN;
+        while (!(a->ISR & ADC_ISR_ADRDY)) {}
+        a->SMPR1 = a->SMPR2 = 05555555555;                 // 92.5 cycles on every channel
+        a->CFGR = ADC_CFGR_JQDIS | ADC_CFGR_OVRMOD;
+    }
+}
+
+static float adc_mv(int which)     // mean of 8, about 45 us
+{
+    ADC_TypeDef *a = ANALOGUE[which].adc == 1 ? ADC1 : ADC2;
+    uint32_t sum = 0;
+    a->SQR1 = (uint32_t)ANALOGUE[which].ch << ADC_SQR1_SQ1_Pos;
+    for (int i = 0; i < 8; i++) {
+        a->CR |= ADC_CR_ADSTART;
+        while (!(a->ISR & ADC_ISR_EOC)) {}                 // a dead converter ends in a watchdog reset
+        sum += a->DR;
+    }
+    return (float)sum * (ADC_REF_MV / 4096 / 8);
+}
+
+static float ntc_c(float mv)
+{
+    float r = mv / fmaxf(ADC_REF_MV - mv, 1);              // in units of 10k; an open sensor reads very cold
+    return 1 / (logf(fmaxf(r, 1e-3f)) / NTC_BETA + 1 / 298.15f) - 273.15f;
+}
+
+static void read_inputs(vcu_in_t *in)
+{
+    in->ignition = get(PIN_IG1);
+    in->interlock_ok = get(PIN_INTERLOCK);
+    in->crash_ok = get(PIN_CRASH);
+    in->brake = get(PIN_BRAKE);
+    in->v12 = adc_mv(A_V12) * 0.001f / DIVIDER_12V + V12_DROP_V;
+    in->coil_supply_v = adc_mv(A_COIL_SUPPLY) * 0.001f / DIVIDER_12V;
+    in->coil_a[COIL_P] = adc_mv(A_COIL_P) / COIL_MV_PER_A;
+    in->coil_a[COIL_PRE] = adc_mv(A_COIL_PRE) / COIL_MV_PER_A;
+    in->coil_a[COIL_N] = adc_mv(A_COIL_N) / COIL_MV_PER_A;
+    in->dcdc_mv = adc_mv(A_DCDC);
+    in->coolant_c = fmaxf(ntc_c(adc_mv(A_COOLANT_1)), ntc_c(adc_mv(A_COOLANT_2)));
+    uint32_t sent = t_ima_sent;
+    in->ima_tx_age_ms = ms - sent;
+}
+
+// ------------------------------------------------------------------ logger UART. A full buffer drops the line, never waits
+#define TXBUF 2048    // power of 2
+static uint8_t txbuf[TXBUF];
+static volatile uint32_t tx_in, tx_out;
+
+static void uart_init(void)
+{
+    RCC->APB1ENR1 |= RCC_APB1ENR1_USART3EN;
+    (void)RCC->APB1ENR1;
+    alternate(PIN_LOG_TX, 7);
+    USART3->BRR = (CLOCK_HZ + LOG_BAUD / 2) / LOG_BAUD;
+    USART3->CR1 = USART_CR1_TE | USART_CR1_UE;
+    NVIC_SetPriority(USART3_IRQn, 8);
+    NVIC_EnableIRQ(USART3_IRQn);
+}
+
+void USART3_IRQHandler(void)
+{
+    if (!(USART3->ISR & USART_ISR_TXE)) return;
+    if (tx_out != tx_in) USART3->TDR = txbuf[tx_out++ % TXBUF];
+    else USART3->CR1 &= ~USART_CR1_TXEIE;
+}
+
+static void uart_write(const char *s, int n)
+{
+    if (n <= 0 || (uint32_t)n > TXBUF - (tx_in - tx_out)) return;
+    uint32_t p = tx_in;
+    for (int i = 0; i < n; i++) txbuf[p++ % TXBUF] = (uint8_t)s[i];
+    tx_in = p;
+    __disable_irq();              // the interrupt also changes CR1
+    USART3->CR1 |= USART_CR1_TXEIE;
+    __enable_irq();
+}
+
+static void log_step(uint32_t now)
+{
+    static uint32_t t_line, faults_out;
+    static char buf[256];         // longest line is under 200
+    if (vcu.faults.n_log - faults_out > 32) faults_out = vcu.faults.n_log - 32;
+    if (faults_out != vcu.faults.n_log) {
+        int n = vcu_fault_line(&vcu.faults.log[faults_out % 32], buf, sizeof buf);
+        if (n < (int)sizeof buf && (uint32_t)n <= TXBUF - (tx_in - tx_out)) { uart_write(buf, n); faults_out++; }
+    }
+    if (now - t_line >= LOG_MS) {
+        t_line = now;
+        int n = vcu_log_line(&vcu, buf, sizeof buf, now);
+        uart_write(buf, n < (int)sizeof buf ? n : (int)sizeof buf - 1);
+    }
+}
+
+// ------------------------------------------------------------------ watchdogs
+static void iwdg_init(void)
+{
+    IWDG->KR = 0xCCCC;
+    IWDG->KR = 0x5555;
+    IWDG->PR = 0;                 // 32 kHz / 4
+    IWDG->RLR = 800;              // 100 ms, before the external 200 ms one
+    while (IWDG->SR) {}
+    IWDG->KR = 0xAAAA;
+}
+
+static void kick(void)
+{
+    IWDG->KR = 0xAAAA;
+    put(PIN_KICK, false);
+    wait_us(2);
+    put(PIN_KICK, true);
+}
+
+int main(void)
+{
+    uint32_t cause = RCC->CSR;
+    RCC->CSR |= RCC_CSR_RMVF;
+    pins_init();
+    iwdg_init();                  // covers the start-up code too
+    clock_init();
+    adc_init();
+    uart_init();
+    vcu_init(&vcu, PARAM_FLASH, cause & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF | RCC_CSR_SFTRSTF), 0);
+    can_all_init();
+    NVIC_SetPriorityGrouping(0);
+    SysTick_Config(CLOCK_HZ / 1000);
+    NVIC_SetPriority(SysTick_IRQn, 4);        // below CAN receive, whose FIFOs hold only 3 frames
+    uart_write(VCU_LOG_HEADER, (int)strlen(VCU_LOG_HEADER));
+
+    uint32_t t_poll = 0, t_control = 0, tx_runs = 0;
+    for (;;) {
+        while (ring_out != ring_in) {
+            can_t f = ring[ring_out % RING];
+            __DMB();
+            ring_out++;
+            vcu_rx(&vcu, &f);
+        }
+        uint32_t now = ms;
+        if (now != t_poll) { t_poll = now; vcu_poll_bms(&vcu, now); }
+        if (now - t_control < CONTROL_MS) continue;
+        t_control = now;
+        vcu_in_t in;
+        read_inputs(&in);
+        vcu_control(&vcu, &in, now);          // checks the interlock and coil supply before the kick below
+        write_outputs(&vcu.out);
+        if (vcu.tx_runs != tx_runs) kick();   // control, fault check and the transmit interrupt have all run
+        tx_runs = vcu.tx_runs;
+        can_recover();
+        put(PIN_LED, now >> 9 & 1);
+        log_step(now);
+    }
+}
