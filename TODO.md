@@ -11,10 +11,16 @@ This is the running list for the whole conversion (the MCM replacement board, an
 Design and test gates: [`docs/vcu-yaris-project.md`](docs/vcu-yaris-project.md).
 
 - [ ] (new) T0: log both CAN buses at key-on, at key-off, and with the MCM unplugged (section 2, items 1 and 2).
-- [ ] (new) T1/T2: motor insulation, resistance, inductance and generated voltage, in the car. Decides whether 250 V is suitable.
+- [ ] (new) T1/T2: motor insulation, resistance, inductance and generated voltage, in the car. Confirms the 250 V choice.
 - [ ] (new) Captur BMS current: check 900D doesn't follow `0x0F5` bytes 6-7, then check it with a known current.
-- [ ] (new) Captur: cell chemistry, precharge resistor, internal fuse.
-- [ ] (new) Yaris inverter: part number, phase-current rating, DC-DC resistor values, fit in the IPU bay.
+- [x] Captur cells: VE-J 5 Ah NMC, 68 in series; pack fuse 225 A, 500 V.
+- [ ] (new) Captur: repair the bus bars, measure the precharge resistor, confirm cell voltage limits, re-read 900F at about 50 % charge and 20–25 °C.
+- [x] Yaris inverter part number: G9200-52033. DC-DC: change the eight resistors (decided).
+- [ ] (new) Yaris inverter: phase-current rating, check R623–R630 are 120k, fit in the IPU bay.
+- [ ] (new) Inverter firmware: signed torque command, counter, CRC and 50 ms timeout. Stock timeout is a fixed 500 ms.
+- [x] OpenInverter motor starting values: [`docs/oi-motor-parameters.md`](docs/oi-motor-parameters.md).
+- [ ] (new) Read the resolver offset in HDS with its units, as a cross-check.
+- [ ] (new) Read the car's PCM and CVT versions.
 - [ ] (new) VCU board: `vcu` build in `boards/mcm-replacement/generator/design.py`, pin check in CubeMX.
 - [ ] (new) VCU firmware and PC tests; port the Captur and contactor code from `boards/mcm-spoof/firmware`.
 - [ ] (new) Desk test on 12 V: VCU, BMS and inverter board.

@@ -718,12 +718,12 @@ T1 needs a 500 V insulation tester, which has to be borrowed or bought.
 | Question | Blocks |
 |---|---|
 | What does the MCM send at key-on, and on F-CAN? | T3 |
-| Motor insulation, voltage per rpm, resolver pairing | T5 |
+| Motor insulation, voltage per rpm, resolver pairing and offset | T5 |
 | Is shorting the three phases safe for this motor, and worth adding to the inverter firmware? | S3 |
 | Pack bus bars: condition and repair | T4 |
 | Yaris phase-current rating | S3 |
 | Yaris DC-DC resistor values the same as the Prius? Output current? | T4 |
-| Inverter torque command: smooth through zero? | T5 |
+| Modified inverter torque command: smooth through zero? | T5 |
 | Is BMS current (900D) correct with real current flowing? | T4 |
 | Captur cell voltage limits, BMS power limit when warm and half charged, precharge resistor | T4 |
 | Does the PCM accept 250 V on `0x111`? | later, optional |
