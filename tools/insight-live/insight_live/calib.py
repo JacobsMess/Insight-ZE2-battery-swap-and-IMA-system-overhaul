@@ -109,9 +109,9 @@ class Entry:
 CATALOG = [
     # EV cruise (ima-control-overview.md section 1, ev-full.md)
     Entry("EV cruise", "EV power budget (main), 1BE6C", "2d", 0x1BE6C, x="kmh", y="soc", z="W",
-          note="Demand above this power ends EV. Selected normally; data at 1BD66."),
+          note="Demand above this power ends EV. Used only at high SOC (above 70 %) on a clear descent; data at 1BD66."),
     Entry("EV cruise", "EV power budget (alternate), 1BE80", "2d", 0x1BE80, x="kmh", y="soc", z="W",
-          note="Used when flag 781C is set and 7823 > 8; data at 1BDCA. Which one is live is still open."),
+          note="The table used in normal driving, despite its name here; data at 1BDCA. Edit both."),
     Entry("EV cruise", "SOC band thresholds, 18286", "words", 0x18286, z="soc", count=8,
           labels=("upper enter", "upper leave", "low enter", "low leave", "EV band 4 enter", "EV band 4 leave",
                   "secondary upper enter", "secondary upper leave"),

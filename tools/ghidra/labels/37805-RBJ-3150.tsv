@@ -160,7 +160,7 @@ ffff5968	s16	motor_window2_max	I
 ffff596a	s16	motor_window2_min	I
 ffff5984	s16	charge_torque_value	I
 ffff598a	s16	ev_torque_budget	V	min(598C, 594C)
-ffff598c	s16	ev_torque_budget_raw	V	from map 0x1BE6C or 0x1BE80
+ffff598c	s16	ev_torque_budget_raw	V	from map 0x1BE80, or 0x1BE6C on a descent at high SOC
 ffff6b46	u8	brake_switch	V	sent as F-CAN 0x17C B4 b0
 ffff6bca	u8	ev_permit_unknown_6bca	V	required by the EV permit; no writer found, meaning unknown
 ffff6cd3	u8	vsa_status	V	0x1AA B2 bits 1:0; EV needs 1
@@ -190,7 +190,11 @@ ffff715a	u8	cylinder_idle_state	V	4 = all idle
 ffff71ea	u8	idle_control_state	I
 ffff7200	u8	fuel_cut_reported	V	0x17D D3 bit 0
 ffff74be	u8	ev_inhibit_valve_pause	V
-ffff781c	u8	ev_budget_alt_select	V	with 7823 > 8 selects map 0x1BE80; cause unknown
+ffff781c	u8	ev_budget_alt_select	V	SOC > 70 % (stays to 65 %) and slope level 7823 > 8 (stays > 7); with 7823 > 8 selects map 0x1BE6C, otherwise 0x1BE80
+ffff7820	u8	soc_high_for_ev_alt	V	SOC above cal 0x1826A, stays above 0x1826C
+ffff7822	u8	speed_ok_for_slope	V	speed above 15 km/h, stays above 12
+ffff7823	u8	road_slope_level	I	5 to 10 from FFFF6D94, 9 and 10 = downhill; the thresholds are verified, the meaning inferred
+ffff6d94	s8	rx_41b_road_slope	I	0x41B B1 from the CVT, about 512 * sin(slope), uphill positive
 ffff782e	u8	soc_band	V	8 high, 4 normal, 2 low, 1 very low
 ffff7802	u8	pedal_pressed	V
 ffff78c0	u8	mode_start_request	I
@@ -270,8 +274,8 @@ dede	s16	cal_cyl_idle_increment	V	=1
 1b650	map1d	map_brake_regen_vs_speed	I	W
 1bcae	s16	cal_discharge_permit_enter	V	=2000 W
 1bcb0	s16	cal_discharge_permit_stay	V	=1500 W
-1be6c	map2d	map_ev_power_budget	V	W, speed x SOC
-1be80	map2d	map_ev_power_budget_alt	V	W, speed x SOC
+1be6c	map2d	map_ev_power_budget_descent	V	W, speed x SOC; used only when FFFF781C is set and FFFF7823 > 8
+1be80	map2d	map_ev_power_budget	V	W, speed x SOC; the normal table
 e910	map2d	map_pedal_a	V	pedal x speed
 e8fc	map2d	map_pedal_b	V	pedal x speed
 e7e0	map1d	map_pedal_to_load	V

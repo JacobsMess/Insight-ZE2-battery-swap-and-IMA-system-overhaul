@@ -179,6 +179,7 @@ BO_ 1051 CVT_Slow41B: 3 CVT
  SG_ Checksum : 19|4@0+ (1,0) [0|15] "" PCM
 
 CM_ "Honda IMA-CAN, Insight ZE2 (ZE2-1212520). Decoded from the 2026-12-01 drive log synced to HDS video and HDS UDS replies. Every frame ends with a Honda nibble checksum (low nibble of last byte) and a 2-bit rolling counter (bits 5:4). Transmitters are grouped by crystal drift against the logger: PCM -108.5 ppm, IMA_B -42.2 ppm, CVT -148 ppm. IMA_B is the MCM (incl. BCM functions). CVT carries the gear position; which board sends it is unverified (probably the CVT side of the PCM, as Honda runs the CVT from the PCM). Prove which IDs vanish with the MCM unplugged before relying on the 7-ID list.";
+CM_ SG_ 1051 Unk_D2 "From firmware: CVT road-slope estimate, SIGNED byte, about 512*sin(slope), uphill positive. Not yet checked against a log.";
 CM_ BU_ IMA_B "Probably the MCM. Sends motor speed, HV voltage, achieved/available torque, battery power, SOC.";
 CM_ BU_ CVT "Third transmitter with its own crystal. Sends P/R/N/D (matches the narration to 0.5 s), a CVT-fluid-temperature-like byte and an echo of the PCM engine torque. Probably the CVT side of the PCM. Stays in the car.";
 CM_ SG_ 277 TorqueRequest "Positive = assist/crank/EV drive, negative = regen. Same 0.02 Nm scale HDS uses. Seen -83.9..+94.5 Nm.";

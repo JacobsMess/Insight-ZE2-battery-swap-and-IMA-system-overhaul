@@ -22,6 +22,7 @@ It also covers Peter Perkins' CR-Z forum material, which includes the IMAC&C sou
 | [ev-cruise-slider.md](ev-cruise-slider.md) | Slider-driven EV cruise with the pedal at rest: coast fuel-cut limits, no PCM torque-mismatch DTC, CVT coast ratio, `0x115` substitution plan |
 | [pcm-maps.md](pcm-maps.md) | PCM torque modes, demand chain, assist/regen maps and limits |
 | [mcm-limits.md](mcm-limits.md) | DMCM `0x141` chain (car matches J040), `0x261` from the BECM, current clamps |
+| [torque-power-rpm-full-system.md](torque-power-rpm-full-system.md) | Cross-ECU torque, power and rpm limits, the EV table selection and road-slope signal, and the state of the patch sets |
 | `scripts/` | Disassemblers (SH, V850, M32R subsets) and table and xref tools used above |
 
 Confidence: **verified** means read from code or data. **Inferred** means the physical meaning is a judgement.
@@ -51,7 +52,7 @@ Confidence: **verified** means read from code or data. **Inferred** means the ph
    - Regen floor = max(PCM regen map, `0x261` B2B3, `0x141` B2B3).
    - The EV motor target is clamped the same way.
    - The PCM's own maps cap the request regardless of what the MCM reports.
-6. **EV cruise** (full detail in [ima-control-overview.md](ima-control-overview.md)): the pedal exit is driver demand above an EV power budget (3/6/8 kW by SOC, or a flat 2.75–3 kW), and there's no upper speed limit. It also needs about 15 permits at once. One is an rpm window from about target idle + 100 (minimum 1000/950, cal `0xDE7C`) up to 3200/3000. It's one condition among many, not *the* exit: J has held EV at 60 mph on a light throttle, well inside the window. The demand-side exit is probably among the unidentified permits (`45BA` ≥ 4390, the CVT permit in `0x13D` B4 b5, `7136`/`7139`/`713C`).
+6. **EV cruise** (full detail in [ima-control-overview.md](ima-control-overview.md)): the pedal exit is driver demand above an EV power budget (normally table 1BE80: 3 kW above 50 km/h on 3150 up to 70 % SOC; 1BE6C at high SOC on a descent), and there's no upper speed limit. It also needs about 15 permits at once. One is an rpm window from about target idle + 100 (minimum 1000/950, cal `0xDE7C`) up to 3200/3000. It's one condition among many, not *the* exit: J has held EV at 60 mph on a light throttle, well inside the window. The demand-side exit is probably among the unidentified permits (`45BA` ≥ 4390, the CVT permit in `0x13D` B4 b5, `7136`/`7139`/`713C`).
    - Logged exits were at 1117–1157 rpm.
    - EV ran up to 1533 rpm without exiting, so it's a floor, not a ceiling.
    - Other permits: rpm < 3200/3000, a word ≥ 3000/2500 (possibly speed in 0.01 km/h, so 30/25 km/h), and motor target > 0.

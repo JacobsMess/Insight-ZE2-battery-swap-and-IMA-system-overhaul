@@ -37,10 +37,10 @@ The budget is a **power budget** turned into torque at the current rpm (T = 477�
 
 | Budget table | Values | Selected when |
 |---|---|---|
-| 1BE6C, SOC × speed | **3000 W at SOC ≤ 60 %, 6000 W at 70 %, 8000 W at 80 %**, the same at every speed from 10 to 100 km/h | normally |
-| 1BE80 | 2750 W below 60 km/h, 3000 W above | flag `781C` is set and `7823` > 8 |
+| 1BE80 | 3150/3160: 3500/5000/5300/6000 W at 10–40 km/h, then **3000 W**; at 80 % SOC 7000 W from 40 km/h. 3090: 2750 W up to 60 km/h, 3000 W above | normally |
+| 1BE6C, SOC × speed | 3000 W at SOC ≤ 60 %, 6000 W at 70 %, 8000 W at 80 %, the same at every speed from 10 to 100 km/h | `781C` is set (SOC > 70 %, released at 65 %) and `7823` > 8 (the CVT's slope signal shows a clear downhill) |
 
-The logs fit the flat budget in 1BE80 better: the exits came at nearly constant pedal (APP-B 33–38 counts, rest 24), whatever the SOC. Which table is active needs live RAM reads.
+The logs agree: exits came at nearly constant pedal (APP-B 33–38 counts, rest 24), whatever the SOC. These two rows were swapped until 28 Dec 2026; the selection code is 0x89816–0x89840, and the slope signal is explained in [torque-power-rpm-full-system.md](torque-power-rpm-full-system.md) §2.4.
 
 This is why J can hold EV at 60 mph on a feather-light throttle: there's no speed ceiling, but road load at 60 mph is close to the 3 kW budget.
 
@@ -88,7 +88,7 @@ Accessory power (`0x231` B4B5) is subtracted. Including it brings the model erro
 | Goal | MITM on I-CAN (stock MCM) | BECM replacement (stock DMCM) | Open-sight (full MCM replacement) | PCM reflash |
 |---|---|---|---|---|
 | EV available more often | Report SOC in band 4 (`0x231`). Keep `0x179` B2B3 > 2000 W | Same, natively | Same, natively | Widen band 4 (18286) |
-| **EV holds harder pedal (more EV torque)** | Report SOC ≈ 75–79 % so the 1BE6C budget reaches 6–8 kW instead of 3 kW (I: only if 1BE6C is active, not 1BE80). Must not exceed DMCM `0x141` | Same | Same | **Raise budget data 1BD66/1BDCA** (main lever) and the pedal flag 16F78; time limit DED8; speed minimums DE68–DE72 |
+| **EV holds harder pedal (more EV torque)** | Report SOC ≈ 75–79 %: on 3150/3160 the normal table 1BE80 then allows about 5–6.6 kW above 50 km/h instead of 3 kW (no gain on 3090 values). Must not exceed DMCM `0x141` | Same | Same | **Raise budget data 1BDCA, and 1BD66 to match** (main lever) and the pedal flag 16F78; time limit DED8; speed minimums DE68–DE72 |
 | More assist torque | Little: the DMCM maps bind | Up to the DMCM maps (+8–11.5 kW, 100 Nm) | Report a higher `0x141`/`0x261`; deliver up to motor and MPI limits | Raise 18250, 13000 W (18338), SOC factors (18354/18360), cruise maps (1B2A0/1B268) |
 | Above 100 Nm | No | No (DMCM clamp and current tables) | Yes; also needs a PCM reflash (1824C cap) | 1824C/1824E, plus the MCM side |
 | More regen | Little | Up to −14 kW | Yes | 1825C, −10700 W (18372), SOC fade (18380), regen maps 1B644/1BA58 family |
@@ -98,7 +98,7 @@ Accessory power (`0x231` B4B5) is subtracted. Including it brings the model erro
 
 ## 4. Still open
 
-- Which EV budget table is live (`781C`/`7823`). Settle it with live RAM reads or a SOC MITM test at 60 % vs 78 %.
+- A drive log that shows the EV table switch (high SOC and `0x41B` B1 at −24 or lower).
 - The `6BCA` permit writer.
 - Task tick periods.
 - BECM SOC counting and resets.
