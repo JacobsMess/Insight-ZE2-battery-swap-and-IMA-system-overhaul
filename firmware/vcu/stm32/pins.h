@@ -1,5 +1,5 @@
 // Every pin and analogue scale on the VCU board, STM32G474 LQFP64. Change the board, change only this file.
-// From design section 11.2 and the VCU board thread, 28 Dec 2026. The board isn't laid out yet: check before use.
+// Checked against the v0.1 board's VCU_pin_map.csv and README, 28 Dec 2026. The board is untested.
 #pragma once
 #include "stm32g4xx.h"
 
@@ -23,8 +23,8 @@ typedef struct { GPIO_TypeDef *port; uint8_t n; } pin_t;
 #define PIN_INV_12V     PIN(C, 9)
 #define PIN_BMS_12V     PIN(C, 10)
 #define PIN_DCDC        PIN(C, 4)
-#define PIN_PUMP        PIN(C, 11)   // Honda relay 1, A7
-#define PIN_FAN         PIN(C, 12)   // Honda relay 2, A6
+#define PIN_RELAY1      PIN(C, 11)   // A7. Never switched on: what it powers in the car isn't confirmed, it may hold IGA
+#define PIN_RELAY2      PIN(C, 12)   // A6, once the IPU fan's feed: coolant pump and fan
 #define PIN_HOLD        PIN(D, 2)    // keeps the 12 V supply on after key-off
 #define PIN_LAMP        PIN(B, 3)
 #define PIN_BUZZER      PIN(B, 9)

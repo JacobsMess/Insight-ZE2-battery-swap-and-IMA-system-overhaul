@@ -15,6 +15,7 @@
 
 static vcu_t vcu;
 static volatile uint32_t ms;
+static volatile bool interlock_opened, crash_opened;      // set by SysTick, cleared when the control pass has seen them
 
 // ------------------------------------------------------------------ pins
 static void put(pin_t p, bool on) { p.port->BSRR = 1u << (p.n + (on ? 0 : 16)); }
@@ -41,8 +42,7 @@ static void write_outputs(const vcu_out_t *o)
     put(PIN_INV_12V, o->inverter_12v);
     put(PIN_BMS_12V, o->bms_12v);
     put(PIN_DCDC, o->dcdc);
-    put(PIN_PUMP, o->pump);
-    put(PIN_FAN, o->fan);
+    put(PIN_RELAY2, o->pump || o->fan);
     put(PIN_HOLD, o->hold);
     put(PIN_LAMP, o->lamp);
     put(PIN_BUZZER, o->buzzer);
@@ -55,7 +55,7 @@ static void pins_init(void)
     (void)RCC->AHB2ENR;
     write_outputs(&OFF);
     const pin_t outs[] = {PIN_COIL_P, PIN_COIL_PRE, PIN_COIL_N, PIN_ENABLE, PIN_INV_12V, PIN_BMS_12V, PIN_DCDC,
-                          PIN_PUMP, PIN_FAN, PIN_HOLD, PIN_LAMP, PIN_BUZZER, PIN_LED};
+                          PIN_RELAY1, PIN_RELAY2, PIN_HOLD, PIN_LAMP, PIN_BUZZER, PIN_LED};
     for (unsigned i = 0; i < sizeof outs / sizeof outs[0]; i++) output(outs[i], false);
     output(PIN_KICK, true);
     const pin_t ins[] = {PIN_IG1, PIN_INTERLOCK, PIN_CRASH, PIN_BRAKE};
@@ -188,9 +188,20 @@ static void can_recover(void)      // after bus-off the controller stops until t
         if (CAN[b]->PSR & FDCAN_PSR_BO && CAN[b]->CCCR & FDCAN_CCCR_INIT) CAN[b]->CCCR &= ~FDCAN_CCCR_INIT;
 }
 
+// Low for two samples in a row. The crash loop doesn't clear the latch, so if it opened and closed again between two
+// control passes the coil supply would simply return
+static void watch(pin_t p, uint8_t *low, volatile bool *opened)
+{
+    *low = get(p) ? 0 : (uint8_t)(*low + (*low < 2));
+    if (*low >= 2) *opened = true;
+}
+
 void SysTick_Handler(void)
 {
+    static uint8_t interlock_low, crash_low;
     ms++;
+    watch(PIN_INTERLOCK, &interlock_low, &interlock_opened);
+    watch(PIN_CRASH, &crash_low, &crash_opened);
     if (FDCAN1->IR & FDCAN_IR_TC) { FDCAN1->IR = FDCAN_IR_TC; t_ima_sent = ms; }
     vcu_tx_1ms(&vcu, ms);
 }
@@ -246,8 +257,11 @@ static float ntc_c(float mv)
 static void read_inputs(vcu_in_t *in)
 {
     in->ignition = get(PIN_IG1);
-    in->interlock_ok = get(PIN_INTERLOCK);
-    in->crash_ok = get(PIN_CRASH);
+    bool interlock = interlock_opened, crash = crash_opened;
+    if (interlock) interlock_opened = false;
+    if (crash) crash_opened = false;
+    in->interlock_ok = get(PIN_INTERLOCK) && !interlock;
+    in->crash_ok = get(PIN_CRASH) && !crash;
     in->brake = get(PIN_BRAKE);
     in->v12 = adc_mv(A_V12) * 0.001f / DIVIDER_12V + V12_DROP_V;
     in->coil_supply_v = adc_mv(A_COIL_SUPPLY) * 0.001f / DIVIDER_12V;
@@ -346,6 +360,7 @@ int main(void)
     uart_write(VCU_LOG_HEADER, (int)strlen(VCU_LOG_HEADER));
 
     uint32_t t_poll = 0, t_control = 0, tx_runs = 0;
+    bool enabled = false;
     for (;;) {
         while (ring_out != ring_in) {
             can_t f = ring[ring_out % RING];
@@ -360,8 +375,11 @@ int main(void)
         vcu_in_t in;
         read_inputs(&in);
         vcu_control(&vcu, &in, now);          // checks the interlock and coil supply before the kick below
+        bool drop = enabled && !vcu.out.master_enable;
+        enabled = vcu.out.master_enable;
         write_outputs(&vcu.out);
-        if (vcu.tx_runs != tx_runs) kick();   // control, fault check and the transmit interrupt have all run
+        // kick when control, fault check and the transmit interrupt have all run, and always to clock a drop into the latch
+        if (vcu.tx_runs != tx_runs || drop) kick();
         tx_runs = vcu.tx_runs;
         can_recover();
         put(PIN_LED, now >> 9 & 1);

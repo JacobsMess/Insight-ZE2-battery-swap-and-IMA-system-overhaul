@@ -37,7 +37,7 @@ The car model is simple. It proves the logic, not the timing or strength of anyt
 - **Verified:** Honda message layouts and checksums (1 December log). Id and Iq tables (firmware `1K001-RBJ-J040`, above). Captur frames and
   reading IDs (bench captures of this pack). The command frame's CRC matches [`firmware/inverter`](../inverter).
 - **Inferred:** torque from measured current away from Honda's own current path (motor model). Motor voltage per rpm. Which way pack current
-  is signed. Pins and analogue scales, until the board is laid out.
+  is signed. Pins and analogue scales: they match the v0.1 board's pin map, but no board exists yet.
 - **Guesses:** everything marked "Start" in `config.h`.
 
 ## Found while testing
@@ -58,7 +58,8 @@ Waiting for something else:
 - Checking the BMS's SOC by counting current: needs the current sign (T4).
 - Motor winding temperature: no sensor yet.
 - Limiting torque on an engine flare: logged only, until harder driving has been logged.
-- Pump PWM and the brake switch: read or wired, not used.
+- Pump PWM and the brake switch: wired, not used.
+- Honda relay 1 (A7): stays off until it's confirmed on the car what it powers. Relay 2 (A6) runs the coolant pump and fan.
 
 ## Settings
 
