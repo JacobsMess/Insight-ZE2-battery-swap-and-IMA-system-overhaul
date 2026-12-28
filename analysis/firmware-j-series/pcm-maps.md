@@ -31,7 +31,7 @@ Scripts are in `scripts/maps`:
 - `0x82F76(P,n,hi,lo)` converts power to torque: T = 477.46·P/n, giving T in 0.02 Nm from P in W and n in rpm. When n = 0 it returns hi or lo.
 - `0x82E44(P,V,n)` maps battery power to shaft power through an efficiency map.
   - Voltage axis at 0x17014: 84/111.7/134 V.
-  - Maps: 17E98/17EAC/17EC0, each rpm × P.
+  - Maps: 17E98/17EAC/17EC0, each rpm × P. **The battery-power axis (17E48) ends at −13000 and +14000 W and holds the end value beyond**, so raising the power caps alone gives nothing past that.
 
 **The whole IMA loop is power-based.** Every target and limit is a power in W. It is turned into shaft power through the efficiency map, then into torque by P/n, then clamped.
 

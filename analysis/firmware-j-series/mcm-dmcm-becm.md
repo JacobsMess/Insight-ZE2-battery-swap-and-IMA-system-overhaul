@@ -152,6 +152,28 @@ The BECM also holds a copy of the DMCM regen map (descriptor 0x1044c).
 | 0x166 | F-CAN | 4 bytes (not decoded). |
 | 0x111 / 0x141 / 0x143 | — | Relayed DMCM frames (section 0). |
 
+### 1g. J060 against J550: limits and SOC (28 Dec 2026)
+
+Matched by instruction sequence, not by address. Calibration values that were compared are equal unless listed.
+
+| J060 | J550 | What it is | Difference |
+|---|---|---|---|
+| 0x2E170 | 0x2D570 | SOC current zone | none |
+| 0x2873C | 0x285E4 | coulomb counting | none |
+| 0x2E4F4 | 0x2D8DC | SOC correction detect | none |
+| 0x2799C | 0x27A8C | 0x261 torque limits | none (±10000, i.e. ±100 Nm) |
+| 0x1DFA8 | 0x1D3C8 | final discharge limit | none found |
+| 0x1E8F0 | 0x1E01C | final charge limit | see below |
+| 0x1ED08 | 0x1E438 | high-SOC forced discharge check | see below |
+
+- **`regen_block` delays** (they force 0x261 max to 0): torque request of zero or more, 3 counts in J060 (0x10BBC) and **25** in J550
+  (0x10D6C); block over-voltage, 10 counts (0x10BBA) and **32** (0x10D6A). The count length is not confirmed (10 ms is likely).
+- J550 reloads both delay timers on every reset path. J060 reloads them only when their own condition ends.
+- **Charge limit when forced discharge is reset** (J060 0x1E9D4, J550 0x1E100): J060 clears the active flag but outputs the leftover ramp
+  value as the charge limit. J550 clears the ramp and its counters and keeps the normal limit.
+- When the ramp reaches zero, J060 outputs 0 W for that pass; J550 already returns to the normal limit.
+- Equal: SOC start 74 %, end 70 %, end after a 10 % drop, delay 1800 counts, power threshold −500 W, forced discharge 400 W.
+
 ---
 
 ## 2. BECM serial configuration (H for the registers; baud rates are M)

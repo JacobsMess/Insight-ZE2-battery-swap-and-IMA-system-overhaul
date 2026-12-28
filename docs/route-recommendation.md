@@ -1,5 +1,7 @@
 # Route recommendation: IMA control and Captur pack integration
 
+> **Superseded 28 December 2026** by [vcu-yaris-project.md](vcu-yaris-project.md). Kept for its findings and reasoning.
+
 9 December 2026. This compares the integration routes against what the firmware and log work has now established, and picks one. Costs are rough estimates for parts and tools only; labour is shown as effort.
 
 ## What constrains the choice

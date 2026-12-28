@@ -1,0 +1,587 @@
+# addr	type	name	conf	note
+5dadc	func:int(map1d *map, int x)	lookup_1d	V	linear interpolation, held at the ends
+5e388	func:int(map2d *map, int x, int y)	lookup_2d	V	bilinear interpolation, held at the ends
+5cbe4	func:int(int a, int b, int c)	mul_div	V	a * b / c with a 64-bit middle, saturated
+5efa0	func:uint(int x)	sat_u16	V	
+5efc0	func:int(int x)	sat_s16	V	
+5efe8	func:int(int x)	sat_0_32767	V	
+5f008	func:uint(int x)	sat_u8	V	
+5f028	func:int(int x)	sat_s8	V	
+5f048	func:int(int x)	sat_0_127	V	
+5f064	func:int(int x, int lo, int hi)	clamp	V	
+5f084	func:int(int a, int b)	min	V	
+5f09c	func:int(int a, int b)	max	V	
+5ef74	func:int(int x)	abs_s32	V	
+5ef4c	func:int(int x)	abs_s16	V	
+5ce14	func:int(int a, int b)	add_sat_s32	V	
+5ce98	func:uint(uint a, uint b)	add_sat_u32	V	
+5ce84	func:uint(uint value, byte *low)	split_u16	V	big-endian: returns the high byte, stores the low byte
+5d848	func:byte(char b7, char b6, char b5, char b4, char b3, char b2, char b1, char b0)	pack_bits8	V	
+5f0ac	func:int(int x0, int y0, int x1, int y1, int x)	interpolate	V	
+5f114	func:int(int old_q8, int x, int gain)	low_pass_q8	V	old * (1 - gain/65536) + x * 256 * gain/65536
+5f1e8	func:int(int old, int *rest, int x, int gain)	low_pass_s16	V	old + (x - old) * gain/65536, rest keeps the fraction
+5f160	func:ushort(int old, ushort *rest, int x, int gain)	low_pass_u16	V	old + (x - old) * gain/65536, rest keeps the fraction
+55ec8	func:void(short *value, ushort *rest, int x, int gain)	low_pass_in_place	V	value += (x - value) * gain/65536, rest keeps the fraction
+55c70	func	system_init	V	all start-up set-up, called once
+3d284	func	tick_1ms_isr	V	1 ms tick (log-checked: 0x179 every 10 ms). Starts the 5, 10, 100, 200 and 1000 ms work
+3d19c	func	can_10ms_isr	V	10 ms: CAN receive decode, then transmit
+3d204	func	control_10ms	V	10 ms: sensors, state machine, SOC filters, power limits
+3d184	func	task_100ms	V	100 ms
+3d4dc	func	task_1s	V	1 s: coulomb counting and SOC state machine
+3d548	func	background_dispatch	V	runs the 10 ms, 100 ms, 1 s and 200 ms jobs in that priority
+55d44	func	can_rx_tx_10ms	V	
+55dc0	func	control_10ms_jobs	V	
+55d64	func	can_tx_10ms	V	sends all frames, passes 0x115, 0x17D, 0x318 and 0x179 to the motor ECU over SIO2
+5555c	func	can_rx_10ms	V	decodes all received frames and their time-outs
+5342c	func	sensor_inputs_10ms	V	
+30ac4	func	battery_control_10ms	V	order: pack values, state, SOC inputs, limits, final limits for CAN
+30b48	func	battery_control_100ms	V	fan and slow diagnostics
+30b5c	func	battery_control_1s	V	SOC update
+30ab8	func	battery_control_1ms	V	battery current filter
+30e54	func	battery_state_10ms	V	
+30b70	func	battery_state_machine	V	sent in 0x179 B5. 3 = running (the only state in the drive log), 4 = switching off (power limits go to zero), 6 = fault or stop request, 0 = off. 1, 2 and 5 are start-up and shut-down steps (inferred)
+310bc	func	battery_state_inputs	V	
+56c00	func	set_battery_state	V	to 0x179 B5
+30668	func	contactor_and_ready_flags	I	
+15a2c	func	contactor_state_machine_10ms	I	precharge and main contactor sequence
+17134	func	dcdc_monitor_10ms	I	
+1715c	func	dcdc_power_estimate	V	0x231 B4-5: battery power minus inverter DC power (motor ECU volts x amps), clamped to +/-5000 W. What is left is mostly the DC-DC converter load (that reading is inferred, the arithmetic is verified)
+17980	func	get_dcdc_current	I	from the SIO3 frame, x20 scaling (b * 20)
+17b68	func	dcdc_10ms	I	
+50cec	func	can_tx_0x169	V	10 ms
+50d84	func	build_0x169	V	B0-1 battery power W, B2-3 charge target W, B4-5 discharge target W
+50e1c	func	can_tx_0x179	V	10 ms
+50ec0	func	build_0x179	V	B0-1 charge limit W (negative), B2-3 discharge limit W, B5 state, B6 flags
+5102c	func	can_tx_0x231	V	every 4th call, 40 ms
+510f4	func	build_0x231	V	B0 flags, B2-3 SOC 0.01 %, B4-5 DC-DC power W
+51190	func	can_tx_0x261	V	every 4th call, 40 ms
+51258	func	build_0x261	V	B0-1 max torque, B2-3 min torque, 0.02 Nm
+512a4	func	can_tx_0x307	V	every 10th call, 100 ms
+513b4	func	build_0x307	V	B0 usable SOC width %, B1 battery temperature degC + 40 (bit 7 = valid), B2-3 rescaled SOC 0.01 %
+50900	func	can_tx_0x166	V	F-CAN, 10 ms
+509a0	func	build_0x166	V	B0 flags, B1-2 sustained discharge limit W (0x804864)
+507f8	func	can_tx_0x143	V	F-CAN copy of the motor ECU's 0x143
+50a6c	func	can_tx_0x111	V	relays the motor ECU's 0x111 to I-CAN with a new counter and checksum
+50bd8	func	can_tx_0x141	V	relays the motor ECU's 0x141 to I-CAN with a new counter and checksum
+50b80	func	can_tx_0x115_to_mcm	V	passes the PCM's 0x115 to the motor ECU
+50fd4	func	can_tx_0x17d_to_mcm	V	
+51430	func	can_tx_0x318_to_mcm	V	
+514fc	func	can_tx_all	V	
+5062c	func	honda_checksum	V	sum of the nibbles of the ID and data + 8, negated
+56764	func	can_send	V	routes a frame: 1 = I-CAN, 2 = motor ECU over SIO2, 3 = both
+5152c	func	can_send_route	V	
+56880	func	send_to_mcm_buffer	V	
+4e550	func	send_i_can	V	
+4e02c	func	send_f_can	V	
+566f0	func	can_receive	V	
+53a20	func	can_receive_route	V	1 = I-CAN, 2 = from the motor ECU over SIO2
+4958c	func	sio2_send_frame_to_mcm	V	60-byte frame
+53af4	func	can_rx_i_can_dispatch	V	
+536e4	func	can_rx_f_can_dispatch	V	
+5ac70	func	can_rx_check	I	DLC, checksum, counter and time-out of one frame, returns its status
+54cd4	func	rx_0x115	V	from the PCM: B0 mode, B1-2 torque request 0.02 Nm, B5 flags, B6
+54bb4	func	rx_0x111	V	from the motor ECU: rpm, DC-link volts x100, status, state
+54e04	func	rx_0x141	V	from the motor ECU, passed on
+54e4c	func	rx_0x143	V	from the motor ECU
+55140	func	rx_0x19c	V	from the motor ECU: B0-1 temperature (/10), B2-3 DC current 0.01 A, B4-5
+54fa0	func	rx_0x17d	V	from the PCM
+55368	func	rx_0x24f	V	from the PCM
+553e8	func	rx_0x318	V	from the PCM
+54ef4	func	rx_0x158	V	F-CAN vehicle speed 0.01 km/h
+550e4	func	rx_0x191	V	F-CAN
+55278	func	rx_0x21e	V	F-CAN, climate ECU: temperatures and fan flags
+55474	func	rx_0x324	V	F-CAN
+580c8	func	block_voltages_receive	V	frame from the isolated high-voltage chip
+4ce60	func	sio0_read_frame	V	25 bytes: 24 data + checksum, first byte has bit 7 set
+58424	func	block_voltages_decode	V	raw = b[n]*16 + b[n+1], one 12-bit value per block of 12 cells, 0.01 V
+584d0	func	block_voltages_plausibility	V	
+586b0	func	block_voltages_spread_check	V	
+56270	func	get_block_voltages_raw	V	
+4f820	func	battery_current_from_adc	V	two sensor ranges: low range normally, high range above the calibrated current
+505ac	func	get_battery_current_raw	V	
+4fa74	func	battery_current_diagnosis	V	
+501a0	func	battery_current_range_compare	V	the two ranges against each other
+2099c	func	pack_measurements_10ms	V	
+1fcdc	func	filter_block_voltages	V	
+20018	func	pack_voltage_min_max	V	per-group and overall block min and max, pack voltage = sum of the blocks
+1f808	func	assign_block_temperatures	V	gives each block the reading of its sensor
+1f958	func	battery_temperature_min_max	V	the reported temperature follows the coldest reading below 25 degC, else the hottest
+1f64c	func	calc_battery_power	V	V*I/10000 = W, positive = discharge
+1f594	func	filter_battery_current	V	gain 0.1 per ms
+205c4	func	read_temperature_sensors	V	
+1f15c	func	calc_inverter_dc_power	V	motor ECU volts x DC current
+1f458	func	get_dc_link_voltage	V	0x111, 0.01 V
+1f30c	func	get_inverter_temperature	I	0x19C B0-1
+21d64	func	get_motor_speed	V	0x111, rpm
+21bf8	func	get_inverter_dc_current	V	0x19C B2-3
+210e0	func	get_torque_request	V	0x115 B1-2, 0.02 Nm
+212c0	func	get_ima_mode	V	0x115 B0. 0x22 is the mode the limit code tests for
+211d4	func	get_0x115_b6	V	
+21684	func	get_vehicle_speed	V	km/h
+20768	func	get_battery_current	V	unfiltered, 0.01 A
+20780	func	get_battery_current_filtered	V	0.01 A, positive = discharge
+20798	func	get_battery_power	V	W
+207b0	func	get_battery_power_filtered	V	W
+207c8	func	get_block_temperatures	V	
+2080c	func	get_temperatures_slow	V	max and min with slow release, used by the power maps
+20870	func	get_temperature_spread	V	
+20888	func	get_temperature_max	V	0.1 degC
+208a0	func	get_temperature_min	V	0.1 degC
+208b8	func	get_pack_voltage	V	0.01 V
+208d0	func	get_block_voltages	V	0.01 V
+20914	func	get_group_voltage_spread	V	per group: max - min, and the limit it is compared with
+2096c	func	get_block_voltage_max	V	0.01 V
+20984	func	get_block_voltage_min	V	0.01 V
+16c4c	func	worst_status2	V	8 failed, 4 and 2 not ready, 1 valid, 0 not received yet
+16ce0	func	worst_status3	V	
+27560	func	power_limits_10ms	V	everything below works in W, discharge positive, charge negative
+23bbc	func	discharge_limit_maps	V	three maps over temperature and SOC: continuous, 2nd stage, peak
+23d68	func	charge_limit_maps	V	three maps over temperature and SOC: continuous, 2nd stage, peak
+23308	func	discharge_limit_overheat	V	lowers the three limits step by step in battery heat state 2, back up in state 0
+23770	func	charge_limit_overheat	V	same for charge
+25828	func	battery_heat_state	V	filtered battery heat against a limit: 0 normal, 1 hold, 2 reduce
+24fc4	func	discharge_limit_peak_timer	V	peak, 2nd stage, continuous as time above the continuous limit goes by
+26348	func	discharge_limit_peak_timer_unheated	V	same, without the overheat reduction
+25318	func	charge_limit_peak_timer	V	peak, 2nd stage, continuous as time above the continuous limit goes by
+26598	func	charge_limit_peak_timer_unheated	V	same, without the overheat reduction
+25ff0	func	discharge_limit_low_block_voltage	V	time-based reduction when the lowest block voltage is under map 0x103FC (all zero in this version, so off)
+24db0	func	discharge_limit_combine	V	lowest of the discharge limits, gives the limit and the target
+25f9c	func	charge_limit_combine	V	highest (nearest zero) of the charge limits
+256bc	func	discharge_limit_hold_request	I	
+26ab8	func	discharge_limit_undervoltage	V	lowest of the three voltage-based limits
+272fc	func	charge_limit_overvoltage	V	nearest zero of the two voltage-based limits
+267d8	func	pack_undervoltage_check	V	pack under 84.00 V
+27124	func	block_undervoltage_check	V	lowest block under the map limit
+26b98	func	block_imbalance_check	V	spread inside a group
+26948	func	pack_overvoltage_check	V	pack over 134.40 V
+26f68	func	block_overvoltage_check	V	highest block over the map limit
+23f64	func	discharge_limit_pack_undervoltage	V	while pack voltage is low the limit drops from the present power, then recovers in steps
+248b4	func	discharge_limit_block_undervoltage	V	same for the lowest block
+2440c	func	discharge_limit_block_imbalance	V	same for the block spread
+241b8	func	charge_limit_pack_overvoltage	V	same for high pack voltage
+24660	func	charge_limit_block_overvoltage	V	same for the highest block
+24b08	func	block_voltage_upper_limit	V	map over temperature and current, 0.01 V, max 19.00 V per block (1.58 V per cell)
+24c64	func	block_voltage_lower_limit	V	map over temperature and current, 0.01 V
+25b78	func	low_voltage_cutoff_flag	I	
+25db0	func	limit_reason_flags	V	for the scan tool: temperature, voltage or SOC limits discharge or charge
+2749c	func	undervoltage_flags	V	
+27508	func	block_overvoltage_active	V	
+273c0	func	get_discharge_limit	V	
+273d8	func	get_discharge_target	V	
+273a8	func	get_sustained_discharge_limit	V	
+2743c	func	get_charge_limit	V	
+27454	func	get_charge_target	V	
+273f0	func	get_undervoltage_limits	V	
+2746c	func	get_overvoltage_limits	V	
+27428	func	get_discharge_map_at_low_soc	V	the continuous map at 25 % SOC
+27414	func	get_charge_map_at_high_soc	V	the continuous map at 75 % SOC
+1f130	func	final_limits_10ms	V	param 0 = running, otherwise all limits are zero
+1e8d4	func	final_limits	V	
+1dfa8	func	discharge_limit_final	V	adds: ramp to at most -200 W after block under-voltage or imbalance, sensor fault cap, cold spread cap. Gives 0x80465A
+1e8f0	func	charge_limit_final	V	adds: forced discharge of 220 or 400 W after block over-voltage, sensor fault cap, cold spread cap. Gives 0x804666
+1ed08	func	high_soc_forced_discharge_check	V	74 % SOC or more for cal_high_soc_delay while the battery charges at less than 500 W: charge limits become +220 or +400 W. In mode 0x22 it also sets regen_block, which moves 0x261. Released at 70 % SOC or after a 10 % drop
+1e78c	func	limits_to_can	V	zeroes the limits when not running, keeps limit and target in order, hands them to 0x179, 0x169 and 0x166
+1dc14	func	get_sensor_fault_power_cap	V	-1200 or -10700 W charge, 1200 W discharge, when temperatures are out of range
+1d6f8	func	temperature_fault_power_cap	V	over 55.0 degC or under -15.8 degC
+1f0ec	func	get_regen_block_flag	V	
+1f028	func	torque_limits_to_can	V	every 10 ms: 0x261
+2799c	func	torque_limits	V	normally fixed +100 and -100 Nm. Only when regen_block is set: max 0 and min starts at the PCM's request + 0.1 Nm and rises to 0
+278bc	func	regen_torque_at_mcm_limit	V	the motor ECU's regen power map as torque: P*9549/(rpm*1000)
+30208	func	soc_1s	V	
+2c844	func	soc_update	V	state machine: counts current, corrects the SOC when block voltages show nearly full or nearly empty
+28418	func	soc_count_and_clamp	V	clamps to 28 to 72 % until a correction point was seen, 0 to 100 % afterwards
+2873c	func	soc_coulomb_count	V	SOC = charge * 10000 / 1170000, 0.01 A s: 100 % = 11700 A s = 3.25 Ah. Charging counts x 0.98. Matches the drive logs (11664 A s)
+2d194	func	soc_state_0_to_2	V	
+2d62c	func	soc_state_5_to_7	V	
+2e23c	func	soc_state_3_and_4	V	
+2cdb8	func	soc_state_8_and_9	V	
+2e4f4	func	soc_correction_detect	V	full or empty from block voltage at the present current and temperature
+2e170	func	calc_soc_current_zone	V	
+2c504	func	soc_correction_by_zone	V	
+2e60c	func	soc_detect_full_strong_charge	I	
+2e8ec	func	soc_detect_empty_strong_discharge	I	
+2ed4c	func	soc_detect_full_light_charge	I	
+2f01c	func	soc_detect_empty_light_discharge	I	
+2f464	func	soc_detect_full_rest	I	
+2f720	func	soc_detect_empty_rest	I	
+2bbbc	func	soc_detect_from_power_limits	V	full when over-voltage has taken away nearly all charge power for 25 s, empty when under-voltage has taken away the discharge power
+2fdc8	func	soc_detect_full_overvoltage	V	
+2fb58	func	soc_correction_age	I	
+2bfdc	func	soc_rescale_for_display	V	0x307 SOC, stretched so that the learned usable width fills 25 to 75 %
+2c374	func	soc_preset_by_command	V	service command sets the SOC to 75, 25 or 50 %
+2a82c	func	full_soc_range_allowed	I	
+2ba6c	func	soc_range_learn_condition	I	
+281dc	func	soc_filter_current	V	gain 0.01 per 10 ms
+300bc	func	soc_inputs_10ms	V	filters for the SOC, and hands the SOC to 0x231 and 0x307
+27d50	func	soc_from_voltage	V	per block: (V - V_empty) / (V_full - V_empty), both from maps over temperature and current
+29c5c	func	soc_block_check	I	
+29f50	func	soc_low_correction	I	
+30034	func	get_usable_soc_width	I	
+30054	func	get_soc_current	V	
+3006c	func	get_charge_efficiency	V	0.01 %
+30084	func	get_soc	V	0.01 %
+1b638	func	current_vs_mcm_check	V	battery current against the motor ECU's DC current, fault 0x24
+1cc7c	func	current_stuck_check	V	
+1c974	func	voltage_vs_mcm_check	V	pack voltage against the motor ECU's, fault 0x23
+1ba58	func	temperature_sensor_check	V	fault 0x2C
+1b95c	func	over_temperature_check	V	75.0 degC, fault 0x2D
+1c500	func	battery_deterioration_check	V	fault 0x2E
+1befc	func	battery_deterioration_limits	I	
+1c5e0	func	battery_deterioration_voltage	I	
+1af24	func	usable_capacity_check	V	fault 0x2F
+1b0e0	func	charge_state_check	I	
+19d28	func	battery_fan_100ms	V	
+1a778	func	battery_fan_duty	V	
+1a798	func	battery_fan_level	V	highest of six requests
+18244	func	battery_heat_estimate	V	I squared x R plus a second term
+1aad4	func	fan_level_temperature_spread	V	
+1ddc8	func	get_intake_air_temperature	I	0x21E
+22668	func	report_monitor_done	V	in-use monitor counters
+230a0	func	temperature_history_value	I	
+23114	func	battery_history_10ms	V	
+59cf0	func	dtc_fail	V	marks fault n
+5a63c	func	dtc_pass	V	clears fault n
+569d0	func	dtc_active	V	
+32200	func	uds_read_did	V	picks the reply for service 0x22
+36814	func	uds_dispatch	V	
+36718	func	uds_negative_response	V	
+32558	func	did_2000	V	
+326cc	func	did_2001	V	
+32934	func	did_2010	V	battery current, pack volts, sensors
+32ccc	func	did_2011	V	11 block voltages 0.1 V
+32f14	func	did_2012	V	SOC and power limits
+3312c	func	did_2013	V	motor ECU values, SOC state, DC-DC power
+333c4	func	did_2020	V	flags
+4c39c	func	fatal_error	I	
+463f8	func	set_interrupt_mask	V	returns the old mask
+5d8ec	func	lock_shared_data	V	
+5d920	func	unlock_shared_data	V	
+56be8	func	set_0x179_charge_limit	V	
+56bf4	func	set_0x179_discharge_limit	V	
+56b94	func	set_0x169_charge_target	V	
+56ba0	func	set_0x169_discharge_target	V	
+56b88	func	set_0x169_battery_power	V	
+56b64	func	set_0x166_sustained_discharge_limit	V	
+56c60	func	set_0x231_soc	V	
+56c6c	func	set_0x231_dcdc_power	V	
+56cd8	func	set_0x261_torque_max	V	
+56ce4	func	set_0x261_torque_min	V	
+56d20	func	set_0x307_soc	V	
+56d14	func	set_0x307_usable_soc_width	V	
+56cfc	func	set_0x307_temperature	V	
+56a00	func	get_0x115_torque_request	V	
+569e8	func	get_0x115_mode	V	
+555b4	func	get_0x111_rpm	V	
+555cc	func	get_0x111_dc_volts	V	
+555fc	func	get_0x111_state	V	
+53cf4	func	get_0x19c_dc_current	V	
+55654	func	get_0x158_speed	V	
+8046da	s16[7]	block_v	V	0.01 V per block of 12 cells
+807b36	u16[7]	block_v_raw	V	0.01 V
+804702	s16[7]	block_v_prev	V	
+804792	s16	inverter_dc_current	V	0.01 A
+804790	s16	motor_rpm	V	
+804684	s16	dc_link_v	V	0.01 V, from the motor ECU
+804682	s16	inverter_temp	I	
+804680	s16	inverter_dc_power	V	W
+804686	s16	battery_current	V	0.01 A, positive = discharge
+804688	s16	battery_current_filt	V	0.01 A, positive = discharge
+80468c	s16	pack_v	V	0.01 V
+80468e	s16	battery_power_filt	V	W, positive = discharge
+804690	s16	battery_power	V	W, positive = discharge
+804692	s16[10]	temp_sensor	V	0.1 degC, 3 used
+8046a6	s16[7]	block_temp	V	0.1 degC
+8046ce	s16	battery_temp_reported	V	0.1 degC, sent in 0x307
+8046d0	s16	battery_temp_spread	V	0.1 degC
+8046d2	s16	battery_temp_max	V	0.1 degC
+8046d4	s16	battery_temp_max_slow	V	0.1 degC
+8046d6	s16	battery_temp_min	V	0.1 degC
+8046d8	s16	battery_temp_min_slow	V	0.1 degC
+804752	s16[6]	group_v_spread	V	0.01 V
+804760	s16[6]	group_v_max	V	0.01 V
+80476e	s16[6]	group_v_min	V	0.01 V
+80477a	s16[6]	group_spread_limit	V	0.01 V: group max / 12 cells - 0.70 V
+80475e	s16	block_v_max	V	0.01 V
+80476c	s16	block_v_min	V	0.01 V
+804786	s16	torque_request	V	0.02 Nm, from 0x115
+80472a	u16[7]	block_v_filter_gain	V	65535 = no filter
+8047da	s16	dis_map_cont	V	W, continuous
+8047dc	s16	dis_map_2nd	V	W
+8047de	s16	dis_map_peak	V	W
+8047e2	s16	dis_heat_cont	V	W, after the overheat reduction
+8047e8	s16	dis_heat_2nd	V	W
+8047ee	s16	dis_heat_peak	V	W
+8047f6	s16	chg_map_cont	V	W, negative
+8047f8	s16	chg_map_2nd	V	W
+8047fa	s16	chg_map_peak	V	W
+8047fe	s16	chg_heat_cont	V	W
+804804	s16	chg_heat_2nd	V	W
+80480a	s16	chg_heat_peak	V	W
+804812	s16	dis_map_at_25pct_soc	V	W
+804814	s16	chg_map_at_75pct_soc	V	W
+80481e	s16	dis_lim_pack_v	V	W
+804834	s16	dis_lim_imbalance	V	W
+804848	s16	dis_lim_block_v	V	W
+80482a	s16	chg_lim_pack_v	V	W
+80483e	s16	chg_lim_block_v	V	W
+80484c	s16	block_v_upper_limit	V	0.01 V
+804854	s16	block_v_lower_limit	V	0.01 V
+80485a	s16	dis_timer_limit	V	W, peak to continuous
+80485c	s16	dis_timer_limit_unheated	V	W
+80485e	s16	dis_timer_limit_low_v	V	W
+804860	s16	dis_lim_undervoltage	V	W, lowest of the three
+804864	s16	dis_sustained	V	W, sent in 0x166 B1-2
+804866	s16	dis_limit_pre	V	W
+804868	s16	dis_target_pre	V	W
+80486e	u16	dis_time_over_cont	V	10 ms counts above the continuous limit
+804874	s16	chg_timer_limit	V	W
+80487a	u16	chg_time_over_cont	V	10 ms counts
+80488c	s16	chg_timer_limit_unheated	V	W
+80488e	s16	chg_lim_overvoltage	V	W
+804890	s16	chg_limit_pre	V	W
+804892	s16	chg_target_pre	V	W
+80575f	u8	battery_heat_level	V	0 normal, 1 hold, 2 reduce
+804884	s16	battery_heat_limit	I	
+804888	u16	battery_heat_filt	I	
+805764	u8	pack_undervoltage	V	0 no, 1 recovering, 2 yes
+805766	u8	pack_overvoltage	V	0 no, 1 recovering, 2 yes
+805768	u8	block_imbalance	V	0 no, 1 recovering, 2 yes
+80576a	u8	block_overvoltage	V	0 no, 1 recovering, 2 yes
+80576c	u8	block_undervoltage	V	0 no, 1 recovering, 2 yes
+804652	s16	sensor_fault_charge_cap	V	W
+804654	s16	sensor_fault_discharge_cap	V	W
+8056be	s8	sensor_fault_cap_active	V	
+80465a	s16	dis_limit_final	V	W
+80465c	s16	dis_target_final	V	W
+80465e	s16	forced_charge_ramp	V	W
+804666	s16	chg_limit_final	V	W
+804668	s16	chg_target_final	V	W
+80466a	s16	dis_sustained_final	V	W
+80466c	s16	dis_limit_out	V	W, 0x179 B2-3
+80466e	s16	dis_target_out	V	W, 0x169 B4-5
+804670	s16	chg_limit_out	V	W, 0x179 B0-1
+804672	s16	chg_target_out	V	W, 0x169 B2-3
+804674	s16	forced_discharge_ramp	V	W
+805709	s8	high_soc_forced_discharge	V	
+80570b	s8	regen_block	V	the only thing that moves the 0x261 limits off +/-100 Nm
+8048fe	s16	torque_max	V	0.02 Nm
+804900	s16	torque_min	V	0.02 Nm
+804902	s16	regen_torque_limit_mcm	V	0.02 Nm
+80578f	s8	regen_block_active	V	
+804526	s16	dcdc_power	V	W, 0x231 B4-5
+80451e	s16	inverter_dc_power_filt	V	W
+804520	s16	battery_power_filt2	V	W
+80451c	s16	dcdc_current_filt	I	0.01 A
+80593b	u8	battery_state	V	0 to 6
+808de6	s16	soc	V	0.01 %
+808d90	s32	soc_charge	V	0.01 A s, 1170000 = 100 %
+808e9e	u8	soc_state	V	0 to 9
+808e9f	s8	soc_above_window_ok	I	
+808ea0	s8	soc_below_window_ok	I	
+808dde	s16	usable_soc_width	I	0.01 %
+808de0	s16	soc_since_correction	V	0.01 %
+808d88	s32	charge_since_correction	V	0.01 A s
+808e20	s16	usable_soc_width_out	V	0.01 %, 0x307 B0
+808e22	s16	soc_display	V	0.01 %, 0x307 B2-3
+804b10	s16	soc_current	V	0.01 A
+804b1a	s16	charge_efficiency	V	0.01 %
+808e9d	s8	full_soc_range	I	
+80579f	s8	soc_corrected_at_full	I	
+8057a3	s8	soc_corrected_at_empty	I	
+8057a0	u8	soc_current_zone	V	1 rest, 2 and 4 discharge, 3 and 5 charge
+8057ea	s8	soc_detected_full_power	V	
+8057ee	s8	soc_detected_empty_power	V	
+8057eb	s8	soc_detected_full_overvoltage	V	
+8057e8	s8	soc_detected_full	V	
+8057ec	s8	soc_detected_empty	V	
+804904	s16	soc_v_current	V	0.01 A, slow filter
+804906	s16[7]	soc_v_temp	V	0.1 degC
+80492e	s16[7]	soc_v_block	V	0.01 V
+804956	s16[7]	soc_from_v_filt	V	0.01 %
+80497e	s16[7]	soc_from_v	V	0.01 %
+804a1e	s16[7]	soc_v_full	V	0.01 V
+804a6e	s16[7]	soc_v_empty	V	0.01 V
+804b1e	s16[7]	soc_temp	V	0.1 degC
+804b46	s16[7]	soc_block	V	0.01 V
+8045cc	s16[10]	temp_sensor_checked	V	0.1 degC
+8056a1	u8	fan_request	V	%
+804562	s16	fan_request_duty	V	
+804552	s16	fan_duty	V	
+804538	u16	battery_heat	V	
+807a42	s16	adc_battery_current	V	0.01 A
+807a40	s16	adc_battery_current_high	V	0.01 A, high range
+807a3e	s16	adc_battery_current_low	V	0.01 A, low range
+807a46	s16	supply_12v	I	0.01 V
+807a4a	u16	tx169_power	V	W
+807a4e	u16	tx169_charge_target	V	W
+807a4c	u16	tx169_discharge_target	V	W
+807a52	u16	tx179_charge_limit	V	W
+807a50	u16	tx179_discharge_limit	V	W
+807df2	u8	tx179_state	V	
+807a54	s16	tx231_soc	V	0.01 %
+807a56	u16	tx231_dcdc_power	V	W
+807a58	u16	tx261_torque_max	V	0.02 Nm
+807a5a	u16	tx261_torque_min	V	0.02 Nm
+807a5e	u16	tx307_soc	V	0.01 %
+807a5c	s16	tx307_usable_soc_width	V	0.01 %
+807a60	s16	tx307_temperature	V	0.1 degC
+807a48	u16	tx166_sustained_discharge	V	W
+807b14	s16	rx111_rpm	V	
+807a38	s16	rx111_dc_volts	V	0.01 V
+807c4f	u8	rx111_status	V	
+807f8a	u8	rx111_state	V	
+807b16	s16	rx19c_dc_current	V	0.01 A
+807b18	s16	rx19c_temperature	I	0.1 degC
+807f8e	u8	rx115_mode	V	
+807b1c	s16	rx115_torque_request	V	0.02 Nm
+807c4c	u8	rx115_status	V	
+807f8d	u8	rx115_b6	V	
+807b22	u16	rx158_speed	V	0.01 km/h
+807b1e	s16	rx158_speed_kmh	V	km/h
+807faa	u8[40]	to_mcm_frames	V	0x115, 0x17D, 0x318, 0x179, 8 bytes each
+807f1f	u8[40]	from_mcm_frames	V	0x111, 0x141, 0x19C, 0x143, 8 bytes each
+807dcb	u8[8]	rx111_bytes	V	
+807ddc	u8[8]	rx141_bytes	V	
+807dd4	u8[8]	rx115_bytes	V	
+807df4	u8[8]	rx17d_bytes	V	
+807e0d	u8[8]	rx318_bytes	V	
+807dbd	u8[8]	rx143_bytes	V	
+807fed	s8	block_count	V	
+80800d	u8[20]	block_order	V	
+808024	u8[24]	block_v_frame	V	
+804124	u8[25]	sio0_rx_a	V	
+80413d	u8[25]	sio0_rx_b	V	
+804078	u8[60]	sio2_tx_frame	V	to the motor ECU
+807e4c	s8[52]	dtc_active_flags	V	
+807c70	u8[208]	dtc_state	V	4 bytes per fault
+805947	u8[256]	uds_reply	I	the buffer is longer
+806959	u8	uds_service	V	
+80593c	s8	state_fault_request	V	
+80593d	s8	state_battery_ready	I	
+80593e	s8	state_ignition_on	I	
+805939	s8	limits_to_zero	V	set in state 4
+104b4	s32	cal_soc_capacity	V	=1170000 0.01 A s for 100 % SOC (11700 A s = 3.25 Ah)
+123b0	s16	cal_torque_max_base	V	=10000 halved by the code: +100 Nm
+123b2	s16	cal_torque_min_base	V	=-10000 halved by the code: -100 Nm
+123b4	s16	cal_torque_min_step	V	=10 halved by the code: 0.1 Nm per 10 ms
+1238a	s16	cal_regen_torque_default	V	=-10000 halved by the code
+12cde	s16	cal_soc_full_mark	V	=7500 0.01 %, SOC is set to this when the battery is detected full
+12ce0	s16	cal_soc_empty_mark	V	=2500 0.01 %, SOC is set to this when the battery is detected empty
+12cdc	s16	cal_soc_initial	V	=2400 0.01 %
+12950	s16	cal_soc_window_max_release	V	=6500 0.01 %
+12952	s16	cal_soc_window_max	V	=7200 0.01 %, count stops here until the battery was seen full
+12954	s16	cal_soc_window_min	V	=2800 0.01 %, count stops here until the battery was seen empty
+12956	s16	cal_soc_window_min_release	V	=3500 0.01 %
+12958	s16	cal_soc_max	V	=10000 0.01 %
+1295a	s16	cal_soc_min	V	=0 0.01 %
+12cd4	s16	cal_soc_preset_a	V	=7500 service command
+12cd6	s16	cal_soc_preset_b	V	=2500 service command
+12cd8	s16	cal_soc_preset_c	V	=5000 service command
+12ccc	s16	cal_usable_soc_width_max	I	=7500 0.01 %
+12c64	s16	cal_soc_low_detect_min_temp	V	=-300 0.1 degC
+12c96	u16	cal_soc_empty_power_time	V	=2500 10 ms counts
+12c9a	u16	cal_soc_full_power_time	V	=2500 10 ms counts
+10bc2	s16	cal_high_soc_start	V	=7400 0.01 %
+10bc4	s16	cal_high_soc_end	V	=7000 0.01 %
+10bbe	s16	cal_high_soc_drop_end	V	=1000 0.01 %
+10bb8	s16	cal_high_soc_delay	I	=1800 10 ms counts
+10ba2	s16	cal_forced_discharge_mode_22	V	=220 W
+10ba4	s16	cal_forced_discharge_other	V	=400 W
+10b7c	s16	cal_forced_charge_max	V	=-200 W
+10b5c	s16	cal_hot_sensor_charge_cap	V	=-1200 W
+10b5e	s16	cal_cold_sensor_charge_cap	V	=-10700 W
+10b60	s16	cal_sensor_discharge_cap	V	=1200 W
+10b62	s16	cal_temp_high_cap_on	V	=550 0.1 degC
+10b64	s16	cal_temp_high_cap_off	V	=500 0.1 degC
+10b66	s16	cal_temp_low_cap_on	V	=-158 0.1 degC
+10b68	s16	cal_temp_low_cap_off	V	=-158 0.1 degC
+10b82	s16	cal_spread_discharge_cap	V	=2000 W
+10baa	s16	cal_spread_charge_cap	V	=-2000 W
+10bae	s16	cal_spread_charge_cap_from	V	=150 0.1 degC
+10ade	s16	cal_over_temperature_dtc	V	=750 0.1 degC
+10bca	u16	cal_battery_current_filter_gain	V	=6554 /65536
+10c02	s16	cal_imbalance_offset	V	=70 0.01 V per cell
+12268	s16	cal_pack_v_low	V	=8400 0.01 V
+12270	s16	cal_pack_v_high	V	=13440 0.01 V
+1226a	s16	cal_pack_v_low_hysteresis	V	=100 0.01 V
+12272	s16	cal_pack_v_high_hysteresis	V	=100 0.01 V
+122a0	s16	cal_block_v_high_hysteresis	V	=10 0.01 V
+122a8	s16	cal_block_v_low_hysteresis	V	=10 0.01 V
+1177c	s16	cal_block_v_upper_default	V	=1900 0.01 V
+11bde	s16	cal_block_v_lower_default	V	=1100 0.01 V
+110f0	s16	cal_dis_power_sensor_fault	V	=0 W
+110f2	s16	cal_dis_power_initial	V	=13000 W
+110f4	s16	cal_temp_reference	V	=250 0.1 degC, colder: use the coldest reading, hotter: the hottest
+11486	s16	cal_chg_power_sensor_fault	V	=0 W
+11488	s16	cal_chg_power_initial	V	=-10700 W
+1151a	s16	cal_dis_undervoltage_max	V	=13000 W
+11530	s16	cal_chg_overvoltage_max	V	=-12400 W
+10cb4	s16	cal_overheat_reference	V	=450 0.1 degC
+10c44	s16	cal_dis_overheat_floor_cont	V	=3000 W
+10c48	s16	cal_dis_overheat_floor_2nd	V	=7000 W
+10c4c	s16	cal_dis_overheat_floor_peak	V	=7000 W
+11ee2	s16	cal_flag_soc_low	V	=4000 0.01 %
+11ee4	s16	cal_flag_soc_high	V	=7500 0.01 %
+106b8	s16	cal_dcdc_power_max	V	=5000 W
+106ba	s16	cal_dcdc_power_min	V	=-5000 W
+1496a	s16	cal_current_high_range_on	V	=3600 0.01 A
+1496c	s16	cal_current_high_range_off	V	=3500 0.01 A
+14930	s32	cal_current_gain_low	V	=10000
+14934	s32	cal_current_gain_high	V	=50000
+144d2	u8	cal_dcdc_power_method	I	=0 1 = use the DC-DC current, other = battery power minus inverter power
+11c80	s16	cal_discharge_hold_count_max	I	=3
+1505c	s16	cal_current_range_mismatch	V	=1000 0.01 A
+14631	s8	cal_block_count_cal	V	=7
+14646	s8	cal_group_count	V	=3
+14647	u8	cal_cells_per_block	V	=12
+14648	s8	cal_temp_sensor_count	V	=3
+1510a	s16	cal_block_v_frame_check_high	I	=2240
+14632	s8[7]	table_block_to_group	V	=0,0,1,1,1,2,2
+1461d	s8[7]	table_block_to_sensor	V	=1,1,2,2,2,3,3 temperature sensor (from 1) of each block
+10bda	u16[7]	table_block_v_filter_gain	V	/65536
+102b0	map2d	map_dis_cont	V	W, x temperature 0.1 degC, y SOC 0.01 %
+102c4	map2d	map_dis_2nd	V	W, x temperature 0.1 degC, y SOC 0.01 %
+102d8	map2d	map_dis_peak	V	W, x temperature 0.1 degC, y SOC 0.01 %
+102ec	map2d	map_chg_cont	V	W, x temperature 0.1 degC, y SOC 0.01 %
+10300	map2d	map_chg_2nd	V	W, x temperature 0.1 degC, y SOC 0.01 %
+10314	map2d	map_chg_peak	V	W, x temperature 0.1 degC, y SOC 0.01 %
+10334	map2d	map_block_v_upper	V	0.01 V, x temperature 0.1 degC, y current 0.01 A
+10354	map2d	map_block_v_lower	V	0.01 V, x temperature 0.1 degC, y current 0.01 A
+10368	map2d	map_block_v_lower_full_range	V	0.01 V, used when full_soc_range is set
+10328	map1d	map_block_v_upper_filter	V	
+10348	map1d	map_block_v_lower_filter	V	
+1037c	map1d	map_dis_peak_to_2nd	V	share /32768 over time above the continuous limit, 10 ms counts
+10388	map1d	map_dis_peak_to_2nd_repeat	V	
+10394	map1d	map_dis_2nd_to_cont	V	
+103a0	map1d	map_dis_2nd_to_cont_repeat	V	
+103ac	map1d	map_chg_peak_to_2nd	V	share /32768 over time above the continuous limit, 10 ms counts
+103b8	map1d	map_chg_peak_to_2nd_repeat	V	
+103c4	map1d	map_chg_2nd_to_cont	V	
+103d0	map1d	map_chg_2nd_to_cont_repeat	V	
+103dc	map1d	map_heat_limit_vs_temp	I	
+103f0	map1d	map_low_block_v_share	V	/32768
+103fc	map2d	map_low_block_v_threshold	V	0.01 V, all zero = off
+10410	map1d	map_dis_peak_to_2nd_unheated	V	
+1041c	map1d	map_dis_2nd_to_cont_unheated	V	
+10428	map1d	map_chg_peak_to_2nd_unheated	V	
+10434	map1d	map_chg_2nd_to_cont_unheated	V	
+10440	map1d	map_imbalance_delay	V	10 ms counts over spread 0.01 V
+1044c	map2d	map_mcm_regen_power	V	W, x rpm, y volts x20. Same table as in the motor ECU
+10460	map1d	map_soc_v_min_current	V	0.01 A over temperature
+1046c	map1d	map_soc_v_max_current	V	0.01 A over temperature
+10478	map2d	map_soc_v_full	V	0.01 V, x temperature 0.1 degC, y current 0.01 A
+1048c	map2d	map_soc_v_empty	V	0.01 V, x temperature 0.1 degC, y current 0.01 A
+104a0	map2d	map_charge_efficiency	V	0.01 %, x temperature 0.1 degC, y SOC 0.01 %
+10540	map1d	map_empty_power_share_a	V	/65536, 655 = 1 %
+1054c	map1d	map_empty_power_share_b	V	/65536, 655 = 1 %
+10558	map1d	map_full_power_share	V	/65536, 655 = 1 %
+10104	map1d	map_fan_duty_a	I	
+101fc	map1d	map_fan_level_to_duty	V	x %, y fan drive
+1011c	map2d	map_motor_heat_map	I	all zero
+10220	map1d	map_dis_overheat_step_cont	V	W per step over (45.0 degC - temperature)
+10238	map1d	map_dis_overheat_step_2nd	V	W per step
+10250	map1d	map_dis_overheat_step_peak	V	W per step
+10268	map1d	map_chg_overheat_step_cont	V	W per step
+10280	map1d	map_chg_overheat_step_2nd	V	W per step
+10298	map1d	map_chg_overheat_step_peak	V	W per step
+104b8	map1d	map_charge_efficiency_alt	V	0.01 % over SOC 0.01 %

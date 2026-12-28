@@ -76,10 +76,12 @@ The idea is to make EV (fuel cut, motor drives) the default for as much demand a
 
 | Table | Stock 3150 (W, by SOC row 40/45/60/70/80 %) | Stage 1 |
 |---|---|---|
-| EV budget main, 1BD66 (axes 1BE2E speed, 1BE56 SOC) | 3000 / 3000 / 3000 / 6000 / 8000, the same at every speed | 3000 / 5000 / 8000 / 10000 / 12000 |
-| EV budget alternate, 1BDCA | 3500–6000 at 10–40 km/h, 3000 above (7000 at 80 % SOC) | Same as main, so it doesn't matter which table is live |
+| EV budget at high SOC on a descent, 1BD66 (table 1BE6C) | 3000 / 3000 / 3000 / 6000 / 8000, the same at every speed | 3000 / 5000 / 8000 / 10000 / 12000 |
+| **EV budget, normal**, 1BDCA (table 1BE80) | 3500–6000 at 10–40 km/h, 3000 above (7000 at 80 % SOC) | Same values, so the table switch causes no step |
 
-**Stage 2: Open-sight only.** The MCM must report the higher limits in 0x141, 0x261, 0x169 and 0x179.
+At 45–50 % SOC, stage 1 is up to 1000 W **below** stock around 30–40 km/h.
+
+**Stage 2: DO NOT FLASH.** Checked 28 Dec 2026: it cannot reach its targets. The efficiency maps 17E98/17EAC/17EC0 stop at 14 kW battery power in (13 kW charging) and it leaves them unchanged, so assist and EV top out at about 9–13 kW above 1000 rpm. It needs a redesign. It was meant for Open-sight only, with the MCM reporting higher limits in 0x141, 0x261, 0x169 and 0x179.
 
 | Item | Stock | Stage 2 | Check |
 |---|---|---|---|

@@ -103,7 +103,7 @@ Scripts are in scripts/mcm2:
     - min tracks the 0x115 B1B2 request (the BECM receives 0x115 at decoder 0x54cd4: B0 → 0x807f8e, B1B2 → 0x807b1c) plus 5;
     - on exit, min ramps back to −5000 in steps of 5 (helper 0x5ef74 = abs).
   - In short: 0x261 forbids assist and freezes regen depth during a BECM-detected condition. Candidates are cranking, a contactor or precharge event, or a voltage excursion (L).
-- The J550 equivalent was not traced.
+- J550 equivalent: 0x27A8C, same code shape, same ±10000 limits at 0x125AC/0x125AE (V).
 - The PCM applies 0x261 B0B1 as an extra min() on its torque map (from pcm_cvt.md).
 
 ## 4. BECM allowances and frames
@@ -170,7 +170,7 @@ Residual outliers are transients, explained by the input lag and the LPF (V).
 
 ## 8. Open items
 
-- J550 0x261 logic.
+- (resolved) J550 0x261 logic: see §3.
 - What triggers 0x80570b.
 - BECM SOC integration and voltage resets.
 - DC-DC link identification.

@@ -1,5 +1,5 @@
 {
- "description": "Motor-first stage 2, for Open-sight only (the MCM must report the higher limits in 0x141/0x261/0x169/0x179). Motor 120 Nm cap, about 20 kW assist, 18 kW regen, 15 kW battery charge, SOC-scaled EV budget up to 20 kW. The CVT 175 Nm total ceiling (0x13D) still applies.",
+ "description": "DO NOT FLASH: the efficiency maps 17E98/17EAC/17EC0 are unchanged and stop at 14 kW in (13 kW charging), so this cannot reach its targets; needs a redesign. Original intent: Motor-first stage 2, for Open-sight only (the MCM must report the higher limits in 0x141/0x261/0x169/0x179). Motor 120 Nm cap, about 20 kW assist, 18 kW regen, 15 kW battery charge, SOC-scaled EV budget up to 20 kW. The CVT 175 Nm total ceiling (0x13D) still applies.",
  "base_ids": [
   "37805-RBJ-3150",
   "37805-RBJ-3160"

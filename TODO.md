@@ -6,7 +6,20 @@ This is the running list for the whole conversion (the MCM replacement board, an
 - [ ] = open
 - (new) = added this session
 
-## 0. MCM replacement board (option B, `boards/mcm-replacement`)
+## Current plan: VCU, Yaris inverter, 250 V pack
+
+Design and test gates: [`docs/vcu-yaris-project.md`](docs/vcu-yaris-project.md).
+
+- [ ] (new) T0: log both CAN buses at key-on, at key-off, and with the MCM unplugged (section 2, items 1 and 2).
+- [ ] (new) T1/T2: motor insulation, resistance, inductance and generated voltage, in the car. Decides whether 250 V is suitable.
+- [ ] (new) Captur BMS current: check 900D doesn't follow `0x0F5` bytes 6-7, then check it with a known current.
+- [ ] (new) Captur: cell chemistry, precharge resistor, internal fuse.
+- [ ] (new) Yaris inverter: part number, phase-current rating, DC-DC resistor values, fit in the IPU bay.
+- [ ] (new) VCU board: `vcu` build in `boards/mcm-replacement/generator/design.py`, pin check in CubeMX.
+- [ ] (new) VCU firmware and PC tests; port the Captur and contactor code from `boards/mcm-spoof/firmware`.
+- [ ] (new) Desk test on 12 V: VCU, BMS and inverter board.
+
+## 0. MCM replacement board (option B, `boards/mcm-replacement`): on hold, reference only
 
 - [ ] (new) Donor IPU checks and measurements: [`docs/measurements.md`](docs/measurements.md). Items 1-4 and 8 can change the board.
 - [ ] (new) Replace the placeholder harness connectors, outline and mounting holes with the measured ones, re-place and re-route.
