@@ -1,5 +1,7 @@
 # Open-sight: integrating the replacement board with the stock PCM
 
+> **Superseded 28 December 2026** by [vcu-yaris-project.md](vcu-yaris-project.md). Kept for its findings and reasoning.
+
 9 December 2026. J chose option B ([`boards/mcm-replacement`](../boards/mcm-replacement)) over spoofing. This doc sets out what the board can and can't change, what it must emulate, and what's still open. The frame decodes are in [`id_map.md`](../analysis/drive-logs-2026-12-01/id_map.md) and the PCM logic is in [`pcm-fuelling-and-mitm.md`](../analysis/pcm-firmware/pcm-fuelling-and-mitm.md).
 
 ## What B wins, and where the PCM still decides
