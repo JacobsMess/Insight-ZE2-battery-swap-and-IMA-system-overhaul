@@ -34,7 +34,7 @@
 | `0x261` | 40 ms | ±100 Nm constant in all logs. Keep constant. |
 | `0x307` | 100 ms | Temp-like D2 (from the BMS), mapped SOC copy in D3D4 |
 
-**F-CAN.** `0x143` (constant) and `0x166` (temp-like) are received by the PCM. The MCM-unplugged capture confirms whether anything else is needed.
+**F-CAN.** `0x143` (constant) and `0x166` (sustained discharge limit, W) are received by the PCM. The MCM-unplugged capture confirms whether anything else is needed.
 
 **Diagnostics.** HDS UDS responses are optional. Without them HDS just shows the IMA as not responding.
 
