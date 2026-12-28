@@ -10,5 +10,8 @@ Hardware, option B (boards/mcm-replacement/, including the generator that produc
   github.com/espressif/kicad-libraries (CC-BY-SA 4.0 with the KiCad library exception).
 Software (boards/mcm-spoof/tests/, boards/mcm-spoof/docs/schematic.py and the render scripts):
   MIT, see LICENSES/MIT.txt
+Inverter firmware patch (firmware/inverter/), a modification of OpenInverter stm32-sine, (c) Johannes Huebner and
+contributors:
+  GNU General Public License version 3 or later, see LICENSES/GPL-3.0-or-later.txt
 
 Copyright (c) 2026 JacobsMess

@@ -17,7 +17,9 @@ Design and test gates: [`docs/vcu-yaris-project.md`](docs/vcu-yaris-project.md).
 - [ ] (new) Captur: repair the bus bars, measure the precharge resistor, confirm cell voltage limits, re-read 900F at about 50 % charge and 20–25 °C.
 - [x] Yaris inverter part number: G9200-52033. DC-DC: change the eight resistors (decided).
 - [ ] (new) Yaris inverter: phase-current rating, check R623–R630 are 120k, fit in the IPU bay.
-- [ ] (new) Inverter firmware: signed torque command, counter, CRC and 50 ms timeout. Stock timeout is a fixed 500 ms.
+- [x] Inverter firmware: signed current command, counter, CRC and timeout, written and PC-tested ([`firmware/inverter`](firmware/inverter)).
+- [ ] (new) Inverter firmware: read `hwver` and `version` from the board, then test start, stop, timeout and replies on 12 V.
+- [ ] (new) Inverter: raise the current-loop gains in steps before going above 3,000 rpm.
 - [x] OpenInverter motor starting values: [`docs/oi-motor-parameters.md`](docs/oi-motor-parameters.md).
 - [ ] (new) Read the resolver offset in HDS with its units, as a cross-check.
 - [ ] (new) Read the car's PCM and CVT versions.

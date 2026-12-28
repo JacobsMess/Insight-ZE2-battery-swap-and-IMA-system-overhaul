@@ -49,6 +49,7 @@ predate this choice.
 | [`docs/measurements.md`](docs/measurements.md) | the measurements still needed before the swap, using a donor IPU on the bench and back-probing the running car |
 | [`docs/vcu-yaris-project.md`](docs/vcu-yaris-project.md) | **Current plan:** project outline, modifications, VCU design and in-car test plan |
 | [`docs/handover-2026-12-28.md`](docs/handover-2026-12-28.md) | Handover: current state, corrected facts and next steps |
+| [`firmware/inverter`](firmware/inverter) | Patch for the OpenInverter firmware: signed current command with counter, CRC and timeout. PC-tested only |
 | [`docs/oi-motor-parameters.md`](docs/oi-motor-parameters.md) | OpenInverter motor settings from Honda's firmware, and how to find the resolver offset |
 | [`TODO.md`](TODO.md) | the running list of captures, decode work and build steps |
 
@@ -77,5 +78,6 @@ whole approach is fine too.
 The spoof board's hardware is [CERN-OHL-P-2.0](LICENSES/CERN-OHL-P-2.0.txt) and its tests and image scripts are
 [MIT](LICENSES/MIT.txt). The replacement board is
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), because it contains the OpenInverter mini mainboard
-circuit by Johannes Huebner / openinverter.org, which is CC BY-SA. [`LICENSE`](LICENSE) lists which folders fall
+circuit by Johannes Huebner / openinverter.org, which is CC BY-SA. The inverter firmware patch is
+[GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt), like OpenInverter itself. [`LICENSE`](LICENSE) lists which folders fall
 under which.

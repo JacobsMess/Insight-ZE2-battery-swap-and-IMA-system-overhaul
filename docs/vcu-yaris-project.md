@@ -50,12 +50,13 @@ say for how long, at what charge or at what temperature, so treat it as a short-
 | Limit | Power from the pack |
 |---|---|
 | BMS limit read on the bench, 23.5 % charge, 15–18 °C | 20.4–23.1 kW [V], rising with temperature |
-| Needed for 25 kW at the crankshaft | about 30 kW, 120–140 A |
+| Needed for 25 kW at the crankshaft | about 30 kW: 114 A from a full pack, 141 A from one resting at 240 V [I] |
 | VE-J module rating scaled to 68 cells | about 43 kW [I] |
 | Pack fuse, 225 A, allowing for voltage sag | about 44–52 kW. It protects the wiring; it isn't a cell rating |
 
-So the design target stays at **about 25 kW at the crankshaft in short bursts**. At that level the motor and the inverter's 200 A RMS limit
-are reached before the cells' estimated rating. The VCU always follows the live BMS limit. The BMS also reported only 3.4 kW when the pack was
+So the design target stays at **about 25 kW at the crankshaft in short bursts, near full charge**. From 240 V resting, 141 A pulls the pack
+down to about 213 V. The table below then allows about 23 kW, and OpenInverter's own field weakening gives about 20 kW [I]. The motor and the
+inverter's 200 A RMS limit are reached before the cells' estimated rating. The VCU always follows the live BMS limit. The BMS also reported only 3.4 kW when the pack was
 nearly empty, so expect power to fall away sharply at low charge.
 
 At about 0.19 ohm [V, BMS value], 130 A pulls the pack down by about 25 V and makes about 3.2 kW of heat inside it. 25 kW is for bursts only.
@@ -77,7 +78,7 @@ Continuous power is only a weak estimate of 6–7 kW, so everything above that i
 | S2 | 50 Nm | 5 kW | stock |
 | S3 | 100 Nm | 10 kW | stock |
 | S4 | 100 Nm | about 12 kW | version A: 14 kW battery cap, assist table raised |
-| S5 | 100 Nm | up to about 25 kW, within the live BMS limit | version B: spare efficiency-map rows, needs measured data |
+| S5 | 100 Nm | up to about 25 kW near full charge, within the live BMS limit | version B: spare efficiency-map rows, needs measured data |
 
 The CVT limits engine and motor together to about 175 Nm (`0x13D` B5B6 = 8750) [V, unit I]. The PCM applies this, provided the
 VCU only delivers torque the PCM asked for.
@@ -124,7 +125,7 @@ between two modules.
 2. **Fit the Captur pack** in its original 68S arrangement with its own service plug and interlocks.
 3. **Add a main- contactor.** The Captur pack switches the positive side only; its negative is hard-wired [V]. A second contactor
    gives a full disconnect and a backup if main+ welds.
-4. **Add a DC fuse** next to the pack, rated for at least 450 V DC. 30 kW from a sagging pack is about 130–145 A, so expect a
+4. **Add a DC fuse** next to the pack, rated for at least 450 V DC. 30 kW is about 114 A from a full pack and 141 A from one resting at 240 V, so expect a
    175 A class fuse. The pack's own fuse is 225 A, 500 V (reported by the owner). Size the new one to protect the cable too.
 5. **No extra HV sensor is needed.** Battery-side voltage and current come from the Captur BMS, and inverter-side voltage from the
    inverter board, all over CAN (section 4.1). If the BMS current fails its test, add an isolated CAN current sensor then.
@@ -172,6 +173,7 @@ Required design measures:
 1. **Everything on the DC bus must be rated for at least 400 V**, with the contactors open or closed. That includes the DC-DC, which is
    another reason to change its resistors. An unmodified one shuts down at about 240 V.
 2. **Above 4,000 rpm, a fault response means "controlled zero torque", not "gates off"**, as long as the inverter itself is healthy.
+   In simulation this fails above about 4,000 rpm with the starting current-loop gains, so they must be raised first (section 5.2).
 3. **If the inverter itself fails at speed, keep the contactors closed** unless there is an HV safety fault or the pack can't accept charge.
    The pack then holds the voltage down. Opening them lets the bus rise to about 310 V, which measure 1 makes survivable. Stock OpenInverter firmware can't short the three phases on a fault, which is the usual cure (section 5.2).
 4. Warn the driver to keep engine speed under 3,500 rpm after any inverter fault.
@@ -252,7 +254,8 @@ insulation test still comes first.
 4. **Take the DC-DC enable (IGCT) away from the board's jumper and give it to the VCU.** The converter otherwise starts during
    precharge and can stop it finishing. This is a known fault, first reported on a Yaris inverter.
 5. Wire the motor's resolver and temperature sensor to the board.
-6. Set the software voltage trip above the pack maximum (about 300 V) and a low phase-current limit for first tests.
+6. Set the software voltage trip (`udclim`) above the pack maximum (about 300 V) and a low phase-current limit for first tests. Also lower
+   `udcsw` and `udcmin`: at their defaults of 330 and 450 V, a 250 V pack can't start the inverter or give assist [V].
 
 ### 5.2 Torque command and firmware changes
 
@@ -267,7 +270,16 @@ Checked in the OpenInverter source (`stm32-sine` master, 1dfab855, 10 May 2026) 
 | Bad frames | After 5 more bad frames than good ones, the inverter ignores commands until it's restarted |
 | Fault response | All outputs off. There's no code to short the three phases |
 
-**Make a small firmware change:** a signed current command with counter, CRC and a 50 ms timeout. Shorting the phases on a fault is a separate,
+**The change is written, in [`firmware/inverter`](../firmware/inverter):** a signed current command with counter and CRC, and a 40 ms timeout that leaves
+about 10 ms for the current to fall. It's tested on a PC only [V, ran], never on a board. The VCU converts Nm to amps.
+
+**Current-loop gains matter as much as the timeout [I, simulated].** With the starting gains, real torque takes over 0.5 s to reach zero at
+3,000 rpm and never does at 5,000. Higher gains bring it to about 45 ms at 2,000 rpm and 90 ms at 6,000. Tune them in the car, below 3,000 rpm first.
+
+**The inverter reports 0 rpm whenever it's off** [V], because it only reads the resolver while running. Use engine rpm from `0x17D` for `0x111`, for
+the speed rules in section 13.7, and to block restarting above 3,000 rpm.
+
+Shorting the phases on a fault is a separate,
 later change: it needs a check of short-circuit current, magnet safety and drag torque first. Until then, use the contactor rule in section 3.3.
 
 Loss of the command must take torque to zero inside the inverter, whatever the VCU is doing. Test this with the engine off and again at idle.
@@ -366,7 +378,7 @@ unknown [?]. Start by reporting **half** the real voltage on `0x111`, which look
 | R1 | Send all seven MCM messages on IMA-CAN for as long as the key is on. After 20 bad frames or a timeout the PCM drops the IMA until the next key cycle [V] |
 | R2 | Never command more torque than the PCM requests in `0x115`, in either direction |
 | R3 | Always report the true motor torque. If unsure, report slightly more, never less. The CVT sets belt clamp from it [V] |
-| R4 | Torque command to zero within 50 ms of losing `0x115`, the inverter, or valid battery data |
+| R4 | Torque command to zero within 50 ms of losing `0x115` or the inverter, and within 500 ms of the last valid cell data (cells are read every 80 ms) |
 | R5 | Close contactors only after a dead-bus check and verified precharge. Open them at near-zero current unless it's an emergency |
 | R6 | A hung or reset processor opens the contactors by hardware, and they stay open until key-off |
 | R7 | A VCU failure leaves an ordinary petrol car. No single VCU fault may stop the engine, brakes or steering working |
@@ -451,13 +463,13 @@ Bytes are numbered from 0. Multi-byte values are big-endian.
 
 | ID | Length | Period | Contents |
 |---|---|---|---|
-| `0x111` | 7 | 10 ms | B0–1 motor rpm; B2–3 bus voltage × 0.01 V (scaled, section 9); B4 = 01; B5 = 88 running, 84 engine stopped |
+| `0x111` | 7 | 10 ms | B0–1 motor rpm (use `0x17D` engine rpm); B2–3 bus voltage × 0.01 V (scaled, section 9); B4 = 01; B5 = 88 running, 84 engine stopped |
 | `0x141` | 8 | 10 ms | B0–1 maximum torque; B2–3 minimum torque; B4–5 actual torque, all signed × 0.02 Nm; B6 = 01 |
 | `0x169` | 8 | 10 ms | B0–1 battery power, W, positive = discharge; B2–3 charge target (negative); B4–5 discharge target; B6 = 04 |
 | `0x179` | 8 | 10 ms | B0–1 charge limit, W, negative; B2–3 discharge limit, W; B4 = 40; B5 = 03; B6 = 07 (0F in 19 % of logged frames, meaning unknown [?]; send 07) |
 | `0x231` | 7 | 40 ms | B0 = 30; B1 = 00; B2–3 SOC × 0.01 %; B4–5 accessory (DC-DC) power, W |
 | `0x261` | 5 | 40 ms | 13 88 EC 78 (±100 Nm) |
-| `0x307` | 5 | 100 ms | B0 = 32; B1 = 80 + battery temperature + 40; B2–3 same SOC as `0x231` |
+| `0x307` | 5 | 100 ms | B0 = 32; B1 = 0x80 + (battery temperature in °C + 40); B2–3 same SOC as `0x231` |
 
 - The fixed bytes are what a healthy MCM sent. The fault values aren't mapped [?], so a fault is reported as zero torque and zero power.
 - `0x179` discharge must be above 2,000 W to allow EV mode (1,500 W to stay), and J-series CVTs need at least 1,500 W [V].
@@ -502,9 +514,9 @@ Diagnostics (`0x18DA03F1`, `0x18DA04F1`) can be added later; without them HDS sh
 | VCU | `0x5F8`, `0x6BF` | 1 s | car-frame set |
 | VCU | `0x18DADBF1` | 20 ms | one BMS read at a time, service 22 only |
 | BMS | `0x18DAF1DB` | reply | see below |
-| VCU | `0x03F` | 10 ms | inverter command with counter and CRC |
-| Inverter | `0x190` | 10 ms | mode, bus voltage × 10, motor rpm, temperatures |
-| Inverter | `0x19A` | 10 ms | torque current, field current, error code (to be mapped) |
+| VCU | `0x03F` | 10 ms | signed current × 10, enable, counter, CRC ([layout](../firmware/inverter)) |
+| Inverter | `0x190` | 10 ms | little-endian: B0 mode; B1–2 bus voltage × 10; B3–4 motor rpm (0 while off); B5 inverter temperature + 40; B6 motor temperature + 40; B7 last error |
+| Inverter | `0x19A` | 10 ms | little-endian: B0–1 torque current × 10; B2–3 field current × 10; B4–5 command status, with the last counter received; B6–7 stock status |
 | VCU / inverter | `0x601` / `0x581` | key-on | parameter check |
 
 - `0x03F`, `0x190`, `0x19A`, `0x581` and `0x601` don't appear in any of the Captur captures, so there's no clash [V].
@@ -642,7 +654,7 @@ the true value before moving off.
 | Limp | torque mismatch, `0x13D` lost | 20 Nm limit |
 | Zero torque | `0x115` or inverter lost for 50 ms, no cell data for 500 ms, slip | controlled zero torque now, contactors stay closed |
 | Open contactors | cell past hard limit, over-temperature, BMS silent for 1 s, interlock, insulation fault | zero torque, then open. Latched until key-off |
-| Inverter failed or tripped at speed | gates off above 4,000 rpm | zero limits on IMA-CAN, warn the driver, keep the contactors closed and watch cell voltage and current. Open them only if a cell reaches the 4.20 V hard limit, the pack reaches 60 °C, 900E reads 0 while charging above 5 A for 1 s, or there is an HV safety fault. Otherwise this row overrides "BMS silent" until the motor is below 4,000 rpm |
+| Inverter failed or tripped at speed | gates off above 4,000 rpm | zero limits on IMA-CAN, warn the driver, keep the contactors closed and watch cell voltage and current. Open them only if a cell reaches the 4.20 V hard limit, the pack reaches 60 °C, 900E reads 0 while charging above 5 A for 1 s, or there is an HV safety fault. Otherwise this row overrides "BMS silent" until the engine (`0x17D`) is below 4,000 rpm |
 | Hardware | crash switch, emergency stop, watchdog | contactors drop at once; the bus can rise to about 310 V |
 
 ---
@@ -686,9 +698,9 @@ Each test must pass before the next. Tests T0–T2 can be done with the stock sy
 | **T2** | Phases still disconnected and insulated, engine at idle, then 2,000 rpm: generated voltage and resolver signals | Voltage proportional to rpm, 35–55 V peak per 1,000 rpm; projected peak at 6,300 rpm below 350 V |
 | **T3** | VCU replaces the MCM, no HV, S0, 36 % SOC | Car starts on the 12 V starter and runs with no unexpected PCM faults. 12 V battery on a charger |
 | **T4** | BMS current checked with a known current; inverter voltage checked against a meter. Then HV on, motor phases disconnected: 20 contactor cycles, DC-DC on | Current within 5 %, voltages within 2 %, every close verified, 13.5–14.5 V, all faults open the contactors |
-| **T5** | Phases connected, in Park at idle, wheels chocked: resolver offset, then 5–10 A | Correct direction, stable current, no trips |
+| **T5** | Phases connected, in Park at idle, wheels chocked: resolver offset, then 5–10 A. Tune the current-loop gains, then stop the command frames | Correct direction, stable current, no trips. Zero torque within 50 ms of the last frame at idle and 2,000 rpm |
 | **T6** | Idle, small charging torque up to 10 Nm | Reported torque agrees with battery power ÷ speed within 15 % |
-| **T7** | Private ground, S1 then S2 | No torque mismatch, CVT slip, or unexpected movement |
+| **T7** | Private ground, S1 then S2, below 3,000 rpm until zero torque is proven higher up | No torque mismatch, CVT slip, or unexpected movement |
 | **T8** | S3, with regen and heat soak | Temperatures level off, no PCM faults, 100 km without a fault |
 | **T9** | Restart the engine with the IMA motor | 50 clean restarts before auto-stop is ever allowed |
 | **T10** | PCM changes: stage 1, then S4, then S5 | Bench-PCM flash procedure passed first |

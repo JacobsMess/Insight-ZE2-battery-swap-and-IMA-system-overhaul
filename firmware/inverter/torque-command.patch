@@ -1,0 +1,1241 @@
+diff --git a/.gitignore b/.gitignore
+index da0af29..689fdb2 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -10,3 +10,4 @@ stm32_sine
+ stm32_foc
+ test/test_sine
+ .vscode
++test/sim_foc
+diff --git a/Makefile b/Makefile
+index 2ac46f1..eaa1250 100644
+--- a/Makefile
++++ b/Makefile
+@@ -50,7 +50,7 @@ LDFLAGS  = -Llibopencm3/lib -ggdb3 -T$(LDSCRIPT) -march=armv7 -nostartfiles -Wl,
+ OBJSL		= stm32_sine.o hwinit.o stm32scheduler.o params.o terminal.o terminal_prj.o \
+            my_string.o digio.o sine_core.o my_fp.o fu.o inc_encoder.o printf.o anain.o \
+            temp_meas.o param_save.o throttle.o errormessage.o pwmgeneration.o \
+-           picontroller.o terminalcommands.o vehiclecontrol.o \
++           picontroller.o terminalcommands.o vehiclecontrol.o torquecommand.o \
+            stm32_can.o canmap.o canhardware.o cansdo.o sdocommands.o invertersdo.o
+ 
+ ifeq ($(CONTROL), SINE)
+diff --git a/include/param_prj.h b/include/param_prj.h
+index 9d2de38..16167c3 100644
+--- a/include/param_prj.h
++++ b/include/param_prj.h
+@@ -25,7 +25,7 @@
+    3. Display values
+  */
+ //Next param id (increase when adding new parameter!): 164
+-//Next value Id: 2058
++//Next value Id: 2059
+ /*              category     name         unit       min     max     default id */
+ 
+ #define MOTOR_PARAMETERS_COMMON \
+@@ -117,7 +117,7 @@
+     PARAM_ENTRY(CAT_THROTTLE,potmax,      "dig",     0,      3500,   3500,   18  ) \
+     PARAM_ENTRY(CAT_THROTTLE,pot2min,     "dig",     0,      4095,   4095,   63  ) \
+     PARAM_ENTRY(CAT_THROTTLE,pot2max,     "dig",     0,      4095,   4095,   64  ) \
+-    PARAM_ENTRY(CAT_THROTTLE,potmode,     POTMODES,  0,      6,      0,      82  ) \
++    PARAM_ENTRY(CAT_THROTTLE,potmode,     POTMODES,  0,      POTMODE_MAX,0,  82  ) \
+     PARAM_ENTRY(CAT_THROTTLE,potlinearity,"%",       0,      100,    100,    164 ) \
+     PARAM_ENTRY(CAT_THROTTLE,throtramp,   "%/10ms",  0.1,    100,    100,    81  ) \
+     PARAM_ENTRY(CAT_THROTTLE,throtramprpm,"rpm",     0,      20000,  20000,  85  )
+@@ -206,6 +206,7 @@
+     VALUE_ENTRY(din_desat,   OKERR,   2031 ) \
+     VALUE_ENTRY(din_bms,     ONOFF,   2032 ) \
+     VALUE_ENTRY(dout_brake,  ONOFF,   2057 ) \
++    VALUE_ENTRY(torqstt,     TORQSTTS, 2058 ) \
+     VALUE_ENTRY(uptime,      "10ms",  2054 ) \
+     VALUE_ENTRY(cpuload,     "%",     2035 ) \
+ 
+@@ -282,7 +283,14 @@
+ #define OKERR        "0=Error, 1=Ok, 2=na"
+ #define CHARGEMODS   "0=Off, 3=Boost, 4=Buck"
+ #define ENCMODES     "0=Single, 1=AB, 2=ABZ, 3=SPI, 4=Resolver, 5=SinCos"
++#if CONTROL == CTRL_FOC
++#define POTMODE_MAX  8
++#define POTMODES     "0=SingleRegen, 1=DualChannel, 2=CAN, 3=CANDual, 4=BiDir, 6=CANBiDir, 8=CANTorque"
++#else
++#define POTMODE_MAX  6
+ #define POTMODES     "0=SingleRegen, 1=DualChannel, 2=CAN, 3=CANDual, 4=BiDir, 6=CANBiDir"
++#endif
++#define TORQSTTS     "1=Ctr0, 2=Ctr1, 4=Ctr2, 8=Ctr3, 16=Running, 32=Limited, 64=TimedOut, 128=FrameSeen"
+ #define CANSPEEDS    "0=125k, 1=250k, 2=500k, 3=800k, 4=1M"
+ #define CANIOS       "1=Cruise, 2=Start, 4=Brake, 8=Fwd, 16=Rev, 32=Bms"
+ #define CANPERIODS   "0=100ms, 1=10ms"
+@@ -345,7 +353,8 @@ enum _potmodes
+    POTMODE_REGENADJ = 0,
+    POTMODE_DUALCHANNEL = 1,
+    POTMODE_CAN = 2,
+-   POTMODE_BIDIR = 4
++   POTMODE_BIDIR = 4,
++   POTMODE_TORQUE = 8
+ };
+ 
+ enum _pwmfuncs
+diff --git a/include/torquecommand.h b/include/torquecommand.h
+new file mode 100644
+index 0000000..47f722c
+--- /dev/null
++++ b/include/torquecommand.h
+@@ -0,0 +1,67 @@
++/*
++ * This file is part of the stm32-sine project.
++ *
++ * Signed current command over CAN, added for the Insight ZE2 VCU.
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
++ */
++#ifndef TORQUECOMMAND_H
++#define TORQUECOMMAND_H
++
++#include <stdint.h>
++
++/** Signed motor current command from a VCU (potmode 8, FOC only).
++ *
++ * Frame on "controlid", 8 bytes, every 10 ms:
++ *  0-1 signed current, 0.1 A peak per bit, little-endian. + motoring, - regen
++ *  2   bit 0 = enable, other bits 0
++ *  3   high nibble 0xA, low nibble counter
++ *  4-6 0
++ *  7   low byte of the STM32 CRC32 over both words with this byte as 0
++ *
++ * Interrupt priority, high to low: Tick() in the PWM ISR, Poll()/GetCurrent()
++ * in the 10 ms task, Receive() in the CAN ISR.
++ */
++class TorqueCommand
++{
++   public:
++      enum Action { NONE, START, STOP };
++
++      static const int TIMEOUT_MS = 40;
++      static const int ARM_FRAMES = 10;   //!< consecutive good frames asking for 0 A before a command is used
++      static const int STOP_RPM = 3000;   //!< enable = 0 only switches the outputs off below this speed
++
++      static bool IsSelected();
++      static void Reset();                //!< power-up state
++      static void Start(uint32_t tickFrequency);
++      static bool Receive(const uint32_t data[2], uint8_t dlc);
++      static bool Tick();                 //!< call every PWM interrupt, false = command zero current
++      static float GetCurrent();          //!< A peak, 0 unless armed and enabled
++      static Action Poll(bool running, int speed);
++      static int GetStatus(bool running, bool limited);
++
++   private:
++      static void Disarm();
++
++      static volatile bool armed;
++      static volatile bool enable;
++      static volatile uint8_t goodFrames;
++      static volatile uint8_t counter;
++      static volatile int16_t current;
++      static volatile uint32_t age;
++      static uint32_t timeoutTicks;
++      static bool lastEnable;
++};
++
++#endif // TORQUECOMMAND_H
+diff --git a/include/vehiclecontrol.h b/include/vehiclecontrol.h
+index 807dad2..71a6f26 100644
+--- a/include/vehiclecontrol.h
++++ b/include/vehiclecontrol.h
+@@ -54,6 +54,7 @@ class VehicleControl
+ 
+       static void GetTemps(float& tmphs, float &tmpm);
+       static float GetUserThrottleCommand();
++      static float GetTorqueCommand();
+       static bool GetCruiseCreepCommand(float& finalSpnt, float throtSpnt);
+       static void BmwAdcAcquire();
+       static void CanClear();
+diff --git a/src/pwmgeneration-foc.cpp b/src/pwmgeneration-foc.cpp
+index 431798e..d257b6f 100644
+--- a/src/pwmgeneration-foc.cpp
++++ b/src/pwmgeneration-foc.cpp
+@@ -30,6 +30,7 @@
+ #include "my_math.h"
+ #include "foc.h"
+ #include "picontroller.h"
++#include "torquecommand.h"
+ 
+ #define FRQ_TO_ANGLE(frq) FP_TOINT((frq << SineCore::BITS) / pwmfrq)
+ #define DIGIT_TO_DEGREE(a) FP_FROMINT(angle) / (65536 / 360)
+@@ -61,6 +62,17 @@ void PwmGeneration::Run()
+       static int amplitudeErrFiltered;
+       int dir = Param::GetInt(Param::seldir);
+       s32fp id, iq;
++      s32fp manualId = Param::Get(Param::manualid);
++      s32fp manualIq = Param::Get(Param::manualiq);
++
++      if (TorqueCommand::IsSelected())
++      {
++         //Test currents would bypass the timeout
++         manualId = manualIq = 0;
++
++         //Zero torque, but keep switching so that field weakening goes on
++         if (!TorqueCommand::Tick()) idMtpa = iqMtpa = 0;
++      }
+ 
+       Encoder::UpdateRotorAngle(0);
+       CalcNextAngleSync();
+@@ -86,9 +98,9 @@ void PwmGeneration::Run()
+             s32fp exciterSpnt = (excCurMax * vlim) / fwOutMax;
+             s32fp iexc = FP_DIV((AnaIn::udc.Get() - Param::GetInt(Param::udcofs)), Param::GetInt(Param::udcgain));
+             Param::SetFixed(Param::ifw, iexc);
+-            dController.SetRef(idMtpa + Param::Get(Param::manualid));
++            dController.SetRef(idMtpa + manualId);
+             excController.SetRef(exciterSpnt);
+-            qController.SetRef(iqMtpa + Param::Get(Param::manualiq));
++            qController.SetRef(iqMtpa + manualIq);
+             uint16_t pwm = excController.Run(iexc);
+             Param::SetInt(Param::uexc, pwm);
+             timer_set_oc_value(OVER_CUR_TIMER, TIM_OC4, pwm);
+@@ -99,12 +111,12 @@ void PwmGeneration::Run()
+             Param::SetFixed(Param::ifw, ifw);
+ 
+             s32fp limitedIq = (vlim * iqMtpa) / fwOutMax;
+-            qController.SetRef(limitedIq + Param::Get(Param::manualiq));
++            qController.SetRef(limitedIq + manualIq);
+ 
+             s32fp limitedId = -2 * ABS(limitedIq); //ratio between idMtpa and iqMtpa never > 2
+             limitedId = MAX(idMtpa, limitedId);
+             limitedId = MIN(ifw, limitedId);
+-            dController.SetRef(limitedId + Param::Get(Param::manualid));
++            dController.SetRef(limitedId + manualId);
+          }
+       }
+ 
+@@ -206,6 +218,7 @@ void PwmGeneration::PwmInit()
+    int32_t maxVd = FOC::GetMaximumModulationIndex() - 1000;
+    pwmfrq = TimerSetup(Param::GetInt(Param::deadtime), Param::GetInt(Param::pwmpol));
+    Encoder::SetPwmFrequency(pwmfrq);
++   TorqueCommand::Start(pwmfrq);
+    initwait = pwmfrq / 2; //0.5s
+    qController.ResetIntegrator();
+    qController.SetCallingFrequency(pwmfrq);
+diff --git a/src/stm32_sine.cpp b/src/stm32_sine.cpp
+index 17bb4ec..7851672 100644
+--- a/src/stm32_sine.cpp
++++ b/src/stm32_sine.cpp
+@@ -43,6 +43,7 @@
+ #include "pwmgeneration.h"
+ #include "temp_meas.h"
+ #include "vehiclecontrol.h"
++#include "torquecommand.h"
+ #include "stm32_can.h"
+ #include "canmap.h"
+ #include "cansdo.h"
+@@ -133,6 +134,8 @@ static void Ms10Task(void)
+    int chargemode = Param::GetInt(Param::chargemode);
+    int newMode = MOD_OFF;
+    int stt = STAT_NONE;
++   const bool torqueMode = TorqueCommand::IsSelected();
++   TorqueCommand::Action action = TorqueCommand::NONE;
+    float udc = VehicleControl::ProcessUdc();
+ 
+    ErrorMessage::SetTime(rtc_get_counter_val());
+@@ -144,6 +147,9 @@ static void Ms10Task(void)
+    Param::SetInt(Param::speed, Encoder::GetSpeed());
+    Param::SetInt(Param::rotordir, Encoder::GetRotorDirection());
+ 
++   if (torqueMode)
++      action = TorqueCommand::Poll(opmode != MOD_OFF, Encoder::GetSpeed());
++
+    if (MOD_RUN == opmode && initWait == -1)
+    {
+       PwmGeneration::SetTorquePercent(torquePercent);
+@@ -191,8 +197,9 @@ static void Ms10Task(void)
+             }
+          }
+       }
+-      else if (Param::GetBool(Param::din_start) || Param::GetBool(Param::manualstart) ||
+-              (Param::GetInt(Param::tripmode) == TRIP_AUTORESUME && PwmGeneration::Tripped()))
++      else if (torqueMode ? action == TorqueCommand::START :
++              (Param::GetBool(Param::din_start) || Param::GetBool(Param::manualstart) ||
++              (Param::GetInt(Param::tripmode) == TRIP_AUTORESUME && PwmGeneration::Tripped())))
+       {
+          newMode = MOD_RUN;
+          Param::SetInt(Param::manualstart, 0);
+@@ -217,6 +224,12 @@ static void Ms10Task(void)
+       Param::SetInt(Param::opmode, opmode);
+    }
+ 
++   if (action == TorqueCommand::STOP)
++   {
++      opmode = MOD_OFF;
++      Param::SetInt(Param::opmode, opmode);
++   }
++
+    if (MOD_OFF == opmode)
+    {
+       initWait = 50;
+diff --git a/src/torquecommand.cpp b/src/torquecommand.cpp
+new file mode 100644
+index 0000000..60406a3
+--- /dev/null
++++ b/src/torquecommand.cpp
+@@ -0,0 +1,135 @@
++/*
++ * This file is part of the stm32-sine project.
++ *
++ * Signed current command over CAN, added for the Insight ZE2 VCU.
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
++ */
++#include <libopencm3/stm32/crc.h>
++#include "torquecommand.h"
++#include "params.h"
++#include "errormessage.h"
++
++#define LAYOUT_ID 0xA
++
++volatile bool TorqueCommand::armed;
++volatile bool TorqueCommand::enable;
++volatile uint8_t TorqueCommand::goodFrames;
++volatile uint8_t TorqueCommand::counter;
++volatile int16_t TorqueCommand::current;
++volatile uint32_t TorqueCommand::age;
++uint32_t TorqueCommand::timeoutTicks;
++bool TorqueCommand::lastEnable;
++
++bool TorqueCommand::IsSelected()
++{
++#if CONTROL == CTRL_FOC
++   return Param::GetInt(Param::potmode) == POTMODE_TORQUE;
++#else
++   return false;
++#endif
++}
++
++void TorqueCommand::Reset()
++{
++   enable = false;
++   lastEnable = true; //enable must be seen low before it can start the inverter
++   counter = 0xFF;
++   timeoutTicks = 0;
++   Disarm();
++}
++
++void TorqueCommand::Start(uint32_t tickFrequency)
++{
++   timeoutTicks = tickFrequency * TIMEOUT_MS / 1000;
++   Disarm();
++}
++
++void TorqueCommand::Disarm()
++{
++   armed = false;
++   goodFrames = 0;
++   current = 0;
++   age = 0;
++}
++
++bool TorqueCommand::Receive(const uint32_t data[2], uint8_t dlc)
++{
++   uint32_t words[2] = { data[0], data[1] & 0x00FFFFFF };
++   uint8_t newCounter = (data[0] >> 24) & 0xF;
++
++   crc_reset();
++
++   if (dlc != 8 || (crc_calculate_block(words, 2) & 0xFF) != (data[1] >> 24) ||
++       (data[0] >> 28) != LAYOUT_ID || (data[0] & 0x00FE0000) != 0 || words[1] != 0)
++   {
++      ErrorMessage::Post(ERR_CANCRC);
++      goodFrames = 0;
++      return false;
++   }
++   if (newCounter == counter)
++   {
++      ErrorMessage::Post(ERR_CANCOUNTER);
++      goodFrames = 0;
++      return false;
++   }
++
++   int16_t newCurrent = data[0] & 0xFFFF;
++
++   counter = newCounter;
++   enable = (data[0] >> 16) & 1;
++
++   current = newCurrent; //before arming, so arming never picks up an old value
++
++   if (!armed)
++   {
++      goodFrames = newCurrent == 0 ? goodFrames + 1 : 0;
++      armed = goodFrames >= ARM_FRAMES;
++   }
++   age = 0; //last, so a timeout can't be hidden by a half-processed frame
++   return true;
++}
++
++bool TorqueCommand::Tick()
++{
++   if (age < timeoutTicks)
++      age = age + 1;
++   else
++      Disarm();
++
++   return armed;
++}
++
++float TorqueCommand::GetCurrent()
++{
++   return armed && enable ? current / 10.0f : 0;
++}
++
++TorqueCommand::Action TorqueCommand::Poll(bool running, int speed)
++{
++   bool rising = enable && !lastEnable;
++   lastEnable = enable;
++
++   if (!running)
++   {
++      Disarm(); //the PWM interrupt isn't checking the age, so arm again after starting
++      return rising ? START : NONE;
++   }
++   return !enable && speed < STOP_RPM ? STOP : NONE;
++}
++
++int TorqueCommand::GetStatus(bool running, bool limited)
++{
++   return (counter & 0xF) | (running ? 16 : 0) | (limited ? 32 : 0) | (armed ? 0 : 64) | (counter != 0xFF ? 128 : 0);
++}
+diff --git a/src/vehiclecontrol.cpp b/src/vehiclecontrol.cpp
+index 126d22a..12f9f0d 100644
+--- a/src/vehiclecontrol.cpp
++++ b/src/vehiclecontrol.cpp
+@@ -29,6 +29,7 @@
+ #include "anain.h"
+ #include "inc_encoder.h"
+ #include "throttle.h"
++#include "torquecommand.h"
+ #include "my_math.h"
+ #include "pwmgeneration.h"
+ #include "hwinit.h"
+@@ -57,6 +58,7 @@ void VehicleControl::SetCan(CanHardware* canHw)
+ {
+    seqCounter = 0; //Mainly useful for unit tests
+    canErrors = 0;
++   TorqueCommand::Reset();
+    can = canHw;
+    can->AddCallback(&callback);
+    CanClear();
+@@ -67,12 +69,14 @@ void VehicleControl::CanClear()
+    can->RegisterUserMessage(Param::GetInt(Param::controlid));
+ }
+ 
+-bool VehicleControl::CanReceive(uint32_t canId, uint32_t data[2], uint8_t)
++bool VehicleControl::CanReceive(uint32_t canId, uint32_t data[2], uint8_t dlc)
+ {
+    const int maxErrors = 5;
+ 
+    if (canId != (uint32_t)Param::GetInt(Param::controlid)) return false;
+ 
++   if (TorqueCommand::IsSelected()) return TorqueCommand::Receive(data, dlc);
++
+    uint16_t pot = data[0] & 0xFFF;
+    uint16_t pot2 = (data[0] >> 12) & 0xFFF;
+    uint8_t canio = (data[0] >> 24) & 0x3F;
+@@ -231,6 +235,13 @@ void VehicleControl::SelectDirection()
+    int dirSign = (Param::GetInt(Param::dirmode) & DIR_REVERSED) ? -1 : 1;
+    bool potPressed = Param::GetInt(Param::potnom) > 0;
+ 
++   //The engine only turns one way. Stays forward on a timeout so that syncadv keeps being applied
++   if (TorqueCommand::IsSelected())
++   {
++      Param::SetInt(Param::seldir, 1);
++      return;
++   }
++
+    //When in bidirection throttle mode, direction is determined by that
+    if (Param::GetInt(Param::potmode) & POTMODE_BIDIR) return;
+ 
+@@ -283,13 +294,24 @@ float VehicleControl::ProcessThrottle()
+    else
+       Throttle::throttleRamp = FP_TOFLOAT(Param::GetAttrib(Param::throtramp)->max);
+ 
+-   if (Param::GetInt(Param::cruisemode) != CRUISE_POT)
++   const bool torqueMode = TorqueCommand::IsSelected();
++   bool determineDirection = false;
++
++   if (torqueMode)
+    {
+-      throtSpnt = GetUserThrottleCommand();
++      throtSpnt = GetTorqueCommand();
++      finalSpnt = throtSpnt;
+    }
++   else
++   {
++      if (Param::GetInt(Param::cruisemode) != CRUISE_POT)
++      {
++         throtSpnt = GetUserThrottleCommand();
++      }
+ 
+-   bool determineDirection = GetCruiseCreepCommand(finalSpnt, throtSpnt);
+-   finalSpnt = Throttle::RampThrottle(finalSpnt);
++      determineDirection = GetCruiseCreepCommand(finalSpnt, throtSpnt);
++      finalSpnt = Throttle::RampThrottle(finalSpnt);
++   }
+ 
+    if (hwRev != HW_TESLA)
+       Throttle::BmsLimitCommand(finalSpnt, Param::GetBool(Param::din_bms));
+@@ -335,7 +357,7 @@ float VehicleControl::ProcessThrottle()
+    else
+       DigIo::brk_out.Clear();
+ 
+-   if (determineDirection)
++   if (determineDirection || torqueMode)
+    {
+       float rotorfreq = FP_TOFLOAT(Encoder::GetRotorFrequency());
+       float brkrampstr = Param::GetFloat(Param::regenrampstr);
+@@ -346,10 +368,13 @@ float VehicleControl::ProcessThrottle()
+       }
+ 
+ #if CONTROL == CTRL_FOC
+-      if (finalSpnt < 0)
+-         finalSpnt *= Encoder::GetRotorDirection();
+-      else //inconsistency here: in slip control negative always means regen
+-         finalSpnt *= Param::GetInt(Param::seldir);
++      if (!torqueMode) //there the command is signed already
++      {
++         if (finalSpnt < 0)
++            finalSpnt *= Encoder::GetRotorDirection();
++         else //inconsistency here: in slip control negative always means regen
++            finalSpnt *= Param::GetInt(Param::seldir);
++      }
+ 
+       //At 110% fmax start derating field weakening current just in case it has a torque producing component
+       Throttle::fmax = Param::GetFloat(Param::fmax) * 1.1f;
+@@ -359,6 +384,12 @@ float VehicleControl::ProcessThrottle()
+ #endif // CONTROL
+    }
+ 
++   if (torqueMode)
++   {
++      bool running = Param::GetInt(Param::opmode) == MOD_RUN;
++      Param::SetInt(Param::torqstt, TorqueCommand::GetStatus(running, ABS(finalSpnt - throtSpnt) > 0.5f));
++   }
++
+    //Make sure we never command torque in neutral
+    if (Param::GetInt(Param::seldir) == 0)
+       finalSpnt = 0;
+@@ -670,6 +701,25 @@ void VehicleControl::GetTemps(float& tmphs, float &tmpm)
+    }
+ }
+ 
++/** Signed torque command in % of the cap, which is 100 % * throtcur */
++float VehicleControl::GetTorqueCommand()
++{
++#if CONTROL == CTRL_FOC
++   float throtcur = Param::GetFloat(Param::throtcur);
++
++   //SelectDirection only runs every 100 ms
++   Param::SetInt(Param::seldir, 1);
++
++   if (throtcur <= 0) return 0;
++
++   float percent = TorqueCommand::GetCurrent() / throtcur;
++   percent = MIN(percent, Param::GetFloat(Param::throtmax));
++   return MAX(percent, Param::GetFloat(Param::throtmin));
++#else
++   return 0;
++#endif
++}
++
+ float VehicleControl::GetUserThrottleCommand()
+ {
+    float potnom1, potnom2, regenPreset;
+diff --git a/test/Makefile b/test/Makefile
+index 8ed3409..ecc4873 100644
+--- a/test/Makefile
++++ b/test/Makefile
+@@ -3,12 +3,14 @@ CPP	= g++
+ LD		= g++
+ CP		= cp
+ CFLAGS    = -std=c99 -ggdb -DSTM32F1 -I../include -I../libopeninv/include -I../libopencm3/include
+-CPPFLAGS    = -ggdb -DSTM32F1 -DCTRL_FOC=1 -DCTRL_SINE=0 -DCTRL=CTRL_FOC -I../include -I../libopeninv/include -I../libopencm3/include
++CPPFLAGS    = -ggdb -DSTM32F1 -DCTRL_FOC=1 -DCTRL_SINE=0 -DCONTROL=CTRL_FOC -I../include -I../libopeninv/include -I../libopencm3/include
+ LDFLAGS     = -g
+ BINARY		= test_sine
+ OBJS		= test_main.o fu.o test_fu.o test_fp.o test_vcu.o my_fp.o my_string.o params.o vehiclecontrol.o \
+ 			  test_throttle.o throttle.o sine_core.o temp_meas.o stub_canhardware.o \
+-			  stub_libopencm3.o
++			  stub_libopencm3.o torquecommand.o test_torquecommand.o
++SIM_OBJS	= sim_foc.o torquecommand.o params.o pwmgeneration.o pwmgeneration-foc.o foc.o \
++			  picontroller.o sine_core.o my_fp.o my_string.o
+ VPATH = ../src ../libopeninv/src
+ 
+ # Check if the variable GITHUB_RUN_NUMBER exists. When running on the github actions running, this
+@@ -17,11 +19,14 @@ VPATH = ../src ../libopeninv/src
+ CPPFLAGS += $(shell \
+     if [ -z "$$GITHUB_RUN_NUMBER" ]; then echo "-DGITHUB_RUN_NUMBER=0"; else echo "-DGITHUB_RUN_NUMBER=$$GITHUB_RUN_NUMBER"; fi )
+ 
+-all: $(BINARY)
++all: $(BINARY) sim_foc
+ 
+ $(BINARY): $(OBJS)
+ 	$(LD) $(LDFLAGS) -o $(BINARY) $(OBJS)
+ 
++sim_foc: $(SIM_OBJS)
++	$(LD) $(LDFLAGS) -o $@ $(SIM_OBJS)
++
+ %.o: ../%.cpp
+ 	$(CPP) $(CPPFLAGS) -o $@ -c $<
+ 
+@@ -29,4 +34,4 @@ $(BINARY): $(OBJS)
+ 	$(CC) $(CFLAGS) -o $@ -c $<
+ 
+ clean:
+-	rm -f $(OBJS) $(BINARY)
++	rm -f $(OBJS) $(SIM_OBJS) $(BINARY) sim_foc
+diff --git a/test/sim_foc.cpp b/test/sim_foc.cpp
+new file mode 100644
+index 0000000..b176dd5
+--- /dev/null
++++ b/test/sim_foc.cpp
+@@ -0,0 +1,276 @@
++/*
++ * This file is part of the stm32-sine project.
++ *
++ * Runs the real FOC code against a simulated IMA motor.
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
++ */
++#include <libopencm3/stm32/crc.h>
++#include <libopencm3/stm32/timer.h>
++#include <libopencm3/stm32/crc.h>
++#include <libopencm3/stm32/rcc.h>
++#include <math.h>
++#include <stdio.h>
++#include "params.h"
++#include "errormessage.h"
++#include "hwdefs.h"
++#include "digio.h"
++#include "anain.h"
++#include "foc.h"
++#include "inc_encoder.h"
++#include "pwmgeneration.h"
++#include "torquecommand.h"
++
++/* Motor values calculated from Honda's 1K001-RBJ-J040 firmware, not measured. Ideal inverter:
++ * no dead time, no saturation, perfect sensors. The resolver angle is one PWM period old and a
++ * new duty cycle takes effect one period later. Checks logic and signs, not tuning. */
++static const double LD = 0.326e-3, LQ = 0.464e-3, RS = 0.028, POLES = 6, PWM_FRQ = 8789, IGAIN = 4;
++static double flux = 0.0373, udc = 240, rpm = 3000;
++static double theta, id, iq;
++static uint16_t lastResolver;
++static double duty[3], nextDuty[3];
++static bool outputOn;
++static uint8_t seq;
++static int failures;
++
++static double Torque() { return 1.5 * POLES * (flux * iq + (LD - LQ) * id * iq); }
++static double We() { return rpm * M_PI / 30 * POLES; }
++
++static void Plant()
++{
++   const int steps = 10;
++   const double dt = 1 / PWM_FRQ / steps;
++
++   for (int i = 0; i < steps && outputOn; i++)
++   {
++      double mean = (duty[0] + duty[1] + duty[2]) / 3;
++      double va = udc * (duty[0] - mean), vb = udc * (duty[0] - mean + 2 * (duty[1] - mean)) / sqrt(3);
++      double t = theta + We() * dt * i;
++      double vd = cos(t) * va + sin(t) * vb, vq = cos(t) * vb - sin(t) * va;
++      double did = (vd - RS * id + We() * LQ * iq) / LD, diq = (vq - RS * iq - We() * (LD * id + flux)) / LQ;
++      id += did * dt;
++      iq += diq * dt;
++   }
++   for (int i = 0; i < 3; i++) duty[i] = nextDuty[i];
++   lastResolver = (uint16_t)(int64_t)(theta / 2 / (2 * M_PI) * 65536);
++   theta = fmod(theta + We() / PWM_FRQ, 4 * M_PI);
++}
++
++static void Send(float amps)
++{
++   uint32_t d[2];
++   seq = (seq + 1) & 0xF;
++   d[0] = (uint16_t)(int16_t)lroundf(amps * 10) | 0xA0010000 | (seq << 24);
++   d[1] = 0;
++   crc_reset();
++   d[1] = crc_calculate_block(d, 2) << 24;
++   TorqueCommand::Receive(d, 8);
++}
++
++/** Run for some ms with the 10 ms task and, unless silent, a frame every 10 ms */
++static void Run(int ms, float amps, bool silent = false)
++{
++   static double taskTime = 0;
++
++   for (int n = ms * PWM_FRQ / 1000; n > 0; n--)
++   {
++      taskTime += 1000 / PWM_FRQ;
++      if (taskTime >= 10)
++      {
++         taskTime -= 10;
++         if (!silent) Send(amps);
++         PwmGeneration::SetTorquePercent(TorqueCommand::GetCurrent() / Param::GetFloat(Param::throtcur));
++      }
++      PwmGeneration::Run();
++      Plant();
++   }
++}
++
++static void Check(const char* what, bool ok)
++{
++   printf("%-58s id %7.1f iq %7.1f %6.1f Nm  %s\n", what, id, iq, Torque(), ok ? "ok" : "FAILED");
++   failures += !ok;
++}
++
++static void Restart(double _rpm, double _udc, double _flux)
++{
++   PwmGeneration::SetOpmode(MOD_OFF);
++   rpm = 1000; udc = _udc; flux = _flux; //start slow: the VCU blocks starting at speed
++   id = iq = 0;
++   outputOn = false;
++   Param::SetInt(Param::amp, 0);
++   PwmGeneration::SetOpmode(MOD_RUN);
++   Run(1200, 0);
++   while (rpm < _rpm) { rpm += 10; Run(2, 0); }
++   Run(300, 0);
++}
++
++/** Stop the frames at a steady current, return ms until torque stays below 5 Nm, -1 if it doesn't */
++static int LoseCommand(double _rpm, float amps)
++{
++   int last = 0;
++   Restart(_rpm, 240, 0.0373);
++   Run(1000, amps);
++   Send(amps);
++   for (int ms = 1; ms <= 1500; ms++)
++   {
++      Run(1, amps, true);
++      if (fabs(Torque()) > 5) last = ms;
++   }
++   return last > 1400 ? -1 : last;
++}
++
++int main()
++{
++   Param::LoadDefaults();
++   Param::SetInt(Param::potmode, POTMODE_TORQUE);
++   Param::SetInt(Param::seldir, 1);
++   Param::SetFloat(Param::throtcur, 2.55f);
++   Param::SetFloat(Param::il1gain, IGAIN);
++   Param::SetFloat(Param::il2gain, IGAIN);
++   PwmGeneration::SetCurrentOffset(2048, 2048);
++   PwmGeneration::SetPolePairRatio(2);
++   PwmGeneration::SetFwExcCurMax(-100, 0);
++   FOC::SetMotorParameters(0.125e-3f, 33.8e-3f);
++   FOC::SetMaximumModulationIndex(37836);
++
++   printf("Time from the last frame to less than 5 Nm, 100 A, 240 V (information only)\n");
++   const int gains[][3] = { { 49, 27, 4000 }, { 300, 180, 60000 } };
++   for (int g = 0; g < 2; g++)
++   {
++      PwmGeneration::SetControllerGains(gains[g][0], gains[g][1], 0, gains[g][2]);
++      printf("  iqkp %3d idkp %3d curki %5d:", gains[g][0], gains[g][1], gains[g][2]);
++      for (int r = 1000; r <= 6000; r += 1000)
++      {
++         int up = LoseCommand(r, 100), down = LoseCommand(r, -100);
++         if (up < 0 || down < 0) printf("  %d rpm never", r);
++         else printf("  %d rpm %d ms", r, up > down ? up : down);
++      }
++      printf("\n");
++   }
++
++   //The rest uses the faster gains
++   Restart(2000, 240, 0.0373);
++   Check("2000 rpm, 0 A", fabs(Torque()) < 2);
++   Run(300, 50);
++   Check("2000 rpm, +50 A", Torque() > 16 && Torque() < 21);
++   double last = Torque(), worst = 0;
++   for (float a = 49; a >= -50; a--)
++   {
++      Run(20, a);
++      worst = fmax(worst, fabs(last - Torque()));
++      last = Torque();
++   }
++   Run(300, -50);
++   Check("2000 rpm, swept through zero to -50 A", Torque() < -16 && Torque() > -21 && worst < 4);
++   printf("largest torque change for a 1 A step, ripple included: %.2f Nm\n", worst);
++
++   Param::SetFloat(Param::manualiq, 40);
++   Run(300, 0);
++   Check("2000 rpm, 0 A with manualiq 40 set", fabs(Torque()) < 2);
++   Param::SetFloat(Param::manualiq, 0);
++
++   int ms = LoseCommand(2000, 100);
++   Check("2000 rpm, frames stop at +100 A, zero within 50 ms", ms >= 40 && ms <= 50 && outputOn);
++   ms = LoseCommand(2000, -100);
++   Check("2000 rpm, frames stop at -100 A, zero within 50 ms", ms >= 40 && ms <= 50 && outputOn);
++   ms = LoseCommand(6300, 100);
++   Check("6300 rpm, frames stop at +100 A, still field weakening", ms > 0 && ms < 120 && outputOn && id < -5);
++
++   Restart(6300, 200, 0.0449);
++   Check("6300 rpm, 0 A, 200 V, strong magnets, fwcurmax -100", fabs(Torque()) < 5);
++
++   if (failures) printf("%d checks FAILED\n", failures);
++   else printf("All simulation checks passed\n");
++   return failures ? 1 : 0;
++}
++
++/* Hardware stubs */
++uint32_t rcc_apb2_frequency = 72000000;
++void Encoder::UpdateRotorAngle(int) {}
++void Encoder::SetPwmFrequency(uint32_t) {}
++uint16_t Encoder::GetRotorAngle() { return lastResolver; }
++u32fp Encoder::GetRotorFrequency() { return FP_FROMFLT(rpm / 60 * 3); }
++
++uint16_t AnaIn::values[NUM_SAMPLES * ANA_IN_COUNT];
++AnaIn AnaIn::il1(0);
++AnaIn AnaIn::il2(1);
++AnaIn AnaIn::udc(2);
++uint16_t AnaIn::Get()
++{
++   double t = theta - (this == &il2 ? 2 * M_PI / 3 : 0);
++   return lround(2048 + IGAIN * (cos(t) * id - sin(t) * iq));
++}
++
++DigIo DigIo::desat_in, DigIo::emcystop_in, DigIo::err_out, DigIo::mprot_in, DigIo::ocur_in;
++HWREV hwRev = HW_REV3;
++const char* errorListString = "";
++void ErrorMessage::Post(ERROR_MESSAGE_NUM) {}
++void Param::Change(Param::PARAM_NUM) {}
++
++extern "C"
++{
++void timer_set_oc_value(uint32_t timer, enum tim_oc_id ch, uint32_t value)
++{
++   if (timer == TIM1 && ch <= TIM_OC3)
++      nextDuty[ch == TIM_OC1 ? 0 : (ch == TIM_OC2 ? 1 : 2)] = value / 4096.0; //pwmfrq = 1: 12 digits
++}
++void timer_enable_break_main_output(uint32_t) { outputOn = true; }
++void timer_disable_break_main_output(uint32_t) { outputOn = false; }
++
++static uint32_t crc;
++void crc_reset() { crc = 0xFFFFFFFF; }
++uint32_t crc_calculate_block(uint32_t* data, int len)
++{
++   while (len--)
++   {
++      crc ^= *data++;
++      for (int i = 0; i < 32; i++) crc = crc & 0x80000000 ? (crc << 1) ^ 0x04C11DB7 : crc << 1;
++   }
++   return crc;
++}
++
++uint16_t gpio_get(uint32_t, uint16_t) { return 1; }
++void gpio_set(uint32_t, uint16_t) {}
++void gpio_set_mode(uint32_t, uint8_t, uint8_t, uint16_t) {}
++void rcc_periph_reset_pulse(enum rcc_periph_rst) {}
++uint32_t timer_get_counter(uint32_t) { return 0; }
++void timer_clear_flag(uint32_t, uint32_t) {}
++void timer_disable_break(uint32_t) {}
++void timer_disable_break_automatic_output(uint32_t) {}
++void timer_disable_counter(uint32_t) {}
++void timer_disable_irq(uint32_t, uint32_t) {}
++void timer_disable_oc_output(uint32_t, enum tim_oc_id) {}
++void timer_enable_break(uint32_t) {}
++void timer_enable_counter(uint32_t) {}
++void timer_enable_irq(uint32_t, uint32_t) {}
++void timer_enable_oc_output(uint32_t, enum tim_oc_id) {}
++void timer_enable_oc_preload(uint32_t, enum tim_oc_id) {}
++void timer_enable_preload(uint32_t) {}
++void timer_generate_event(uint32_t, uint32_t) {}
++void timer_set_alignment(uint32_t, uint32_t) {}
++void timer_set_break_polarity_high(uint32_t) {}
++void timer_set_break_polarity_low(uint32_t) {}
++void timer_set_clock_division(uint32_t, uint32_t) {}
++void timer_set_deadtime(uint32_t, uint32_t) {}
++void timer_set_enabled_off_state_in_idle_mode(uint32_t) {}
++void timer_set_enabled_off_state_in_run_mode(uint32_t) {}
++void timer_set_oc_idle_state_unset(uint32_t, enum tim_oc_id) {}
++void timer_set_oc_mode(uint32_t, enum tim_oc_id, enum tim_oc_mode) {}
++void timer_set_oc_polarity_high(uint32_t, enum tim_oc_id) {}
++void timer_set_oc_polarity_low(uint32_t, enum tim_oc_id) {}
++void timer_set_period(uint32_t, uint32_t) {}
++void timer_set_prescaler(uint32_t, uint32_t) {}
++void timer_set_repetition_counter(uint32_t, uint32_t) {}
++}
+diff --git a/test/test_torquecommand.cpp b/test/test_torquecommand.cpp
+new file mode 100644
+index 0000000..ab23fbb
+--- /dev/null
++++ b/test/test_torquecommand.cpp
+@@ -0,0 +1,315 @@
++/*
++ * This file is part of the stm32-sine project.
++ *
++ * Tests for the signed current command (potmode 8).
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
++ */
++#include <libopencm3/stm32/crc.h>
++#include "canhardware.h"
++#include "params.h"
++#include "errormessage.h"
++#include "vehiclecontrol.h"
++#include "throttle.h"
++#include "torquecommand.h"
++#include "stub_canhardware.h"
++#include "test.h"
++#include <libopencm3/stm32/crc.h>
++
++extern uint32_t speed;
++extern ERROR_MESSAGE_NUM errorMessage;
++
++static const uint32_t PWM_FRQ = 8789;
++static const int TIMEOUT_TICKS = 351; //40 ms
++static uint8_t seq;
++
++class TorqueTest: public UnitTest
++{
++   public:
++      TorqueTest(const std::list<VoidFunction>* cases): UnitTest(cases) {}
++      virtual void TestCaseSetup();
++};
++
++static void Seal(uint32_t* data)
++{
++   data[1] &= 0x00FFFFFF;
++   crc_reset();
++   data[1] |= crc_calculate_block(data, 2) << 24;
++}
++
++static void Fill(uint32_t* data, float amps, bool enable = true)
++{
++   seq = (seq + 1) & 0xF;
++   data[0] = (uint16_t)(int16_t)(amps * 10) | (enable << 16) | (seq << 24) | 0xA0000000;
++   data[1] = 0;
++   Seal(data);
++}
++
++static void Send(float amps, bool enable = true)
++{
++   uint32_t data[2];
++   Fill(data, amps, enable);
++   vcuCan->HandleRx(vcuCanId, data, 8);
++}
++
++static void Arm()
++{
++   TorqueCommand::Start(PWM_FRQ);
++   for (int i = 0; i < TorqueCommand::ARM_FRAMES; i++) Send(0);
++}
++
++static float Percent()
++{
++   VehicleControl::SelectDirection();
++   return VehicleControl::ProcessThrottle();
++}
++
++static bool Near(float a, float b) { return a - b < 0.1f && b - a < 0.1f; }
++
++void TorqueTest::TestCaseSetup()
++{
++   VehicleControl::SetCan(new CanStub());
++   Param::LoadDefaults();
++   Param::SetInt(Param::potmode, POTMODE_TORQUE);
++   Param::SetFloat(Param::throtcur, 2);  //cap 200 A
++   Param::SetInt(Param::opmode, MOD_RUN);
++   Param::SetFloat(Param::udc, 240);
++   Param::SetFloat(Param::fmax, 640);
++   Param::SetFloat(Param::fstat, 200);
++   Param::SetInt(Param::seldir, 0);
++   Throttle::udcmin = 190;
++   Throttle::udcmax = 290;
++   Throttle::idcmin = -5000;
++   Throttle::idcmax = 5000;
++   Throttle::idckp = 2;
++   Throttle::accelmax = 1000;
++   Throttle::accelflt = 3;
++   speed = 2000;
++   seq = 0;
++   errorMessage = ERROR_NONE;
++}
++
++static void TestFrameBytes()
++{
++   //Golden frame for the VCU side: -12.3 A, enabled, counter 5
++   uint32_t data[2] = { 0xA501FF85, 0 };
++   Seal(data);
++   uint8_t* b = (uint8_t*)data;
++   ASSERT(b[0] == 0x85 && b[1] == 0xFF && b[2] == 0x01 && b[3] == 0xA5);
++   std::cout << "Golden CRC " << std::hex << (int)b[7] << std::dec << std::endl;
++   ASSERT(TorqueCommand::Receive(data, 8));
++}
++
++static void TestBothSigns()
++{
++   Arm();
++   Send(50);
++   ASSERT(Near(Percent(), 25));
++   Send(-50);
++   ASSERT(Near(Percent(), -25));
++   for (float a = 5; a >= -5; a -= 0.5f)
++   {
++      Send(a);
++      if (!Near(Percent() * 2, a)) ASSERT(!"tracks through zero");
++   }
++   ASSERT(Param::GetInt(Param::seldir) == 1);
++}
++
++static void TestCap()
++{
++   Arm();
++   Send(3000);
++   ASSERT(Near(Percent(), 100));
++   Send(-3000);
++   ASSERT(Near(Percent(), -100));
++}
++
++static void TestLimitsStillApply()
++{
++   Arm();
++   Send(100);
++   Param::SetFloat(Param::udc, 180);
++   ASSERT(Percent() == 0);
++   ASSERT(Param::GetInt(Param::torqstt) & 32);
++   Param::SetFloat(Param::udc, 240);
++   ASSERT(Near(Percent(), 50));
++   ASSERT(!(Param::GetInt(Param::torqstt) & 32));
++   Param::SetFloat(Param::tmphs, 85);
++   ASSERT(Percent() == 0);
++   Param::SetFloat(Param::tmphs, 20);
++   Param::SetFloat(Param::udc, 295);
++   Send(-100);
++   ASSERT(Percent() == 0);
++}
++
++static void TestBadFramesIgnored()
++{
++   uint32_t d[2];
++   Arm();
++   Send(20);
++
++   Fill(d, 80); d[1] ^= 0x01000000; //CRC
++   ASSERT(!TorqueCommand::Receive(d, 8));
++   ASSERT(errorMessage == ERR_CANCRC);
++   Fill(d, 80); d[0] ^= 0x10; //flipped data bit
++   ASSERT(!TorqueCommand::Receive(d, 8));
++   Fill(d, 80); //length
++   ASSERT(!TorqueCommand::Receive(d, 7));
++   Fill(d, 80); d[0] ^= 0x10000000; Seal(d); //layout
++   ASSERT(!TorqueCommand::Receive(d, 8));
++   Fill(d, 80); d[0] |= 0x00020000; Seal(d); //reserved bit
++   ASSERT(!TorqueCommand::Receive(d, 8));
++   Fill(d, 80); d[1] |= 1; Seal(d); //reserved byte
++   ASSERT(!TorqueCommand::Receive(d, 8));
++   ASSERT(TorqueCommand::GetCurrent() == 20);
++
++   Send(20);
++   errorMessage = ERROR_NONE;
++   seq--; //repeated counter
++   Fill(d, 80);
++   ASSERT(!TorqueCommand::Receive(d, 8));
++   ASSERT(errorMessage == ERR_CANCOUNTER);
++   ASSERT(TorqueCommand::GetCurrent() == 20);
++
++   Param::SetInt(Param::controlcheck, 0); //can't turn the CRC off
++   Fill(d, 80); d[1] ^= 0x01000000;
++   ASSERT(!TorqueCommand::Receive(d, 8));
++}
++
++static void TestTimeoutExact()
++{
++   Arm();
++   Send(50);
++   int ticks = 0;
++   while (TorqueCommand::Tick() && ticks < 10000) ticks++;
++   ASSERT(ticks == TIMEOUT_TICKS);
++   ASSERT(Percent() == 0);
++   ASSERT(Param::GetInt(Param::seldir) == 1); //syncadv still applied
++   ASSERT(Param::GetInt(Param::torqstt) & 64);
++   ASSERT(TorqueCommand::Poll(true, 6000) == TorqueCommand::NONE); //keeps switching
++}
++
++static void TestBadFramesDontFeedTimeout()
++{
++   uint32_t d[2];
++   Arm();
++   Send(50);
++   Fill(d, 50);
++   d[1] ^= 0x01000000;
++   int ticks = 0;
++   while (TorqueCommand::Tick() && ticks < 10000)
++   {
++      if (ticks++ % 88 == 0) TorqueCommand::Receive(d, 8);
++   }
++   ASSERT(ticks == TIMEOUT_TICKS);
++}
++
++static void TestThreeLostFramesAreFine()
++{
++   Arm();
++   Send(50);
++   bool ok = true;
++   for (int i = 0; i < 88 * 3 + 80; i++) ok &= TorqueCommand::Tick();
++   ASSERT(ok);
++   Send(50);
++   for (int i = 0; i < TIMEOUT_TICKS; i++) ok &= TorqueCommand::Tick();
++   ASSERT(ok);
++}
++
++static void TestRecovery()
++{
++   Arm();
++   Send(50);
++   for (int i = 0; i < 400; i++) TorqueCommand::Tick();
++   for (int i = 0; i < 20; i++) Send(50);
++   ASSERT(TorqueCommand::GetCurrent() == 0); //must see zero first
++   for (int i = 0; i < 9; i++) Send(0);
++   Send(50); //breaks the row
++   for (int i = 0; i < 9; i++) Send(0);
++   uint32_t d[2];
++   Fill(d, 0); d[1] ^= 0x01000000; //so does a bad frame
++   TorqueCommand::Receive(d, 8);
++   for (int i = 0; i < 9; i++) Send(0);
++   ASSERT(!TorqueCommand::Tick());
++   Send(0);
++   ASSERT(TorqueCommand::Tick());
++   ASSERT(TorqueCommand::GetCurrent() == 0);
++   Send(50);
++   ASSERT(TorqueCommand::GetCurrent() == 50);
++}
++
++static void TestEnable()
++{
++   //Enable already on at power-up doesn't start it
++   Send(0);
++   ASSERT(TorqueCommand::Poll(false, 0) == TorqueCommand::NONE);
++   Send(0, false);
++   ASSERT(TorqueCommand::Poll(false, 0) == TorqueCommand::NONE);
++   Send(0);
++   ASSERT(TorqueCommand::Poll(false, 0) == TorqueCommand::START);
++   ASSERT(TorqueCommand::Poll(true, 0) == TorqueCommand::NONE);
++
++   //After a trip with enable still on: no restart
++   ASSERT(TorqueCommand::Poll(false, 0) == TorqueCommand::NONE);
++   Send(0);
++   ASSERT(TorqueCommand::Poll(false, 0) == TorqueCommand::NONE);
++
++   Send(0, false);
++   TorqueCommand::Poll(false, 0);
++   Send(0);
++   ASSERT(TorqueCommand::Poll(false, 0) == TorqueCommand::START);
++   Arm();
++   Send(50);
++   ASSERT(TorqueCommand::GetCurrent() == 50);
++
++   //Off at speed: zero torque first, outputs off once slow
++   Send(50, false);
++   ASSERT(TorqueCommand::GetCurrent() == 0);
++   ASSERT(TorqueCommand::Poll(true, 3000) == TorqueCommand::NONE);
++   ASSERT(TorqueCommand::Poll(true, 2999) == TorqueCommand::STOP);
++}
++
++static void TestNothingArmsWhileOff()
++{
++   for (int i = 0; i < 50; i++)
++   {
++      Send(0);
++      TorqueCommand::Poll(false, 0);
++   }
++   Send(50);
++   ASSERT(TorqueCommand::GetCurrent() == 0);
++}
++
++static void TestStatus()
++{
++   ASSERT(TorqueCommand::GetStatus(false, false) == (0xF | 64));
++   Arm();
++   Send(10);
++   Percent();
++   int stt = Param::GetInt(Param::torqstt);
++   ASSERT((stt & 0xF) == seq);
++   ASSERT((stt & ~0xF) == (16 | 128));
++}
++
++static void TestStockModesUntouched()
++{
++   Param::SetInt(Param::potmode, POTMODE_CAN);
++   Send(50);
++   ASSERT(TorqueCommand::GetCurrent() == 0);
++   ASSERT(!TorqueCommand::IsSelected());
++}
++
++REGISTER_TEST(TorqueTest, TestFrameBytes, TestBothSigns, TestCap, TestLimitsStillApply, TestBadFramesIgnored,
++              TestTimeoutExact, TestBadFramesDontFeedTimeout, TestThreeLostFramesAreFine, TestRecovery, TestEnable,
++              TestNothingArmsWhileOff, TestStatus, TestStockModesUntouched);
+diff --git a/test/test_vcu.cpp b/test/test_vcu.cpp
+index 04140d3..97f8c85 100644
+--- a/test/test_vcu.cpp
++++ b/test/test_vcu.cpp
+@@ -32,8 +32,8 @@ static uint32_t crc32_word(uint32_t Crc, uint32_t Data);
+ 
+ static uint32_t crc = 0;
+ static uint32_t rtc = 0;
+-static uint32_t speed = 0;
+-static ERROR_MESSAGE_NUM errorMessage;
++uint32_t speed = 0;
++ERROR_MESSAGE_NUM errorMessage;
+ 
+ class VCUTest: public UnitTest
+ {
+@@ -229,6 +229,10 @@ extern "C" uint16_t spi_xfer(uint32_t, uint16_t)
+    return 0;
+ }
+ 
++void PwmGeneration::SetFwExcCurMax(float, float)
++{
++}
++
+ bool PwmGeneration::Tripped()
+ {
+    return true;
