@@ -9,7 +9,7 @@ Plan, background and test procedure: [docs/pcm-reflash-plan.md](../../docs/pcm-r
 | `pcm_diag.py` | Read-only over CAN: `ident` (VIN, calibration ID), `volts` (OBD PID 0x42), `seed` (requests a seed, sends no key), `backup` (stores the matching stock RWD plus SHA-256) |
 | `canbus.py` | Opens the adapter for every tool: `board[:host or /dev/ttyUSB0]` (the logger board in diag mode; the Linux path with Windows-only clone cables), `j2534` (OpenPort 2.0; Linux via dschultzca/j2534), `slcan:<port>`, `socketcan:<if>`, `gs_usb`. [docs/linux-obd.md](../../docs/linux-obd.md) |
 | `preflight.py` | Run right before every flash; exit 0 only on GO. Checks the file (sums, byte-exact rebuild), a SHA-verified backup of the **exact** version, that every change from that backup is in the calibration area, that the PCM's F181 is exactly that version, and 12.5–14.8 V |
-| `patches/` | `canary` (1-cell test), `motor-first-stage1` (safe on the stock MCM), `motor-first-stage2` (Open-sight only) |
+| `patches/` | `canary` (1-cell test), `motor-first-stage1` (safe on the stock MCM), `motor-first-stage2` (**do not flash**: cannot reach its power targets, needs a redesign) |
 
 Flashing itself is done with [HondaReflashTool](https://github.com/bouletmarc/HondaReflashTool) and a J2534 adapter (J's Mongoose clone on Windows, bench first): step-by-step, bench order and recovery in [docs/pcm-flash-guide.md](../../docs/pcm-flash-guide.md). Edits are easiest in the Insight Live calibration editor, which exports through `patch_rwd.write()`.
 

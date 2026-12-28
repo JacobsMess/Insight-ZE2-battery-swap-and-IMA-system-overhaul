@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Label what we know in the PCM, CVT and motor ECU programs, then write their decompiled C.
+"""Label what we know in the PCM, CVT, motor ECU and battery ECU programs, then write their decompiled C.
 
     python3 tools/ghidra/export_c.py            # needs the project made by import_all.py, closed in Ghidra
 
@@ -23,9 +23,11 @@ TARGETS = {
     "37805-RBJ-3150": Target("engine ECU (PCM), SH7058, big-endian", 0x9A00, 0x24500, ">"),
     "37806-RBJ-3150": Target("CVT gearbox ECU, SH7055, big-endian", 0x96A0, 0x1C890, ">"),
     "1K001-RBJ-J040": Target("motor ECU (MCM / DMCM), V850E, little-endian", 0x106D0, 0x264F8, "<"),
+    "1K101-RBJ-J060": Target("battery ECU (MCM / BECM), M32R, big-endian", 0x100E0, 0x15520, ">"),
 }
 # Map type codes. 0x67 (32 bit) was only seen twice and is inferred.
 CODES = {0x01: "u8", 0x65: "s8", 0x06: "s8", 0x02: "u16", 0x66: "s16", 0x67: "s32"}
+PADS = (0, 0xFF)  # the battery ECU fills with FF
 FORMAT = {"u8": "B", "s8": "b", "u16": "H", "s16": "h", "u32": "I", "s32": "i"}
 C_TYPE = {"u8": "uint8_t", "s8": "int8_t", "u16": "uint16_t", "s16": "int16_t", "u32": "uint32_t",
           "s32": "int32_t"}
@@ -72,10 +74,10 @@ class Image:
             nx, tx, b2, b3, tz, p1, p2, p3 = self.read(a, "u8", 8)
             if not 2 <= nx <= 60 or tx not in CODES:
                 continue
-            if 2 <= b2 <= 60 and b3 in CODES and tz in CODES and not p1 | p2 | p3:
+            if 2 <= b2 <= 60 and b3 in CODES and tz in CODES and p1 == p2 == p3 in PADS:
                 px, py, pz = self.read(a + 8, "u32", 3)
                 parts = {"x": array(px, tx, nx), "y": array(py, b3, b2), "z": array(pz, tz, nx * b2)}
-            elif b2 in CODES and b3 == 0:
+            elif b2 in CODES and b3 in PADS:
                 px, py = self.read(a + 4, "u32", 2)
                 parts = {"x": array(px, tx, nx), "y": array(py, b2, nx)}
             else:
@@ -211,6 +213,14 @@ def export(name: str, t: Target, ghidra: Path, project: Path, rwds: Path, out: P
         for f in raw.glob("*.[ct]*"):
             f.write_text(f.read_text().replace("_ram_", "_"))
         names = {int(r[0], 16): r[1] for r in rows(raw / "globals.tsv")}
+        code = (raw / "functions.c").read_text()
+        for kind, addr in sorted(set(re.findall(r"\((map[12]d) \*\)0x([0-9a-f]+)", code))):  # maps Ghidra has no reference to
+            if (at := int(addr, 16)) in maps and at not in names:
+                names[at] = f"{kind}_{at:05x}"
+                code = re.sub(rf"\({kind} \*\)0x{addr}\b", f"&{names[at]}", code)
+                with (raw / "globals.tsv").open("a") as f:
+                    f.write(f"{addr}\t{names[at]}\t{kind}\t\n")
+        (raw / "functions.c").write_text(code)
         title = f"{name}, {t.about}"
         (out / f"{name}.c").write_text(assemble(raw, f"{title}: all functions", False))
         (out / f"{name}_key.c").write_text(assemble(raw, f"{title}: only the functions we have identified", True))

@@ -14,7 +14,11 @@
 28770	func	rx_17D_decode	V	0x17D from the PCM
 285fc	func	rx_179_decode	V	0x179 battery allowances
 2c5a8	note	-	V	0x179 receive, timeout and fault latch
-2c3a8	func	can_tx_builders_and_rx_179	V	builds 0x13D and other CVT frames, handles received 0x179
+2c3a8	func	can_tx_builders_and_rx_179	V	builds 0x13D, 0x41B and other CVT frames, handles received 0x179
+5587c	func	road_slope_estimate	I	(drive force 8412 - resisting force 8604) * 512 / 13900, filtered, to FFFF9290; arithmetic verified, meaning inferred
+463be	func	road_load_forces	I	rolling + speed table 0x1442C + weight * FFFF8A64 + a term from 8244/8246, to FFFF8604
+3e5f4	func	drive_force_from_torque	I	to FFFF8412
+ffff9290	s8	road_slope	I	sent as 0x41B B1, about 512 * sin(slope), uphill positive
 2e700	func	input_torque_estimate	V	engine map + motor torque +/- margin
 473a6	func	motor_torque_select	V	larger magnitude of 0x141 actual and 0x115 request, plus margin
 5c04c	func	motor_torque_unit_convert	V	0.02 Nm to the CVT internal unit

@@ -1,7 +1,7 @@
 # ZE2 PCM (37805-RBJ-3090, SH7058, base 0x8000): EV cruise, the complete picture
 
 Confidence tags: **V** = read from the code; **I** = inferred (meaning, units or a value that was not traced to the end); **?** = unresolved.
-Applies unchanged to 3150 and 3160, which have the same code (§5 lists the only bytes that differ).
+The code applies unchanged to 3150 and 3160 (§5 lists where those two differ). **The calibration does not:** 3150 and 3160 have different values in table 1BE80 (§1.2).
 Scripts are in `scripts/ev2`. Disassembly extracts (`d_*.txt`), the access table `acc.tsv` and the episode CSVs are in `/tmp/in2/work_ev2`.
 This report builds on `/tmp/in2/out/ev_permits.md` and `pcm_cvt.md` §3.2 and corrects them in places (§7).
 
@@ -19,8 +19,8 @@ This report builds on `/tmp/in2/out/ev_permits.md` and `pcm_cvt.md` §3.2 and co
     - `5830` is the load the engine would need to make the **EV torque budget `598A` plus engine friction `58D8`** at the current rpm. It is read from 20 rpm-banded torque→load tables, 0x1937C…0x19460.
     - `5832` is the same calculation with 500 (10 Nm) less torque. This 10 Nm is the hysteresis.
   - **EV torque budget:** `598A` = min( clamp( P_allow × 9.549 / rpm, 0, `5738` ), `594C` ).
-    - P_allow comes from **table 1BE6C(vehicle speed, SOC)**, in W: 3000 W at SOC ≤ 60 %, 6000 W at 70 %, 8000 W at 80 %. It does not depend on speed between 10 and 100 km/h.
-    - An alternative table, **1BE80**, gives 2750 W up to 60 km/h and 3000 W from 70 km/h. It is used when `781C` is set and `7823` > 8.
+    - P_allow normally comes from **table 1BE80(vehicle speed, SOC)**, in W. In 3090: 2750 W up to 60 km/h and 3000 W from 70 km/h. In 3150/3160: 3500/5000/5300/6000 W at 10–40 km/h, then 3000 W; the 80 % SOC row is 7000 W from 40 km/h.
+    - A second table, **1BE6C**, gives 3000 W at SOC ≤ 60 %, 6000 W at 70 % and 8000 W at 80 % at every speed. It is used only when `781C` is set (SOC > 70 %, released at 65 %) and `7823` > 8 (the CVT's slope signal shows a clear downhill). (Corrected 28 Dec 2026: the two were swapped here. Code: 0x89816–0x89840.)
     - `5738` is the motor-command maximum and `594C` is the upper motor window.
   - So **EV ends when the pedal asks for more engine-equivalent torque than the motor's EV power budget can supply at the current rpm.** At a given rpm that amounts to a pedal threshold. It moves with SOC (through the table) and with speed (through the pedal maps, which give more output per pedal above 60–80 km/h). There is **no upper speed limit** anywhere in the EV permits.
 - **Entry:**
@@ -30,13 +30,13 @@ This report builds on `/tmp/in2/out/ev_permits.md` and `pcm_cvt.md` §3.2 and co
   - The VCM state machine (0x59138) then puts every cylinder into idle (`715A` = 4, `7154`).
 - **Log check:**
   - **Matches the model:** exits happen with the pedal pressed, at a fairly consistent APP-B of 33–38 counts (rest 24). Re-entry happens only after the pedal is released.
-  - **Does not match yet:** the exit point does not scale with SOC as table 1BE6C predicts. The SOC-independent table 1BE80 (possibly selected by a battery-state flag) would fit better, but that is not proven.
+  - **SOC:** the exit point does not scale with SOC. That fits 1BE80, the normal table, which does not depend on SOC in 3090 and only above 70 % in 3150.
   - **Exact threshold:** it cannot be computed without the live values of `4CE0`, `594C` and `781C`. See §4.
 - **Checksum (V for the property):** every RWD image (all 17 in `/tmp/in2/bin`) has a **byte sum ≡ 0 (mod 256)**. Byte **0x8400** is a per-version balance byte: 0x81 in 3090, 0x74 in 3150, 0x6E in 3160 [I that this is the intended slot]. No checksum routine was found in the application image, so it is probably in the boot block (0x0000–0x7FFF, not in these files) or done by the flasher [I].
 - **Still unresolved:**
   - the writer of `6BCA`;
   - the source of `5984`;
-  - what `781C`/`7823` mean (they select table 1BE80);
+  - (resolved 28 Dec 2026) `781C` = high SOC together with a clear downhill, `7823` = slope level from CVT frame 0x41B B1; see [torque-power-rpm-full-system.md](torque-power-rpm-full-system.md) §2.4;
   - the task period (tick length).
 
 ---
@@ -58,8 +58,8 @@ APP-A 44C4, APP-B 44C6 (AN0/AN16 >> 6)
                             [with 71C0 set: also max'ed with ED0C(VSS) = 2000…5400]
 
 EV budget
-  0x89654 (GBR 5792): 598C = clamp( 82F76(P, rpm), 0, 5738 )  where P = 1BE6C(VSS 48B0, SOC 4646)
-                      (or 1BE80 when 781C && 7823 > 8)
+  0x89654 (GBR 5792): 598C = clamp( 82F76(P, rpm), 0, 5738 )  where P = 1BE80(VSS 48B0, SOC 4646)
+                      (or 1BE6C when 781C && 7823 > 8)
                       82F76: T = 9778·(50·P)/(1024·rpm) = 477.4·P/rpm  → 0.02 Nm per W  (P in W, T in 0.02 Nm) [I units]
                       598A = min(598C, 594C)   (594C = upper motor window; 5984 is used instead when 7836, ECT or 7967 says so)
   0x86ACA (GBR 5830): 583C = sat(598A − 500 (19378)); 5838 = sat(598A + 58D8); 583A = sat(583C + 58D8)
@@ -87,8 +87,8 @@ How the torque→load tables work [I]:
 
 | Item | Address | Value | Conf |
 |---|---|---|---|
-| EV power budget, normal | 1BE6C → axes 1BE2E (VSS 10…100 km/h), 1BE56 (SOC 40/45/60/70/80 %), data 1BD66 | 3000 W for SOC ≤ 60 %; 6000 W at 70 %; 8000 W at 80 %; the same at every speed | V table, I units |
-| EV power budget, alternate (when `781C` and `7823` > 8) | 1BE80 → 1BE42, 1BE60, data 1BDCA | 2750 W up to 60 km/h; 3000 W from 70 km/h; the same at every SOC | V / I |
+| EV power budget, normal | 1BE80 → axes 1BE42 (VSS 10…100 km/h), 1BE60 (SOC), data 1BDCA | 3090: 2750 W up to 60 km/h, 3000 W from 70 km/h, at every SOC. 3150/3160: 3500/5000/5300/6000 W at 10–40 km/h, then 3000 W; at 80 % SOC 7000 W from 40 km/h | V table, I units |
+| EV power budget, second (when `781C` and `7823` > 8) | 1BE6C → 1BE2E, 1BE56 (SOC 40/45/60/70/80 %), data 1BD66 | 3000 W for SOC ≤ 60 %; 6000 W at 70 %; 8000 W at 80 %; the same at every speed | V table, I units |
 | Power→torque constant | 17ED4 | 9778 | V |
 | Torque cap | `5738` (RAM, the 592C maximum) | – | V |
 | Hysteresis torque | 19378 | 500 (= 10 Nm) | V |
@@ -193,7 +193,7 @@ How the torque→load tables work [I]:
 Column meanings:
 - **APP** = 0x12F B6 = APP-B/4. Rest is 24.
 - **dem** = 0x12F B2B3 = `58B2`, in 0.02 Nm. In EV it equals the 0x115 motor torque plus friction `58D8` to within ±20.
-- **T_allow** = 477.4·P_allow(SOC)/rpm from table 1BE6C. **thr** = T_allow + friction.
+- **T_allow** = 477.4·P_allow(SOC)/rpm from table 1BE6C. **thr** = T_allow + friction. *These columns used the wrong table: 1BE80 is the normal one.*
 
 | t in–out (s) | dur | APP in / max / exit | dem max held → at exit | rpm | SOC % | T_allow / thr | Exit cause (model) |
 |---|---|---|---|---|---|---|---|
@@ -231,7 +231,7 @@ What the log supports:
   - The demand held without exiting (up to 1912 at SOC 58 %) is above `thr` = T_allow + friction computed from 1BE6C (996).
   - Demand at exit does **not** rise with SOC. It is 990–2131 at SOC 70 % and 1920–3102 at SOC 52–58 %.
   - So 0x12F `58B2` is not the quantity compared with `5830`. `4D1E` is a pedal map plus the idle-control blend, and is not logged.
-  - Table 1BE6C may not be the active budget either. The SOC-independent 1BE80 (2750/3000 W) is selected by `781C` & `7823` > 8 and would fit the near-constant exit pedal better [I].
+  - The normal budget is 1BE80, not 1BE6C (corrected 28 Dec 2026), which fits the near-constant exit pedal.
   - **Status of the model:** the logic is V; the numeric threshold is not confirmed.
 
 ### 3.2 F-CAN/HDS 10 Hz log (can2, repo `synced/can2_fcan_hds_signals_10Hz.csv`; `fcan_ev.py` → `ev_episodes_can2.csv`)
@@ -254,8 +254,8 @@ What can2 shows:
   - The firmware has **no maximum EV speed**. Speed enters only through:
     - the lower limits 12–25 km/h;
     - the pedal maps E910/E8FC (rows 80/120 km/h give more load per pedal, so a lower pedal threshold at highway speed);
-    - 1BE80 (3000 W above 70 km/h versus 2750 W below).
-  - At 60 mph the binding factors are therefore SOC (or the 1BE80 constant), rpm (the CVT holds about 1100–1250), and the highway pedal-map row [I].
+    - 1BE80 (3090: 3000 W above 70 km/h versus 2750 W below; 3150: up to 6000 W at 40 km/h, 3000 W from 50 km/h).
+  - At 60 mph the binding factors are therefore the 1BE80 budget (3000 W up to 70 % SOC), rpm (the CVT holds about 1100–1250), and the highway pedal-map row [I].
 
 ---
 
@@ -263,8 +263,8 @@ What can2 shows:
 
 | Goal | Address | Current value | Change | Notes |
 |---|---|---|---|---|
-| **Higher pedal threshold (main lever)** | 1BD66 (data of 1BE6C, 10×5 s16) | 3000/3000/3000/6000/8000 W by SOC row | Raise, e.g. 6000–8000 W in all rows | Raises `598A`; still capped by `5738` and `594C` (MCM window). Watch pack current and SOC drain |
-| Same, alternate table | 1BDCA (data of 1BE80) | 2750 ×6, 3000 ×4 per row | Raise | Edit both, because which one is active is not known |
+| **Higher pedal threshold (main lever)** | 1BDCA (data of 1BE80, 10×5 s16) | 3090: 2750 ×6, 3000 ×4 per row. 3150: see §1.2 | Raise, e.g. 6000–8000 W | Raises `598A`; still capped by `5738` and `594C` (MCM window). Watch pack current and SOC drain |
+| Same, second table | 1BD66 (data of 1BE6C) | 3000/3000/3000/6000/8000 W by SOC row | Raise | Only used at high SOC on a descent. Edit both so the switch causes no step |
 | Remove the pedal exit entirely | `78E7` term: 16F78 (7802 set threshold, 40) | 40 | e.g. 32767 so `7802` never sets | Blunt: EV then ignores pedal demand and is limited only by the motor torque command. **Not recommended**: no protection against requests the motor cannot meet |
 | Exit hysteresis | 19378 | 500 (10 Nm) | Larger, so EV holds longer once in | |
 | Pedal maps (speed rows) | E910/E8FC data 0xE858/0xE7F4 | – | Lower the 80/120 km/h rows | **Also changes engine response everywhere. Avoid** |
@@ -299,7 +299,7 @@ What can2 shows:
    - Remaining possibilities: a DMA/DTC transfer, or a pointer built at run time.
    - It is reported next to brake `6B46` in a diagnostic byte (bit 2).
    - **To settle it:** a RAM read of FFFF6BCA (HDS/UDS ReadMemory, or 0x3A254's frame if identified), or emulating the init path.
-2. **Live values.** Read `4D1E`, `5830`/`5832`, `598A`/`598C`, `594C`, `781C`/`7823`, `4668`, `78E8`, `7802` and `78E7` (by RAM read or a debug frame) while pressing into the exit. This would confirm the numeric threshold and which table (1BE6C or 1BE80) is active.
+2. **Live values.** Read `4D1E`, `5830`/`5832`, `598A`/`598C`, `594C`, `781C`/`7823`, `4668`, `78E8`, `7802` and `78E7` (by RAM read or a debug frame) while pressing into the exit. This would confirm the numeric threshold and the table switch.
 3. **Task periods.** 0x5854C runs from 0x803E6 and 0x59438 from 0x80D1A, at unknown periods.
    - The log gives a minimum exit→re-entry gap of 2.4 s, which suggests 100 ticks ≤ 2.4 s.
    - But a 16.5 s EV episode did not hit the 480-tick limit.

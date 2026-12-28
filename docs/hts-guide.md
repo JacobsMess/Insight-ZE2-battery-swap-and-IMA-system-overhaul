@@ -7,7 +7,7 @@ Nothing has been bought or registered. Facts marked *unverified* come from forum
 ## 1. Short answer
 
 - **Use HTS as the flasher, and keep our own tools for the IMA calibration.** HTS gives a supported, checksum-correct write path with a recovery mode, which removes the biggest unknown in our plan (whether HondaReflashTool will write a modified file to an RBJ PCM, the header-1 question).
-- **Its definitions are engine-tuning tables first.** Fuel, ignition, VTEC, throttle and some IMA tables are labelled. Whether our EV budget table (1BE6C data / 1BE80 flat), the SOC bands at 0x18286 and the assist/regen/battery caps are labelled for RBJ is *unverified*. Our `patch_rwd.py` already knows exactly where they are in every 1 MB J-series version.
+- **Its definitions are engine-tuning tables first.** Fuel, ignition, VTEC, throttle and some IMA tables are labelled. Whether our EV budget table (1BE80, and 1BE6C for descents), the SOC bands at 0x18286 and the assist/regen/battery caps are labelled for RBJ is *unverified*. Our `patch_rwd.py` already knows exactly where they are in every 1 MB J-series version.
 - **It covers the PCM (37805) only.** Not the CVT (37806, SH7055), not the MCM (BECM M32R / DMCM V850). The "Hybrid Dumper" that read V850 IMA modules is a private HTS tool, read-only, and not part of the licence.
 - **Cost:** Tactrix OpenPort 2.0 (genuine, roughly £150–180) plus an HTS licence. The Dealer licence is **$500** (unlimited cars). The Single Car licence price is behind a Cloudflare check and wasn't visible here. **No refunds.**
 
@@ -45,8 +45,8 @@ A definition is HTS's map of one ROM version: where each table and scalar sits, 
 
 | Table (our names, 3150 addresses) | In HTS? | Notes |
 |---|---|---|
-| EV power budget, main 1BD66 data / 1BE6C table, axes 1BE2E speed × 1BE56 SOC | *Unverified for RBJ.* The HCH2 table of the same shape shows on the CR-Z forum as `1D102 Max_ED_Power`, which reads like a definition name, and HCH2 owners edited it | The stage-1 lever. Must be labelled, or HTS must offer a raw/hex table editor, for HTS alone to do stage 1 |
-| EV budget alternate 1BDCA / flat 1BE80 | *Unverified* | Which one is live is still unknown (see §6) |
+| EV power budget for high SOC on a descent, 1BD66 data / 1BE6C table, axes 1BE2E speed × 1BE56 SOC | *Unverified for RBJ.* The HCH2 table of the same shape shows on the CR-Z forum as `1D102 Max_ED_Power`, which reads like a definition name, and HCH2 owners edited it | One of the two stage-1 tables. Must be labelled, or HTS must offer a raw/hex table editor, for HTS alone to do stage 1 |
+| EV budget, normal: 1BDCA data / 1BE80 table | *Unverified* | The main stage-1 lever: this is the table used in normal driving |
 | SOC bands 80/75, 50/45, 30/25 at 0x18286 | *Unverified* | |
 | Motor torque cap 1824C, assist/regen power vs rpm 1822C/1823C, battery caps 18338/18372 | CR-Z users edited "IMA slope" and assist/regen current tables (rpm × current axes) with HTS, so some IMA tables are labelled on the CR-Z. *RBJ unverified* | Stage 2 only |
 | Fuel, ignition, VTEC, lambda, knock, throttle | Yes, this is HTS's core | Not needed for our plan |
@@ -72,7 +72,7 @@ The definition list doesn't settle relocation across versions. HTS has a separat
 
 - **Datalogging:** J2534 at ~9 ms per update for the engine channels HTS defines (rpm, MAP, AFR, ignition, ECT…). Useful for checking that a reflash didn't upset fuelling.
 - **IMA channels:** *unverified.* Our `tools/insight-live` already decodes 0x115, 0x141, 0x169, 0x179, 0x231 and 0x261 from the bus, which HTS won't.
-- **Live PCM RAM reads:** the CR-Z dumping thread mentions an HTS **debug** build that reads ECM RAM after security unlock (2 × 4-byte addresses, ~15 s for a full RAM dump). That's what would settle "is 1BE6C or 1BE80 live" (watch 598A/598C and 781C/7823 while driving). It isn't an advertised feature, so ask whether VIP builds include it. Our logger deliberately blocks 0x27/0x23.
+- **Live PCM RAM reads:** the CR-Z dumping thread mentions an HTS **debug** build that reads ECM RAM after security unlock (2 × 4-byte addresses, ~15 s for a full RAM dump). That would confirm the EV table switch (watch 598A/598C and 781C/7823 while driving). It isn't an advertised feature, so ask whether VIP builds include it. Our logger deliberately blocks 0x27/0x23.
 
 ## 7. Workflow with HTS (bench first, as in the reflash plan)
 
