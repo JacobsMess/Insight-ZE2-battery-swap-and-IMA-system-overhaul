@@ -117,7 +117,7 @@ The stock EV mode and decel fuel cut are **the same state machine**: master perm
 | `6D54–6D59` | MCM status flags, decoded from `0x141` B6. A replacement MCM sets these itself |
 
 Other points:
-- **The real constraint is the CVT, not the PCM.** The CVT clamps the belt on max(\|`0x141` actual\|, \|`0x115` request\|) + 8.1 % ([cvt-torque-path.md](cvt-torque-path.md)).
+- **The real constraint is the CVT, not the PCM.** The CVT clamps the belt on max(\|`0x141` actual\|, \|`0x115` request\|) + 1–8 % ([cvt-torque-path.md](cvt-torque-path.md)).
   - With the slider, the PCM's `0x115` is negative (regen) and the motor's actual torque is positive. The CVT takes the larger magnitude, so it's covered **as long as `0x141` reports the real torque**.
   - **Never rewrite `0x141` B4B5.**
   - **Don't forward the substituted `0x115` to the PCM/CVT side.**
