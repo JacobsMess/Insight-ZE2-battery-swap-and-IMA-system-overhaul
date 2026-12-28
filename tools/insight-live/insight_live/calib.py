@@ -128,7 +128,7 @@ CATALOG = [
           labels=("limit", "clear below", "decrement while not idling", "increment per tick")),
     Entry("EV cruise", "Pedal-pressed threshold, 16F78", "words", 0x16F78, count=1, labels=("pedal word 4668 >=",)),
     Entry("EV cruise", "0x179 discharge permit, 1BCAE", "words", 0x1BCAE, z="W", count=2,
-          labels=("enter above", "stay above"), note="The MCM's 0x179 B2B3 allowance must exceed this."),
+          labels=("enter above", "stay above"), note="Not an EV permit: only used for a zero-torque request near standstill with the pedal released."),
     # Assist and regen limits (pcm-maps.md section 5)
     Entry("Assist / regen limits", "Assist power cap vs motor rpm, 18250", "1d", 0x18250, x="rpm", z="W",
           note="Turned into torque by P/n, capped at 100 Nm."),
