@@ -38,7 +38,7 @@ Confidence: **[V]** checked in firmware, logs or a bench test. **[I]** inferred 
 |---|---|---|
 | Pack | Captur 1.2 kWh, 68S, about 200–285 V, about 250 V nominal (240 V at 23.5 % charge) | Its original wiring. Half the current of 34S2P for the same power |
 | Inverter | Gen3 Toyota Yaris, EVBMW small board, MG2 stage | Boost stage bypassed: the pack feeds the DC bus directly |
-| 12 V supply | Yaris DC-DC with the eight-resistor change | Simpler than running the boost stage as a step-down |
+| 12 V supply | Yaris DC-DC with the eight-resistor change. **Decided 28 December 2026** | Simpler than running the boost stage as a step-down |
 | Motor | Stock Honda IMA motor, 100 Nm limit | Stock torque limit. The motor's real margin is unknown |
 | PCM | Stock calibration first | A reflash is only useful once the hardware works at stock limits |
 | VCU | STM32G474, three CAN buses, no high voltage on the board | Three built-in CAN controllers. Reuses the repo's existing STM32 design and Captur code |
@@ -279,7 +279,7 @@ Loss of the command must take torque to zero inside the inverter, whatever the V
 |---|---|
 | Rating | 10 kW, 78 Nm published; stock controller allows 100 Nm [V] |
 | Current at 100 Nm | about 180 A RMS per phase [I] |
-| Pole pairs | 6 [I, strong] |
+| Pole pairs | motor 6 [I, strong]; resolver 3 [I] |
 | Ld / Lq | 0.326 / 0.464 mH [I] |
 | Magnet flux | 37–45 mWb peak per phase [I: 45.7–55 mWb in Honda's units] |
 | Resistance | about 28 milliohm per phase, including AC loss [I] |
@@ -293,6 +293,8 @@ Loss of the command must take torque to zero inside the inverter, whatever the V
 2. Run the resolver as twisted, screened pairs, with the screen grounded at the inverter end only.
 3. Add a temperature sensor as close to the stator as access allows. Without one, limit bursts by calculated heating: start at
    10 seconds above 10 kW, then 60 seconds below it.
+
+**OpenInverter starting values** are in [oi-motor-parameters.md](oi-motor-parameters.md), with how to find the resolver offset.
 
 **Values to check in the car against the model:** phase to phase inductance (0.65–0.93 mH expected), resistance (56 milliohm at most),
 generated voltage, and the resolver offset and direction.
@@ -433,7 +435,7 @@ All three buses run at 500 kbit/s.
 
 ### 12.1 IMA-CAN: messages the VCU sends
 
-The template below was rebuilt from decoded values and compared with the 1 December log: **all 317,701 MCM frames matched exactly** [V].
+The template below was rebuilt from decoded values and compared with the 1 December log: **the checksum is valid in all 317,496 MCM frames** [V, recounted].
 
 - **Last byte:** bits 7:6 = 0, bits 5:4 = counter 0–3 (adds 1 every frame of that ID), bits 3:0 = checksum.
 - **Checksum:** add every hex digit of the data (checksum digit as 0) and of the ID, add 8, negate, keep the low 4 bits.
@@ -451,7 +453,7 @@ Bytes are numbered from 0. Multi-byte values are big-endian.
 | `0x111` | 7 | 10 ms | B0–1 motor rpm; B2–3 bus voltage × 0.01 V (scaled, section 9); B4 = 01; B5 = 88 running, 84 engine stopped |
 | `0x141` | 8 | 10 ms | B0–1 maximum torque; B2–3 minimum torque; B4–5 actual torque, all signed × 0.02 Nm; B6 = 01 |
 | `0x169` | 8 | 10 ms | B0–1 battery power, W, positive = discharge; B2–3 charge target (negative); B4–5 discharge target; B6 = 04 |
-| `0x179` | 8 | 10 ms | B0–1 charge limit, W, negative; B2–3 discharge limit, W; B4 = 40; B5 = 03; B6 = 07 |
+| `0x179` | 8 | 10 ms | B0–1 charge limit, W, negative; B2–3 discharge limit, W; B4 = 40; B5 = 03; B6 = 07 (0F in 19 % of logged frames, meaning unknown [?]; send 07) |
 | `0x231` | 7 | 40 ms | B0 = 30; B1 = 00; B2–3 SOC × 0.01 %; B4–5 accessory (DC-DC) power, W |
 | `0x261` | 5 | 40 ms | 13 88 EC 78 (±100 Nm) |
 | `0x307` | 5 | 100 ms | B0 = 32; B1 = 80 + battery temperature + 40; B2–3 same SOC as `0x231` |
