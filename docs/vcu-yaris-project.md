@@ -44,8 +44,8 @@ Confidence: **[V]** checked in firmware, logs or a bench test. **[I]** inferred 
 | VCU | STM32G474, three CAN buses, no high voltage on the board | Three built-in CAN controllers. Reuses the repo's existing STM32 design and Captur code |
 
 **Power.** The BMS reported a 20.4–23.1 kW discharge limit on the bench. **That isn't the pack's full rating:** it was read at only 23.5 %
-charge and 15–18 °C, and it rose with temperature, from 20.4 kW at 15 °C to 23.1 kW at 17 °C [V]. It should be higher when warm and around half
-charged [I]. Regen read a constant 35 kW. In the Captur the pack works with a 36 kW motor and an 18 kW starter-generator (Renault's figures). That
+charge and 15–18 °C, and it rose with temperature, from 20.4 kW at 15 °C to 23.1 kW at 17 °C [V]. It also depends on charge: at 3.8 % and 14 °C it read only 3.4 kW [V]. It should be higher when
+warm and around half charged [I]. Regen read 35 kW at both 3.8 % and 23.5 %, so it may be a fixed ceiling rather than a live limit [?]. In the Captur the pack works with a 36 kW motor and an 18 kW starter-generator (Renault's figures). That
 fits a stronger pack but doesn't prove 36 kW from the battery, because the engine can feed the motor through the starter-generator.
 
 So the design target is **about 25 kW at the crankshaft in short bursts**, needing about 30 kW from the battery. The VCU always follows the
@@ -150,11 +150,11 @@ lightly brakes the engine, until the revs drop. Estimated size, using the two en
 | Loaded pack | 4,000 rpm | 5,000 rpm | 6,000 rpm |
 |---|---|---|---|
 | 125 V | 6–10 kW, up to 23 Nm of drag | 8–11 kW | 9–12 kW |
-| 210 V | none | 0–7 kW | 6–14 kW, up to 22 Nm of drag |
-| 240 V | none | none | 0–11 kW, up to 18 Nm of drag |
+| 210 V | none | 0–8 kW | 6–17 kW, up to 28 Nm of drag |
+| 240 V | none | none | 0–13 kW, up to 22 Nm of drag |
 | 280 V | none | none | none |
 
-That's within the pack's 35 kW regen limit when it's warm and not full. **So a 250 V pack is a good match for this motor**, and better than
+That's within the 35 kW regen limit the BMS reports, when the pack is warm and not full. That limit hasn't been read near full charge [?]. **So a 250 V pack is a good match for this motor**, and better than
 125 V. The effect needs a fault plan, but it isn't a reason to avoid 250 V.
 
 Required design measures:
@@ -163,7 +163,8 @@ Required design measures:
    another reason to change its resistors. An unmodified one shuts down at about 240 V.
 2. **Above 4,000 rpm, a fault response means "controlled zero torque", not "gates off"**, as long as the inverter itself is healthy.
 3. **If the inverter itself fails at speed, keep the contactors closed** unless there is an HV safety fault or the pack can't accept charge.
-   The pack then holds the voltage down. Opening them lets the bus rise to about 310 V, which measure 1 makes survivable. Find out whether the inverter firmware can short the three phases deliberately [?], which is the usual cure.
+   The pack then holds the voltage down. Opening them lets the bus rise to about 310 V, which measure 1 makes survivable. Shorting the three phases is the usual cure, but
+   stock stm32-sine has no such function: overcurrent, overvoltage and stop all turn every gate off [V in source]. It would have to be added.
 4. Warn the driver to keep engine speed under 3,500 rpm after any inverter fault.
 
 A similar G1 Insight motor has been run at up to 250 V by others. That's second-hand. The winding insulation should
@@ -247,9 +248,11 @@ insulation test still comes first.
 ### 5.2 Torque command
 
 - The standard `0x3F` control message carries a throttle value, direction bits, a counter and a CRC. It does not carry signed torque.
-- Newer firmware has a bidirectional throttle mode, where one value sets both torque and direction [I]. Test that it moves smoothly
-  through zero.
-- **If it isn't smooth, make a small firmware change:** a signed current command with counter, CRC and a 50 ms timeout. That's
+- **The bidirectional throttle mode can't be used.** In current stm32-sine source, once the motor turns above 30 rpm a zero or opposite-sign
+  request gives the fixed `offthrotregen` value, not the torque asked for [V in source, not run]. The engine keeps this motor turning, so
+  regen could not be controlled. The normal CAN throttle mode does scale regen, through the pot travel below `regentravel` or the `regenpreset` byte.
+- **The stock command timeout is fixed at 500 ms,** and five uncorrected bad frames lock it out until the inverter restarts [V in source]. That
+  misses R4 if the VCU itself fails. **So a small firmware change is needed:** a signed current command with counter, CRC and a 50 ms timeout. That's
   cleaner, because the CVT depends on accurate torque.
 - Loss of the command must take torque to zero inside the inverter, whatever the VCU is doing.
 
@@ -399,7 +402,8 @@ All three buses run at 500 kbit/s.
 
 ### 12.1 IMA-CAN: messages the VCU sends
 
-The template below was rebuilt from decoded values and compared with the 1 December log: **all 317,701 MCM frames matched exactly** [V].
+The template below was rebuilt from decoded values and compared with the 1 December log: **all 317,496 MCM frames in the raw file have a valid checksum and counter** [V, recounted; an earlier
+version said 317,701]. The fixed bytes below also hold in every frame, except `0x179` B6 (see the table).
 
 - **Last byte:** bits 7:6 = 0, bits 5:4 = counter 0–3 (adds 1 every frame of that ID), bits 3:0 = checksum.
 - **Checksum:** add every hex digit of the data (checksum digit as 0) and of the ID, add 8, negate, keep the low 4 bits.
@@ -417,7 +421,7 @@ Bytes are numbered from 0. Multi-byte values are big-endian.
 | `0x111` | 7 | 10 ms | B0–1 motor rpm; B2–3 bus voltage × 0.01 V (scaled, section 9); B4 = 01; B5 = 88 running, 84 engine stopped |
 | `0x141` | 8 | 10 ms | B0–1 maximum torque; B2–3 minimum torque; B4–5 actual torque, all signed × 0.02 Nm; B6 = 01 |
 | `0x169` | 8 | 10 ms | B0–1 battery power, W, positive = discharge; B2–3 charge target (negative); B4–5 discharge target; B6 = 04 |
-| `0x179` | 8 | 10 ms | B0–1 charge limit, W, negative; B2–3 discharge limit, W; B4 = 40; B5 = 03; B6 = 07 |
+| `0x179` | 8 | 10 ms | B0–1 charge limit, W, negative; B2–3 discharge limit, W; B4 = 40; B5 = 03; B6 = 07, or 0F in 19 % of frames (four spells of 25–35 s, meaning unknown [?]; send 07) |
 | `0x231` | 7 | 40 ms | B0 = 30; B1 = 00; B2–3 SOC × 0.01 %; B4–5 accessory (DC-DC) power, W |
 | `0x261` | 5 | 40 ms | 13 88 EC 78 (±100 Nm) |
 | `0x307` | 5 | 100 ms | B0 = 32; B1 = 80 + battery temperature + 40; B2–3 same SOC as `0x231` |
@@ -448,8 +452,8 @@ Reject any frame with a bad checksum, a repeated counter or the wrong length.
 | Read | `0x13A` | pedal position (candidate) |
 | Read | `0x1AA` | brake pressure (candidate) |
 | Send, after capture | `0x143` | 4 bytes, 10 ms, data 00 00 00 [V content] |
-| Send, after capture | `0x166` | 4 bytes, 10 ms, B0 = 10, B1–2 a battery value [?] |
-| Possibly send | `0x1CF` | hybrid gauge and battery bars; sender unknown [?] |
+| Send, after capture | `0x166` | 4 bytes, 10 ms, B0 = 10, B1–2 sustained discharge limit in W [V in J060 code] |
+| **Never send** | `0x1CF` | hybrid gauge and battery bars. The PCM sends it (mailbox set-up `0x3901C`) [V] |
 
 **One capture settles this:** with the MCM unplugged and the key on, any message that disappears came from the MCM.
 Diagnostics (`0x18DA03F1`, `0x18DA04F1`) can be added later; without them HDS shows the IMA as not responding.
@@ -672,7 +676,7 @@ T1 needs a 500 V insulation tester, which has to be borrowed or bought.
 |---|---|
 | What does the MCM send at key-on, and on F-CAN? | T3 |
 | Motor insulation, voltage per rpm, resolver pairing | T5 |
-| Can the inverter firmware short the three phases on a fault? | S3 |
+| Add a deliberate three-phase short to the inverter firmware? Stock stm32-sine has none: every trip turns all gates off [V in source] | S3 |
 | Pack bus bars: condition and repair | T4 |
 | Yaris phase-current rating | S3 |
 | Yaris DC-DC resistor values the same as the Prius? Output current? | T4 |
