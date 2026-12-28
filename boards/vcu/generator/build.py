@@ -1,0 +1,367 @@
+"""Build the VCU project from design.py.   Usage: /usr/bin/python3 build.py [check|sch|route|finish] ...
+
+check   pin functions, power pins, header, BOM codes (no KiCad board needed)
+sch     KiCad schematic, one sheet per block
+route   place the parts and run Freerouting (needs FREEROUTING_JAR)
+finish  import the routing, pour, DRC, netlist comparison, JLC files, pin-map table
+"""
+import csv, json, os, re, shutil, subprocess, sys, uuid
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import design  # noqa: E402  (puts the shared generator folder on the path)
+import make_lib, symlib  # noqa: E402
+from sexp import Str, dump, first, find  # noqa: E402
+
+OUT = design.ROOT / 'kicad'
+FAB = OUT / 'fab'
+PCB = OUT / 'vcu.kicad_pcb'
+SES = OUT / 'route.ses'
+W, H = 151.8, 150.0
+SHEETS = [('power', 'Power and wake'), ('safety', 'Contactor supply, watchdog latch and interlock'),
+          ('drivers', 'Coil, relay and 12 V outputs'), ('can', 'CAN transceivers'), ('inputs', 'Sensors and switches'),
+          ('mcu', 'Processor'), ('harness', 'MCM header')]
+POWER = {'VBU', 'VBU_F', 'V12', 'SAFE_F', 'SAFE_OUT', 'SAFE_RET', 'COIL12', 'INV12', 'BMS12', 'DCDC_EN', 'BUCK_SW', '+5V',
+         'MAINP_LS', 'PRE_LS', 'MAINN_LS', 'MAINP_S', 'PRE_S', 'MAINN_S', 'RLY1', 'RLY2', 'DRV12'}
+REGIONS = {'can': (84, 25, 112, 60), 'power': (114, 25, 142, 74), 'safety': (28, 25, 82, 60), 'mcu': (62, 87, 102, 101),
+           'inputs': (12, 64, 60, 100), 'drivers': (40, 102, 142, 141)}
+BUCK_AT = (103, 76)
+MCU_AT = (80, 74)
+LCSC = {   # parts the shared table lacks; numbers from boards/mcm-spoof/hw/jlc_parts.py or the LCSC page
+    ('0R47', 'R_2512_6332Metric'): 'C21097', ('1k', 'R_1206_3216Metric'): 'C4410',
+    ('2A PTC', 'Fuse_1812_4532Metric'): 'C960026', ('NCE6020AK', 'TO-252-2'): 'C108639',
+    ('SMBJ33A', 'D_SMB'): 'C19077586', ('74LVC1G17', 'SOT-353_SC-70-5'): 'C10425',
+    ('74LVC1G74', 'VSSOP-8_2.3x2mm_P0.5mm'): 'C70285', ('TPS3431-Q1', 'VSON-8-1EP_3x3mm_P0.65mm_EP1.65x2.4mm'): 'C2878091',
+}
+
+
+def check():
+    """Every rule that can be proved from the netlist alone."""
+    d, errs = design.build(), []
+    sym = symlib.get('MCU_ST_STM32G4:STM32G474RETx')
+    alts = {}
+    for u in find(sym, 'symbol'):
+        for p in find(u, 'pin'):
+            alts[str(first(p, 'name')[1]).split('-')[0]] = [str(a[1]) for a in find(p, 'alternate')]
+    for pin, (net, need, _) in design.STM32.items():
+        if need and not any(re.match(need, a) for a in alts[pin]):
+            errs.append(f'{pin} cannot be {need} for {net}: {alts[pin]}')
+    if len({v[0] for v in design.STM32.values()}) != len(design.STM32):
+        errs.append('one net on two processor pins')
+    for p in d.parts:
+        for q in symlib.pins(symlib.get(p['lib'], design.LIBS)):
+            if q['type'] == 'power_in' and not p['pins'].get(q['num']):
+                errs.append(f"{p['ref']} {p['value']} power pin {q['num']} {q['name']} open")
+    errs += [f'net {n} has one pin' for n, m in d.nets().items() if len(m) < 2]
+    # a bridged header pin must not close the interlock or the safety loop
+    xy = make_lib.header_pins()
+    for ret in ('SAFE_RET', 'ILK_RET'):
+        for a in (p for p, v in design.HEADER.items() if v[0] == ret):
+            for b, (x, y) in xy.items():
+                gap = ((x - xy[a][0]) ** 2 + (y - xy[a][1]) ** 2) ** .5
+                net = design.HEADER.get(b, ('',))[0]
+                if b != a and gap < 4.5 and net not in ('', 'GND'):
+                    errs.append(f'{ret} on {a} is {gap:.1f} mm from {net} on {b}')
+    bad = [(p['ref'], p['value']) for p in d.parts if p['lib'] == 'Device:D_Zener' and p['pins']['2'] not in ('GND', 'COIL_CL')]
+    errs += [f'TVS anode not on ground: {b}' for b in bad]
+    setup_bom()
+    import jlc_bom
+    for p in d.parts:
+        if jlc_bom.assembled(p) and (p['value'], p['fp'].split(':')[1]) not in jlc_bom.LCSC:
+            errs.append(f"no LCSC number for {p['value']} {p['fp']}")
+    print('check:', 'OK' if not errs else '\n  '.join(['FAILED'] + errs), f'({len(d.parts)} parts, {len(d.nets())} nets)')
+    return not errs
+
+
+def setup_bom():
+    import jlc_bom
+    jlc_bom.LCSC.update(LCSC)
+    jlc_bom.HAND_FIT_FP = ('PinHeader_1x', 'Honda_MCM_Header')
+
+
+def sch():
+    import gen_sch
+    gen_sch.SHEETS, design.COMPANY = SHEETS, 'Insight ZE2 VCU'
+    d = design.build()
+    OUT.mkdir(exist_ok=True)
+    make_lib.main()
+    shutil.copytree(make_lib.LIB, OUT / 'lib', dirs_exist_ok=True)
+    f = OUT / 'uuids.json'
+    ids = json.loads(f.read_text()) if f.exists() else {}
+    root = ids.setdefault('root', str(uuid.uuid4()))
+    sheets = ids.setdefault('sheets', {})
+    for s, _ in SHEETS:
+        sheets.setdefault(s, str(uuid.uuid4()))
+    syms = ids.setdefault('symbols', {})
+    items = []
+    eff = gen_sch.eff
+    for i, (s, title) in enumerate(SHEETS):
+        (OUT / f'{s}.kicad_sch').write_text(dump(gen_sch.build_sheet(d, s, 'vcu', root, sheets[s], syms)) + '\n')
+        x, y = 30 + (i % 3) * 90, 40 + (i // 3) * 60
+        items.append(['sheet', ['at', x, y], ['size', 70, 35], ['fields_autoplaced'],
+                      ['stroke', ['width', 0.1524], ['type', 'solid']], ['fill', ['color', 0, 0, 0, 0.0]], ['uuid', Str(sheets[s])],
+                      ['property', Str('Sheetname'), Str(title), ['at', x, y - 0.7, 0], eff(justify='left bottom')],
+                      ['property', Str('Sheetfile'), Str(f'{s}.kicad_sch'), ['at', x, y + 35.6, 0], eff(justify='left top')],
+                      ['instances', ['project', Str('vcu'), ['path', Str(f'/{root}'), ['page', Str(str(i + 2))]]]]])
+    doc = ['kicad_sch', ['version', '20230121'], ['generator', 'eeschema'], ['uuid', Str(root)], ['paper', Str('A3')],
+           ['title_block', ['title', Str('Honda Insight ZE2 VCU')], ['rev', Str(design.VERSION)], ['company', Str(design.COMPANY)],
+            ['comment', 1, Str('Generated by boards/vcu/generator. Untested design')]],
+           ['lib_symbols']] + items + [['sheet_instances', ['path', Str('/'), ['page', Str('1')]]]]
+    (OUT / 'vcu.kicad_sch').write_text(dump(doc) + '\n')
+    (OUT / 'sym-lib-table').write_text('(sym_lib_table\n  (lib (name "VCU")(type "KiCad")(uri "${KIPRJMOD}/lib/VCU.kicad_sym")(options "")(descr ""))\n)\n')
+    (OUT / 'fp-lib-table').write_text('(fp_lib_table\n  (lib (name "VCU")(type "KiCad")(uri "${KIPRJMOD}/lib/VCU.pretty")(options "")(descr ""))\n)\n')
+    f.write_text(json.dumps(ids))
+    return True
+
+
+# ------------------------------------------------------------------ board
+def shared():
+    import gen_pcb, maze2
+    for m in (gen_pcb, maze2):
+        m.W, m.H = W, H
+    wide = {'VBU', 'VBU_F', 'V12', 'SAFE_F', 'SAFE_OUT', 'SAFE_RET', 'COIL12'}
+    gen_pcb.POWER_NETS = POWER
+    gen_pcb.CLASSES = {'Supply': (wide, 800, 200, 'Via[0-3]_800:400_um'), 'Power': (POWER - wide, 500, 200, 'Via[0-3]_800:400_um')}
+    gen_pcb.TARGET_W = {n: 1.2 if n in wide else 0.8 for n in POWER}
+    return gen_pcb
+
+
+def outline():
+    """Board edge from the frozen measurements: the rectangle less its edge notches."""
+    cuts = {r['name']: [float(r[k]) for k in ('x', 'y', 'd_or_x1', 'y1')] for r in make_lib.features('cut')}
+    left = sorted((c for c in cuts.values() if c[0] == 0), key=lambda c: c[1])
+    right = sorted((c for c in cuts.values() if c[0] != 0), key=lambda c: c[1])
+    pts = []
+    for x0, y0, x1, y1 in right:
+        pts += [(W, y0), (x0, y0), (x0, y1), (W, y1)]
+    for x0, y0, x1, y1 in reversed(left):
+        pts += [(0, y1), (x1, y1), (x1, y0), (0, y0)]
+    pts = [(W, 0)] + pts + [(0, 0)]
+    inside = lambda p: not any(c[0] < p[0] < c[2] and c[1] < p[1] < c[3] for c in cuts.values())  # noqa: E731
+    out = []
+    for p in pts:                                     # drop corners a notch removes
+        corner = p in ((0, 0), (W, 0), (W, H), (0, H))
+        cut = any(c[0] <= p[0] <= c[2] and c[1] <= p[1] <= c[3] for c in cuts.values())
+        if (not corner or not cut) and inside(p) and (not out or out[-1] != p):
+            out.append(p)
+    return out
+
+
+def place():
+    import pcbnew
+    g, mm = shared(), pcbnew.FromMM
+    d = design.build()
+    ids = json.loads((OUT / 'uuids.json').read_text())
+    b = pcbnew.BOARD()
+    b.SetCopperLayerCount(4)
+    ds = b.GetDesignSettings()
+    ds.SetCopperLayerCount(4)
+    ds.m_TrackMinWidth, ds.m_ViasMinSize, ds.m_MinClearance = mm(0.2), mm(0.6), mm(0.2)
+    b.SetLayerType(pcbnew.In1_Cu, pcbnew.LT_POWER)
+    pts = outline()
+    for a, c in zip(pts, pts[1:] + pts[:1]):
+        s = pcbnew.PCB_SHAPE(b)
+        s.SetShape(pcbnew.SHAPE_T_SEGMENT)
+        s.SetStart(pcbnew.VECTOR2I(mm(a[0]), mm(a[1])))
+        s.SetEnd(pcbnew.VECTOR2I(mm(c[0]), mm(c[1])))
+        s.SetLayer(pcbnew.Edge_Cuts)
+        s.SetWidth(mm(0.1))
+        b.Add(s)
+    nets = {}
+    for n in sorted(d.nets()):
+        nets[n] = pcbnew.NETINFO_ITEM(b, n)
+        b.Add(nets[n])
+    fps = {}
+    for p in d.parts:
+        if p['lib'].startswith('power:'):
+            continue
+        f = g.load_fp(p['fp'], str(OUT))
+        f.SetReference(p['ref'])
+        f.SetValue(p['value'])
+        f.SetPath(pcbnew.KIID_PATH(f"/{ids['sheets'][p['sheet']]}/{ids['symbols'][p['ref']]}"))
+        sym = {q['num'] for q in symlib.pins(symlib.get(p['lib'], design.LIBS))}
+        pads = {q.GetNumber() for q in f.Pads() if q.GetNumber()}
+        assert set(k for k, v in p['pins'].items() if v) <= pads and pads <= sym, (p['ref'], pads ^ sym)
+        for q in f.Pads():
+            if p['pins'].get(q.GetNumber()):
+                q.SetNet(nets[p['pins'][q.GetNumber()]])
+        b.Add(f)
+        fps[p['ref']] = (f, p)
+    at = lambda f, x, y, r=0: (f.SetOrientationDegrees(r), f.SetPosition(pcbnew.VECTOR2I(mm(x), mm(y))))  # noqa: E731
+    done = set()
+    holes = iter(make_lib.features('hole'))
+    for r, (f, p) in fps.items():
+        if p['sheet'] == 'harness':
+            h = next(holes) if p['lib'].startswith('Mech') else {'x': 0, 'y': 0}
+            at(f, float(h['x']), float(h['y']))
+            done.add(r)
+    # buck converter: hot loop kept tight
+    ax, ay = BUCK_AT
+    small = cin = cout = 0
+    for r, (f, p) in fps.items():
+        v, n = p['value'], set(p['pins'].values())
+        if p['sheet'] != 'power':
+            continue
+        pos = {'TPS54360DDA': (11, 6), 'B360A': (11, 13)}.get(v) or ((24, 9) if p['lib'] == 'Device:L' else None) \
+            or ((11, .8) if 'BUCK_BOOT' in n else None)
+        rot = 0
+        if v == '4u7 50V':
+            pos, rot, cin = (1.5 + 3 * cin, 6), 90, cin + 1
+        elif v == '22u' and '+5V' in n and p['lib'] == 'Device:C':
+            pos, rot, cout = (33 + 3.6 * cout, 9), 90, cout + 1
+        elif not pos and n & {'BUCK_RT', 'BUCK_COMP', 'BUCK_CC', 'BUCK_FB'}:
+            pos, small = (1.5 + (small % 5) * 3, 18 + (small // 5) * 2.6), small + 1
+        if pos:
+            at(f, ax + pos[0], ay + pos[1], rot)
+            done.add(r)
+    # processor: one decoupling capacitor at each supply pin, crystal beside pins 5 and 6
+    mx, my = MCU_AT
+    vdd = iter([(-5.2, -9.4, 0), (9.6, -4.4, 90), (5.2, 9.4, 0), (-9.6, 5, 90)])      # pins 64, 48, 32, 16
+    vdda = iter([(1.9, 9.4, 0), (-1.4, 9.4, 0)])                                       # pins 28 and 29
+    for r, (f, p) in fps.items():
+        n, v = set(p['pins'].values()), p['value']
+        if p['sheet'] != 'mcu':
+            continue
+        pos = ((0, 0, 0) if v == 'STM32G474RBT3' else next(vdd) if v == '100n' and '+3V3' in n
+               else next(vdda) if v in ('1u', '100n') and 'VDDA' in n else (9.6, 1, 90) if v == '4u7'
+               else (-4.9, 9.4, 0) if '600R' in v else (-11.5, -1.5, 0) if v == '8MHz'
+               else (-11.5, -4.7, 0) if v == '12p' and 'HSE_IN' in n else (-11.5, 1.7, 0) if v == '12p' else None)
+        if pos:
+            at(f, mx + pos[0], my + pos[1], pos[2])
+            done.add(r)
+    over = []
+    colw = {'power': 28, 'can': 28, 'safety': 26, 'mcu': 40, 'inputs': 24, 'drivers': 25}
+    for region, (x0, y0, x1, y1) in REGIONS.items():
+        cx0 = cx = x0
+        cy, rowh, colmax = y0, 0, 0
+        for r, (f, p) in fps.items():
+            if p['sheet'] != region or r in done:
+                continue
+            w, h, _ = g.courtyard(f)
+            gap = 1.2 + (0.8 if w > 6 and h > 6 else 0)
+            if cx + w > cx0 + colw[region] and cx > cx0:
+                cx, cy, rowh = cx0, cy + rowh + gap, 0
+            if cy + h > y1 and cy > y0:
+                cx0 += colmax + gap
+                cx, cy, rowh, colmax = cx0, y0, 0, 0
+            f.SetPosition(pcbnew.VECTOR2I(0, 0))
+            bb = f.GetBoundingBox(False, False)
+            f.SetPosition(pcbnew.VECTOR2I(mm(cx) - bb.GetX(), mm(cy) - bb.GetY()))
+            cx += w + gap
+            rowh, colmax = max(rowh, h), max(colmax, cx - gap - cx0)
+        if cx0 + colmax > x1 + .01:
+            over.append((region, round(cx0 + colmax - x1, 1)))
+    print('region overflow:', over or 'none')
+    g.add_zone(b, nets, pcbnew.In1_Cu)
+    print('ground vias', g.fanout(b, nets))
+    # the autorouter boxes this processor pin in, so lay its track first
+    import maze2
+    b.BuildConnectivity()
+    assert maze2.connect(b, nets['V12_SNS'].GetNetCode(), nets['V12_SNS'], [], []), 'V12_SNS'
+    return b, nets, not over
+
+
+def route():
+    import pcbnew
+    g = shared()
+    b, _, ok = place()
+    b.Save(str(PCB))
+    if not ok or '--place-only' in sys.argv:
+        return ok
+    dsn = Path('/tmp/vcu.dsn')
+    SES.unlink(missing_ok=True)
+    pcbnew.ExportSpecctraDSN(b, str(dsn))
+    g.dsn_classes(str(dsn))
+    r = subprocess.run(['xvfb-run', '-a', 'java', '-jar', g.FREEROUTING_JAR, '-de', str(dsn), '-do', str(SES),
+                        '-mp', os.environ.get('MP', '20'), '-oit', '2'], capture_output=True, text=True, timeout=3000)
+    print('\n'.join([x for x in (r.stdout + r.stderr).splitlines() if 'INFO' in x][-3:]))
+    return SES.exists()
+
+
+def write_rules():
+    g = shared()
+    g.write_project_rules(str(OUT), 'vcu')
+    old = OUT / 'mcm_replacement_vcu.kicad_pro'
+    data = json.loads(old.read_text())
+    data['meta']['filename'] = 'vcu.kicad_pro'
+    (OUT / 'vcu.kicad_pro').write_text(json.dumps(data, indent=2) + '\n')
+    old.unlink()
+
+
+def finish():
+    import pcbnew, maze2, jlc_bom, jlc_gerbers
+    g = shared()
+    b, _, _ = place()
+    write_rules()
+    print('imported', g.import_ses(b, str(SES), None), 'duplicates', g.dedupe(b), 'dangling', g.drop_dangling(b))
+    pads = {q.GetNumber(): q for q in b.FindFootprintByReference('J1').Pads()}
+    for layer in (pcbnew.F_Cu, pcbnew.B_Cu):          # the two coil-supply pins sit side by side: strap them
+        t = pcbnew.PCB_TRACK(b)
+        t.SetStart(pads['B14'].GetPosition())
+        t.SetEnd(pads['B15'].GetPosition())
+        t.SetWidth(pcbnew.FromMM(1.2))
+        t.SetLayer(layer)
+        t.SetNet(pads['B14'].GetNet())
+        b.Add(t)
+    b.BuildConnectivity()
+    b, done, failed = maze2.finish(b, keep=POWER, scratch='/tmp/vcu_ripup.kicad_pcb')
+    nets = {n.GetNetname(): n for n in b.GetNetsByNetcode().values()}
+    print('finishing router:', sorted(set(done)), 'failed:', failed, 'duplicates', g.dedupe(b), 'widened', g.widen_power(b))
+    for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
+        g.add_zone(b, nets, layer, prio=1)
+    t = pcbnew.PCB_TEXT(b)
+    t.SetText(f'{design.NAME} v{design.VERSION}\nUNTESTED - 12 V ONLY')
+    t.SetLayer(pcbnew.F_SilkS)
+    t.SetTextSize(pcbnew.VECTOR2I(pcbnew.FromMM(2.2), pcbnew.FromMM(2.2)))
+    t.SetTextThickness(pcbnew.FromMM(0.4))
+    t.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(27), pcbnew.FromMM(118)))
+    b.Add(t)
+    b.Save(str(PCB))
+    b = pcbnew.LoadBoard(str(PCB))
+    b.BuildConnectivity()
+    pcbnew.ZONE_FILLER(b).Fill(b.Zones())
+    b.Save(str(PCB))
+    write_rules()
+    b = pcbnew.LoadBoard(str(PCB))
+    b.BuildConnectivity()
+    ds = b.GetDesignSettings()
+    ds.m_NetSettings.m_DefaultNetClass.SetClearance(pcbnew.FromMM(0.15))
+    ds.m_MinClearance = ds.m_TrackMinWidth = pcbnew.FromMM(0.15)
+    pcbnew.WriteDRCReport(b, str(OUT / 'drc_report.txt'), pcbnew.EDA_UNITS_MILLIMETRES, True)
+    unrouted = b.GetConnectivity().GetUnconnectedCount(False)
+    FAB.mkdir(exist_ok=True)
+    os.replace(jlc_gerbers.export(str(PCB), str(FAB), 'vcu'), FAB / 'vcu_gerbers.zip')
+    setup_bom()
+    print('BOM lines, placements:', jlc_bom.export('vcu', str(PCB), str(FAB)))
+    subprocess.run(['kicad-cli', 'sch', 'export', 'pdf', '-o', str(FAB / 'vcu_schematic.pdf'), str(OUT / 'vcu.kicad_sch')], check=True, capture_output=True)
+    subprocess.run(['kicad-cli', 'sch', 'export', 'netlist', '-o', '/tmp/vcu.net', str(OUT / 'vcu.kicad_sch')], check=True, capture_output=True)
+    # run the shared netlist comparison against this folder's design module
+    nl = subprocess.run([sys.executable, '-c', f'import sys, runpy; sys.path[:0] = [{str(Path(__file__).resolve().parent)!r}, '
+                         f'{str(design.SHARED)!r}]; sys.argv = ["x", "vcu", "/tmp/vcu.net"]; '
+                         f'runpy.run_path({str(design.SHARED / "check_netlist.py")!r})'], capture_output=True, text=True)
+    print(nl.stdout, nl.stderr[-500:])
+    same = 'mismatched nets: none | extra kicad nets: none' in nl.stdout and 'missing components: none' in nl.stdout
+    pinmap()
+    drc = re.findall(r'^\[(\w+)\]', (OUT / 'drc_report.txt').read_text(), re.M)
+    drc = {k: drc.count(k) for k in sorted(set(drc)) if k != 'lib_footprint_issues'}
+    print('unrouted', unrouted, 'netlist', 'OK' if same else 'DIFFERS', 'DRC', drc)
+    return unrouted == 0 and same and not set(drc) - {'silk_overlap', 'silk_over_copper', 'starved_thermal'}  # ground pads also join the inner plane
+
+
+def pinmap():
+    xy = make_lib.header_pins()
+    with open(design.ROOT / 'VCU_pin_map.csv', 'w', newline='') as f:
+        w = csv.writer(f)
+        w.writerow(['where', 'pin', 'net', 'function', 'x_mm', 'y_mm'])
+        for p, (net, _, text) in design.STM32.items():
+            w.writerow(['STM32G474RBT3', p, net, text, '', ''])
+        for p, (x, y) in xy.items():
+            net, text = design.HEADER.get(p, ('', 'not connected'))
+            w.writerow(['header', p, net, text, x, y])
+
+
+if __name__ == '__main__':
+    steps = [a for a in sys.argv[1:] if not a.startswith('--')] or ['check']
+    for s in steps:
+        if not {'check': check, 'sch': sch, 'route': route, 'finish': finish}[s]():
+            sys.exit(f'{s} failed')

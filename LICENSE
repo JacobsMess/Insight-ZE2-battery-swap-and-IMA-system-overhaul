@@ -8,6 +8,7 @@ Hardware, option B (boards/mcm-replacement/, including the generator that produc
   github.com/jsphuebner/inverter-hardware, licensed CC BY-SA 4.0; option B is a derivative of it, hence the
   same licence. The project-local Espressif symbol and footprint in boards/mcm-replacement/*/lib/ come from
   github.com/espressif/kicad-libraries (CC-BY-SA 4.0 with the KiCad library exception).
+VCU board (boards/vcu/): CC BY-SA 4.0 too, because it reuses option B's generator and supply circuit.
 Software (boards/mcm-spoof/tests/, boards/mcm-spoof/docs/schematic.py and the render scripts):
   MIT, see LICENSES/MIT.txt
 Inverter firmware patch (firmware/inverter/), a modification of OpenInverter stm32-sine, (c) Johannes Huebner and

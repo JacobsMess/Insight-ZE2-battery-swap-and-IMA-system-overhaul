@@ -130,8 +130,8 @@ def build_sheet(d, sheet, proj, root_uuid, sheet_uuid, uuids):
     paper = 'A2' if height < 400 else ('A1' if height < 570 else 'A0')
     title = dict(SHEETS)[sheet]
     doc = ['kicad_sch', ['version', '20230121'], ['generator', 'eeschema'], ['uuid', U()], ['paper', Str(paper)],
-           ['title_block', ['title', Str(title)], ['company', Str('ZE2 MCM replacement')],
-            ['comment', 1, Str(f'Variant: {d.variant}. Generated from tools/design.py')]],
+           ['title_block', ['title', Str(title)], ['company', Str(getattr(design, 'COMPANY', 'ZE2 MCM replacement'))],
+            ['comment', 1, Str(f'Variant: {d.variant}. Generated from generator/design.py')]],
            ['lib_symbols'] + list(libs.values())] + items
     return doc
 
