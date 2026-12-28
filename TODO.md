@@ -26,6 +26,9 @@ Design and test gates: [`docs/vcu-yaris-project.md`](docs/vcu-yaris-project.md).
 - [ ] (new) VCU board: `vcu` build in `boards/mcm-replacement/generator/design.py`, pin check in CubeMX.
 - [ ] (new) VCU firmware and PC tests; port the Captur and contactor code from `boards/mcm-spoof/firmware`.
 - [ ] (new) Desk test on 12 V: VCU, BMS and inverter board.
+- [ ] (new) Check the brake pedal and hydraulics before any driving test (T7 onwards).
+- [ ] (new) Turn auto-stop off in the PCM before T8b, after the bench-PCM flash procedure has passed.
+- [ ] (new) Trace what CVT inhibit reason 54 does, before T3.
 
 ## 0. MCM replacement board (option B, `boards/mcm-replacement`): on hold, reference only
 

@@ -50,16 +50,16 @@ say for how long, at what charge or at what temperature, so treat it as a short-
 | Limit | Power from the pack |
 |---|---|
 | BMS limit read on the bench, 23.5 % charge, 15–18 °C | 20.4–23.1 kW [V], rising with temperature |
-| Needed for 25 kW at the crankshaft | about 30 kW: 114 A from a full pack, 141 A from one resting at 240 V [I] |
+| Needed for 24 kW at the crankshaft | about 30 kW, about 119 A from 4.05 V per cell (275 V resting) [I] |
 | VE-J module rating scaled to 68 cells | about 43 kW [I] |
 | Pack fuse, 225 A, allowing for voltage sag | about 44–52 kW. It protects the wiring; it isn't a cell rating |
 
-So the design target stays at **about 25 kW at the crankshaft in short bursts, near full charge**. From 240 V resting, 141 A pulls the pack
-down to about 213 V. The table below then allows about 23 kW, and OpenInverter's own field weakening gives about 20 kW [I]. The motor and the
-inverter's 200 A RMS limit are reached before the cells' estimated rating. The VCU always follows the live BMS limit. The BMS also reported only 3.4 kW when the pack was
+So the design target is **up to about 24 kW at the crankshaft near full charge, and about 15 kW at 240 V resting, in short bursts** [I].
+Full charge here means the 4.05 V per cell limit in section 4. Below about 256 V resting (3.76 V per cell), 30 kW pulls the cells under 3.40 V and
+the fade in section 13.3 cuts the power. The VCU always follows the live BMS limit. The BMS also reported only 3.4 kW when the pack was
 nearly empty, so expect power to fall away sharply at low charge.
 
-At about 0.19 ohm [V, BMS value], 130 A pulls the pack down by about 25 V and makes about 3.2 kW of heat inside it. 25 kW is for bursts only.
+At about 0.19 ohm [V, BMS value], 130 A pulls the pack down by about 25 V and makes about 3.2 kW of heat inside it. Full power is for bursts only.
 
 **What the motor could do** (model from Honda's firmware, 200 A RMS, not measured):
 
@@ -78,7 +78,7 @@ Continuous power is only a weak estimate of 6–7 kW, so everything above that i
 | S2 | 50 Nm | 5 kW | stock |
 | S3 | 100 Nm | 10 kW | stock |
 | S4 | 100 Nm | about 12 kW | version A: 14 kW battery cap, assist table raised |
-| S5 | 100 Nm | up to about 25 kW near full charge, within the live BMS limit | version B: spare efficiency-map rows, needs measured data |
+| S5 | 100 Nm | up to about 24 kW near full charge, about 15 kW at 240 V resting, within the live BMS limit | version B: spare efficiency-map rows, needs measured data |
 
 The CVT limits engine and motor together to about 175 Nm (`0x13D` B5B6 = 8750) [V, unit I]. The PCM applies this, provided the
 VCU only delivers torque the PCM asked for.
@@ -118,6 +118,9 @@ between two modules.
 
 > This is a lethal DC system of up to about 285 V. Isolate, lock off, wait, and prove dead before touching anything. Use insulated
 > gloves rated for the voltage and don't work alone.
+>
+> **The bus is live whenever the engine turns, even with the contactors open.** The motor feeds it through the inverter's diodes: about 33–39 V at
+> 800 rpm and 258–308 V at 6,300 rpm [I]. An emergency stop doesn't make it safe. Stop the engine and prevent a restart, then wait and prove dead.
 
 ### 3.1 Modifications
 
@@ -125,7 +128,7 @@ between two modules.
 2. **Fit the Captur pack** in its original 68S arrangement with its own service plug and interlocks.
 3. **Add a main- contactor.** The Captur pack switches the positive side only; its negative is hard-wired [V]. A second contactor
    gives a full disconnect and a backup if main+ welds.
-4. **Add a DC fuse** next to the pack, rated for at least 450 V DC. 30 kW is about 114 A from a full pack and 141 A from one resting at 240 V, so expect a
+4. **Add a DC fuse** next to the pack, rated for at least 450 V DC. 30 kW is about 119–130 A while the cell limits allow it, so expect a
    175 A class fuse. The pack's own fuse is 225 A, 500 V (reported by the owner). Size the new one to protect the cable too.
 5. **No extra HV sensor is needed.** Battery-side voltage and current come from the Captur BMS, and inverter-side voltage from the
    inverter board, all over CAN (section 4.1). If the BMS current fails its test, add an isolated CAN current sensor then.
@@ -353,12 +356,12 @@ generated voltage, and the resolver offset and direction.
 
 ## 9. PCM calibration
 
-Use stock calibration through S3. Every change needs the PCM's exact version, a stock backup and the procedure in
+Use stock calibration through S3, except that auto-stop must be off for test T8b. Every change needs the PCM's exact version, a stock backup and the procedure in
 [pcm-reflash-plan.md](pcm-reflash-plan.md).
 
 | Change | When | What |
 |---|---|---|
-| Auto-stop off | before EV mode is enabled | tables 189B8 and 189C4 set above 100 % (existing editor preset) |
+| Auto-stop off | before T8b, and before EV mode is enabled | tables 189B8 and 189C4 set above 100 % (existing editor preset) |
 | Stage 1 EV budget | after S3 | existing patch, both EV tables |
 | Version A | S4 | battery cap 18338 to 14000 W; assist power table 1822C raised, 100 Nm cap unchanged |
 | Version B | S5 | spare rows of 17E98/17EAC/17EC0, for example at 20 and 28 kW battery power, using **measured** efficiency |
@@ -479,7 +482,7 @@ Bytes are numbered from 0. Multi-byte values are big-endian.
 
 | ID | Use | Timeout |
 |---|---|---|
-| `0x115` | B0 mode: 21 start, 22 idle, 23 auto-stop, 40 drive; B1–2 torque request × 0.02 Nm | 50 ms: zero torque |
+| `0x115` | B0 mode: 21 start, 22 idle, 23 auto-stop, 40 drive; B1–2 torque request × 0.02 Nm | 40 ms: zero torque, so the 10 ms loop still meets R4 |
 | `0x17D` | engine rpm, fuel cut (B2 bit 0) | 100 ms |
 | `0x13D` | gear, CVT torque ceiling (B5–6) | 100 ms: stage limit falls to 20 Nm |
 | `0x173` | all-cylinder idle (B1 bit 7), 0.1–0.35 s warning before fuel returns | information |
@@ -520,12 +523,14 @@ Diagnostics (`0x18DA03F1`, `0x18DA04F1`) can be added later; without them HDS sh
 | VCU / inverter | `0x601` / `0x581` | key-on | parameter check |
 
 - `0x03F`, `0x190`, `0x19A`, `0x581` and `0x601` don't appear in any of the Captur captures, so there's no clash [V].
-- Captur CRC-8: polynomial 0x1D, start 0xC4, over the seven other bytes [V].
+- Captur CRC-8: polynomial 0x1D, start 0xC4, over the seven other bytes. Proven on this pack for `0x0F5` only [V]. The other car-frame checksums
+  match Renault Zoe logs [I].
 - Bus load is light. Fit exactly two 120 ohm terminators, at the two ends.
 
 **BMS read order:** a repeating group of four slots: 9007, 9009 (highest and lowest cell), 900D (current), then one of 9005 (pack
 voltage), 9006 (cell sum), 9013, 9014 (temperatures), 9001 (SOC), 901A (interlock), 900F, 900E (limits), 9003 (health). Cells and
 current are refreshed every 80 ms and each slower value every 720 ms. During precharge, use only 9005, 9007, 9009 and 900D.
+After it, hold zero torque until every slower value has been read again: temperatures can be about 4 s old at READY.
 
 ---
 
@@ -560,26 +565,29 @@ IMA-CAN messages run in **every** state from WAKE onwards, with zero torque and 
 
 1. DC-DC off, inverter powered but disabled, zero current.
    "Bus" below means the inverter board's voltage, "pack" means BMS 9005. Both must be fresh, and 9005 must agree with 9006 within 2 %.
-2. Bus below 20 V. If not, a contactor may be welded: stop.
-3. Close main-. The bus must stay dead. This proves main+ isn't welded.
+2. Bus below **20 V + 0.055 V per rpm**, using engine rpm from `0x17D`. If not, a contactor may be welded: stop. At 800 rpm the limit is 64 V,
+   against 33–39 V made by the motor [I, confirm in T2]. Above 2,500 rpm, or without a fresh `0x17D`, wait instead.
+3. Close main-. The bus must stay below the same limit. This proves main+ isn't welded.
 4. Close precharge. The bus must reach 95 % of pack voltage within 3 s and rise along the expected curve.
 5. Close main+, wait 100 ms, open precharge.
 6. The bus must hold within 2 % of the pack for 300 ms.
 7. Enable the DC-DC. Allow the inverter to run once 12 V has risen.
 
 Opening is the reverse: torque to zero, inverter off, DC-DC off, wait for inverter current near zero (500 ms maximum), open main+, check the bus
-falls, open main-.
+falls, open main-. "Falls" and "bus discharged" mean below the limit in step 2, so with the engine turning the bus stays live.
+After key-off, `0x17D` stops with the PCM: once it has been silent for 5 s, use 0 rpm [starting value].
 
 ### 13.3 Torque limits, every 10 ms
 
 ```
-P_dis   = min(BMS 900F, cell-voltage limit, temperature limit, fuse limit, stage limit) − DC-DC power
-P_chg   = min(BMS 900E, cell-voltage limit, temperature limit, 10.7 kW, stage limit)
+P_dis   = min(BMS 900F, cell-voltage limit, temperature limit, fuse limit) − DC-DC power
+P_chg   = min(BMS 900E, cell-voltage limit, temperature limit, 10.7 kW)
 w       = max(rpm, 500) × 0.10472
-T_max   =  min(stage torque, P_dis × efficiency / w, motor heat limit, inverter heat limit)
-T_min   = −min(stage torque, P_chg / (efficiency × w), motor heat limit, inverter heat limit)
+T_max   =  min(stage torque, stage power / w, P_dis × efficiency / w, motor heat limit, inverter heat limit)
+T_min   = −min(stage torque, stage power / w, P_chg / (efficiency × w), motor heat limit, inverter heat limit)
 ```
 
+- Stage power is **motor shaft power** (section 1), so the DC-DC load doesn't use it up.
 - Start with efficiency 0.80, then use measured values.
 - Limits fall immediately and rise at no more than 50 Nm/s.
 - **Discharge** fades from full at 3.40 V per cell to zero at 3.10 V. **Regen** fades from full at 3.95 V to zero at 4.05 V.
@@ -624,7 +632,8 @@ The PCM bases most decisions on this number.
 | 70–80 % | larger EV power allowance above 50 km/h (3 to 7 kW) |
 | 75–80 % | regen fades to zero |
 
-**Commissioning mode: report a fixed 36 %.** This prevents auto-stop and EV mode, and removes assist above 30 km/h.
+**Commissioning mode: report a fixed 36 %.** This prevents auto-stop and EV mode, and removes assist above 30 km/h. The PCM gives none there below 40 %, and full
+assist needs 45 % [V], so S3 can't be fully tested in this mode. That's why T8 is split in section 15.
 
 **Normal mode**, once auto-stop is off or proven:
 
@@ -652,7 +661,7 @@ the true value before moving off.
 | Warning | one missed BMS reply, coolant warm | log |
 | Derate | cell near limit, inverter or motor hot | limits ramp down |
 | Limp | torque mismatch, `0x13D` lost | 20 Nm limit |
-| Zero torque | `0x115` or inverter lost for 50 ms, no cell data for 500 ms, slip | controlled zero torque now, contactors stay closed |
+| Zero torque | `0x115` lost for 40 ms, inverter lost for 50 ms, no cell data for 500 ms, slip | controlled zero torque now, contactors stay closed |
 | Open contactors | cell past hard limit, over-temperature, BMS silent for 1 s, interlock, insulation fault | zero torque, then open. Latched until key-off |
 | Inverter failed or tripped at speed | gates off above 4,000 rpm | zero limits on IMA-CAN, warn the driver, keep the contactors closed and watch cell voltage and current. Open them only if a cell reaches the 4.20 V hard limit, the pack reaches 60 °C, 900E reads 0 while charging above 5 A for 1 s, or there is an HV safety fault. Otherwise this row overrides "BMS silent" until the engine (`0x17D`) is below 4,000 rpm |
 | Hardware | crash switch, emergency stop, watchdog | contactors drop at once; the bus can rise to about 310 V |
@@ -701,12 +710,16 @@ Each test must pass before the next. Tests T0–T2 can be done with the stock sy
 | **T5** | Phases connected, in Park at idle, wheels chocked: resolver offset, then 5–10 A. Tune the current-loop gains, then stop the command frames | Correct direction, stable current, no trips. Zero torque within 50 ms of the last frame at idle and 2,000 rpm |
 | **T6** | Idle, small charging torque up to 10 Nm | Reported torque agrees with battery power ÷ speed within 15 % |
 | **T7** | Private ground, S1 then S2, below 3,000 rpm until zero torque is proven higher up | No torque mismatch, CVT slip, or unexpected movement |
-| **T8** | S3, with regen and heat soak | Temperatures level off, no PCM faults, 100 km without a fault |
+| **T8a** | S3 in commissioning mode (36 % reported): assist below 30 km/h, regen, heat soak | Temperatures level off, no PCM faults |
+| **T8b** | S3 in normal mode, assist above 30 km/h. Needs auto-stop off (section 9), flashed with the bench-PCM procedure passed first, or T9 passed | As T8a, and 100 km without a fault |
 | **T9** | Restart the engine with the IMA motor | 50 clean restarts before auto-stop is ever allowed |
 | **T10** | PCM changes: stage 1, then S4, then S5 | Bench-PCM flash procedure passed first |
 
 At every stage, test the emergency stop, unplug each CAN connector in turn at a standstill, and confirm the engine still runs normally.
 **T2 checks the model:** if the projected peak is above 350 V, or doesn't rise evenly with rpm, stop before connecting the inverter.
+**Brakes come first:** no driving tests, T7 onwards, until the brake pedal and hydraulics have been checked and any fault fixed. Losing regen puts all
+braking on them.
+
 T1 needs a 500 V insulation tester, which has to be borrowed or bought.
 
 ---
@@ -739,7 +752,9 @@ T1 needs a 500 V insulation tester, which has to be borrowed or bought.
 | Is BMS current (900D) correct with real current flowing? | T4 |
 | Captur cell voltage limits, BMS power limit when warm and half charged, precharge resistor | T4 |
 | Does the PCM accept 250 V on `0x111`? | later, optional |
-| Which PCM and CVT versions are in the car? | T10 |
+| What does the CVT do when `0x179` discharge is below 1,500 W? It sets inhibit reason 54 (`0x4FA98` in 37806-RBJ-J590, J690, J780) [V], effect untraced. S0 and every state before READY send zero | T3 |
+| Are the Captur car-frame checksums right, other than `0x0F5`? | T4 |
+| Which PCM and CVT versions are in the car? | T8b, T10 |
 | Does the 12 V starter work in all conditions? | T3 |
 | Does the Yaris inverter fit in the IPU bay? | WP7 |
 
