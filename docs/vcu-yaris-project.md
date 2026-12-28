@@ -43,8 +43,13 @@ Confidence: **[V]** checked in firmware, logs or a bench test. **[I]** inferred 
 | PCM | Stock calibration first | A reflash is only useful once the hardware works at stock limits |
 | VCU | STM32G474, three CAN buses, no high voltage on the board | Three built-in CAN controllers. Reuses the repo's existing STM32 design and Captur code |
 
-**Power.** The BMS reports 20.4–23.1 kW discharge, varying between captures, and a constant 35 kW regen [V, bench reads]. After inverter and motor losses, about 21.5 kW is roughly **18–19 kW at the crankshaft**. That makes the pack
-the first limit from about 2,000 rpm.
+**Power.** The BMS reported a 20.4–23.1 kW discharge limit on the bench. **That isn't the pack's full rating:** it was read at only 23.5 %
+charge and 15–18 °C, and it rose with temperature, from 20.4 kW at 15 °C to 23.1 kW at 17 °C [V]. It should be higher when warm and around half
+charged [I]. Regen read a constant 35 kW. In the Captur the pack works with a 36 kW motor and an 18 kW starter-generator (Renault's figures). That
+fits a stronger pack but doesn't prove 36 kW from the battery, because the engine can feed the motor through the starter-generator.
+
+So the design target is **about 25 kW at the crankshaft in short bursts**, needing about 30 kW from the battery. The VCU always follows the
+live BMS limit. Allow for voltage sag: at about 0.19 ohm [V, BMS value], 130 A pulls the pack down by about 24 V.
 
 **What the motor could do** (model from Honda's firmware, 200 A RMS, not measured):
 
@@ -63,7 +68,7 @@ Continuous power is only a weak estimate of 6–7 kW, so everything above that i
 | S2 | 50 Nm | 5 kW | stock |
 | S3 | 100 Nm | 10 kW | stock |
 | S4 | 100 Nm | about 12 kW | version A: 14 kW battery cap, assist table raised |
-| S5 | 100 Nm | about 18 kW | version B: spare efficiency-map rows, needs measured data |
+| S5 | 100 Nm | up to about 25 kW, within the live BMS limit | version B: spare efficiency-map rows, needs measured data |
 
 The CVT limits engine and motor together to about 175 Nm (`0x13D` B5B6 = 8750) [V, unit I]. The PCM applies this, provided the
 VCU only delivers torque the PCM asked for.
@@ -110,8 +115,8 @@ between two modules.
 2. **Fit the Captur pack** in its original 68S arrangement with its own service plug and interlocks.
 3. **Add a main- contactor.** The Captur pack switches the positive side only; its negative is hard-wired [V]. A second contactor
    gives a full disconnect and a backup if main+ welds.
-4. **Add a DC fuse** next to the pack, rated for at least 450 V DC. 23 kW at 200 V is about 115 A, so 125 A leaves little margin; 150–175 A
-   is more likely. The pack's own fuse was described as 225 A, 500 V: read its label. Size against the cable too.
+4. **Add a DC fuse** next to the pack, rated for at least 450 V DC. 30 kW from a sagging pack is about 130–145 A, so expect a
+   175 A class fuse. The pack's own fuse was described as 225 A, 500 V: read its label. Size it to protect the cable too.
 5. **No extra HV sensor is needed.** Battery-side voltage and current come from the Captur BMS, and inverter-side voltage from the
    inverter board, all over CAN (section 4.1). If the BMS current fails its test, add an isolated CAN current sensor then.
 6. **Bypass the boost stage** as the OpenInverter wiki describes: the pack feeds the inverter bus through contactors and precharge.
@@ -126,7 +131,10 @@ one drops all three contactors without software. The coils have no built-in diod
 
 ### 3.3 Voltage the motor generates
 
-The motor turns with the engine all the time, so it always generates voltage. The model gives **41–49 V peak between phases per
+The motor turns with the engine all the time, so it always generates voltage. **This is a calculated side effect of spinning, not a rating.**
+It doesn't mean the motor needs 308 V, is approved for it, or makes more power because of it. In normal running the inverter cancels most of it
+(field weakening), so it only appears in full when the inverter stops switching. The stock car has the same effect.
+ The model gives **41–49 V peak between phases per
 1,000 rpm** [I: from firmware, not measured].
 
 | Engine rpm | Generated peak | Against the pack |
@@ -137,18 +145,29 @@ The motor turns with the engine all the time, so it always generates voltage. Th
 | 6,300 | 258–308 V | above even a full pack |
 
 Above the crossover, **an inverter that has switched off still conducts through its diodes.** The motor then charges the DC side and
-brakes the engine, and no software can stop it. The higher pack voltage makes this rarer than at 125 V but doesn't remove it.
+lightly brakes the engine, until the revs drop. Estimated size, using the two ends of the voltage range [I]:
+
+| Loaded pack | 4,000 rpm | 5,000 rpm | 6,000 rpm |
+|---|---|---|---|
+| 125 V | 6–10 kW, up to 23 Nm of drag | 8–11 kW | 9–12 kW |
+| 210 V | none | 0–7 kW | 6–14 kW, up to 22 Nm of drag |
+| 240 V | none | none | 0–11 kW, up to 18 Nm of drag |
+| 280 V | none | none | none |
+
+That's within the pack's 35 kW regen limit when it's warm and not full. **So a 250 V pack is a good match for this motor**, and better than
+125 V. The effect needs a fault plan, but it isn't a reason to avoid 250 V.
 
 Required design measures:
 
 1. **Everything on the DC bus must be rated for at least 400 V**, with the contactors open or closed. That includes the DC-DC, which is
    another reason to change its resistors. An unmodified one shuts down at about 240 V.
 2. **Above 4,000 rpm, a fault response means "controlled zero torque", not "gates off"**, as long as the inverter itself is healthy.
-3. **If the inverter itself fails at speed,** opening the contactors stops the pack being charged, but lets the bus rise to about 310 V. Measure 1
-   makes that survivable. Find out whether the inverter firmware can short the three phases deliberately [?], which is the usual cure.
+3. **If the inverter itself fails at speed, keep the contactors closed** unless there is an HV safety fault or the pack can't accept charge.
+   The pack then holds the voltage down. Opening them lets the bus rise to about 310 V, which measure 1 makes survivable. Find out whether the inverter firmware can short the three phases deliberately [?], which is the usual cure.
 4. Warn the driver to keep engine speed under 3,500 rpm after any inverter fault.
 
-A similar G1 Insight motor has been run at up to 250 V by others. That's second-hand and says nothing about this motor's insulation, so the
+A similar G1 Insight motor has been run at up to 250 V by others. That's second-hand. The winding insulation should
+cope with a 250 V system, but this motor is old and an inverter's fast switching stresses it more than smooth voltage does, so the
 insulation test still comes first.
 
 ---
@@ -294,7 +313,7 @@ Use stock calibration through S3. Every change needs the PCM's exact version, a 
 | Auto-stop off | before EV mode is enabled | tables 189B8 and 189C4 set above 100 % (existing editor preset) |
 | Stage 1 EV budget | after S3 | existing patch, both EV tables |
 | Version A | S4 | battery cap 18338 to 14000 W; assist power table 1822C raised, 100 Nm cap unchanged |
-| Version B | S5 | spare rows of 17E98/17EAC/17EC0 at 17 and 20 kW, using **measured** efficiency |
+| Version B | S5 | spare rows of 17E98/17EAC/17EC0, for example at 20 and 28 kW battery power, using **measured** efficiency |
 | Idle charging | optional | SOC thresholds 183B8/183BA (30/25 %), or rpm table 183AC (starts above 1,800 rpm) |
 
 **Do not flash `motor-first-stage2`.** It can't reach its targets.
@@ -576,7 +595,7 @@ the true value before moving off.
 | Limp | torque mismatch, `0x13D` lost | 20 Nm limit |
 | Zero torque | `0x115` or inverter lost for 50 ms, no cell data for 500 ms, slip | controlled zero torque now, contactors stay closed |
 | Open contactors | cell past hard limit, over-temperature, BMS silent for 1 s, interlock, insulation fault | zero torque, then open. Latched until key-off |
-| Inverter failed or tripped at speed | gates off above 4,000 rpm | zero limits on IMA-CAN, warn the driver, watch bus voltage. Open the contactors if the pack is being overcharged |
+| Inverter failed or tripped at speed | gates off above 4,000 rpm | zero limits on IMA-CAN, warn the driver, keep the contactors closed and watch cell voltage and current. Open them only if the pack can't take the charge |
 | Hardware | crash switch, emergency stop, watchdog | contactors drop at once; the bus can rise to about 310 V |
 
 ---
