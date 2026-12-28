@@ -158,12 +158,13 @@ lightly brakes the engine, until the revs drop. Estimated size, using the two en
 
 | Loaded pack | 4,000 rpm | 5,000 rpm | 6,000 rpm |
 |---|---|---|---|
-| 125 V | 6–10 kW, up to 23 Nm of drag | 8–11 kW | 9–12 kW |
-| 210 V | none | 0–7 kW | 6–14 kW, up to 22 Nm of drag |
-| 240 V | none | none | 0–11 kW, up to 18 Nm of drag |
+| 125 V | 7–12 kW, up to 29 Nm of drag | 10–14 kW | 11–15 kW |
+| 210 V | none | 0–8 kW | 6–17 kW, up to 28 Nm of drag |
+| 240 V | none | none | 0–13 kW, up to 22 Nm of drag |
 | 280 V | none | none | none |
 
-That's within the pack's 35 kW regen limit when it's warm and not full. **So a 250 V pack is a good match for this motor**, and better than
+The BMS reports a 35 kW regen limit, so a warm pack that isn't full should accept that. It read 35 kW at both 3.8 % and 23.5 % charge, so
+it may be a fixed ceiling, not a live limit [?]. It hasn't been read near full charge, so the cell-voltage limit must also apply. **So a 250 V pack is a good match for this motor**, and better than
 125 V. The effect needs a fault plan, but it isn't a reason to avoid 250 V.
 
 Required design measures:
@@ -485,7 +486,7 @@ Reject any frame with a bad checksum, a repeated counter or the wrong length.
 | Read | `0x1AA` | brake pressure (candidate) |
 | Read | `0x320` | ECON button: B2 bit 5 = on, bit 4 = off [V]. Optional input for a gentler torque limit. Changing the PCM's own maps needs a PCM patch |
 | Send, after capture | `0x143` | 4 bytes, 10 ms, data 00 00 00 [V content] |
-| Send, after capture | `0x166` | 4 bytes, 10 ms, B0 = 10, B1–2 a battery value [?] |
+| Send, after capture | `0x166` | 4 bytes, 10 ms, B0 = 10, B1–2 sustained discharge limit in W [V in the J060 battery ECU] |
 | **Never send** | `0x1CF` | hybrid gauge and battery bars. The PCM sends it [V], so a second sender would clash |
 
 **One capture settles this:** with the MCM unplugged and the key on, any message that disappears came from the MCM.
