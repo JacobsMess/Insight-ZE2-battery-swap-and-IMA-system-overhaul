@@ -2,6 +2,9 @@
 
 Project outline, modifications and VCU design. 28 December 2026. **Design only: nothing here has been built or tested.**
 
+> **Corrected 28 December 2026 (evening):** the first version badly understated the voltage the motor generates at speed. Sections 1,
+> 3.3, 6, 13.7 and 15 now use the motor model in [PR 22](https://github.com/JacobsMess/Insight-ZE2-battery-swap-and-IMA-system-overhaul/pull/22).
+
 This replaces the Open-sight board as the planned route. The stock motor computer (MCM), inverter power stage (MPI), DC-DC
 converter and NiMH pack come out. A VCU takes the MCM's place on the car's CAN buses.
 
@@ -40,8 +43,18 @@ Confidence: **[V]** checked in firmware, logs or a bench test. **[I]** inferred 
 | PCM | Stock calibration first | A reflash is only useful once the hardware works at stock limits |
 | VCU | STM32G474, three CAN buses, no high voltage on the board | Three built-in CAN controllers. Reuses the repo's existing STM32 design and Captur code |
 
-**Power.** The BMS reports 20.4–23.1 kW discharge, varying between captures, and a constant 35 kW regen [V, bench reads]. After inverter and motor losses, about 21.5 kW is roughly **18–19 kW at the crankshaft**. That makes the pack, not the
-motor or CVT, the first limit above about 3,000 rpm.
+**Power.** The BMS reports 20.4–23.1 kW discharge, varying between captures, and a constant 35 kW regen [V, bench reads]. After inverter and motor losses, about 21.5 kW is roughly **18–19 kW at the crankshaft**. That makes the pack
+the first limit from about 2,000 rpm.
+
+**What the motor could do** (model from Honda's firmware, 200 A RMS, not measured):
+
+| Loaded pack voltage | 1,000 rpm | 1,500 | 2,000 | 3,000 | 4,000 | 6,000 |
+|---|---|---|---|---|---|---|
+| 120 V | 107 Nm, 11 kW | 80 Nm, 12.5 kW | 59 Nm, 12 kW | 38 Nm, 12 kW | 28 Nm, 12 kW | 17 Nm, 11 kW |
+| 210 V | 107 Nm, 11 kW | 107 Nm, 17 kW | 105 Nm, 22 kW | 72 Nm, 23 kW | 53 Nm, 22 kW | 33 Nm, 21 kW |
+| 240 V | 107 Nm, 11 kW | 107 Nm, 17 kW | 107 Nm, 22 kW | 84 Nm, 26 kW | 61 Nm, 26 kW | 39 Nm, 24 kW |
+
+Continuous power is only a weak estimate of 6–7 kW, so everything above that is a short burst.
 
 | Stage | Torque limit | Motor power limit | PCM |
 |---|---|---|---|
@@ -97,8 +110,8 @@ between two modules.
 2. **Fit the Captur pack** in its original 68S arrangement with its own service plug and interlocks.
 3. **Add a main- contactor.** The Captur pack switches the positive side only; its negative is hard-wired [V]. A second contactor
    gives a full disconnect and a backup if main+ welds.
-4. **Add a DC fuse** next to the pack, rated for at least 450 V DC. Start at 125 A: 23 kW at 200 V is about 115 A. Check it against
-   the cable and the pack's own fuse, if it has one [?].
+4. **Add a DC fuse** next to the pack, rated for at least 450 V DC. 23 kW at 200 V is about 115 A, so 125 A leaves little margin; 150–175 A
+   is more likely. The pack's own fuse was described as 225 A, 500 V: read its label. Size against the cable too.
 5. **No extra HV sensor is needed.** Battery-side voltage and current come from the Captur BMS, and inverter-side voltage from the
    inverter board, all over CAN (section 4.1). If the BMS current fails its test, add an isolated CAN current sensor then.
 6. **Bypass the boost stage** as the OpenInverter wiki describes: the pack feeds the inverter bus through contactors and precharge.
@@ -111,14 +124,32 @@ between two modules.
 The contactor coil supply passes through, in series: interlock loop, crash switch, emergency stop, VCU master enable. Opening any
 one drops all three contactors without software. The coils have no built-in diodes [V], so the drivers need suppression.
 
-### 3.3 Voltage reasons for choosing 250 V
+### 3.3 Voltage the motor generates
 
-- At about 100 V, the CR-Z's stock inverter reaches full voltage from about 4,500 rpm [I]. Scaled to 6,300 rpm, the motor would
-  generate roughly 130 V peak between phases. **[?] Must be measured (test T2).**
-- If so, the pack voltage always stays above it, so a tripped inverter wouldn't start uncontrolled charging at high rpm. A 125 V
-  pack would not have that margin.
-- A similar G1 Insight motor has been run at up to 250 V by others. That's second-hand and says nothing about this motor's age or
-  condition, so the insulation test comes first.
+The motor turns with the engine all the time, so it always generates voltage. The model gives **41–49 V peak between phases per
+1,000 rpm** [I: from firmware, not measured].
+
+| Engine rpm | Generated peak | Against the pack |
+|---|---|---|
+| 2,700–3,200 | 130 V | passes a 125 V pack |
+| 4,200–5,000 | 205 V | passes a nearly empty 250 V pack |
+| 4,900–5,900 | 240 V | passes the nominal 250 V pack |
+| 6,300 | 258–308 V | above even a full pack |
+
+Above the crossover, **an inverter that has switched off still conducts through its diodes.** The motor then charges the DC side and
+brakes the engine, and no software can stop it. The higher pack voltage makes this rarer than at 125 V but doesn't remove it.
+
+Required design measures:
+
+1. **Everything on the DC bus must be rated for at least 400 V**, with the contactors open or closed. That includes the DC-DC, which is
+   another reason to change its resistors. An unmodified one shuts down at about 240 V.
+2. **Above 4,000 rpm, a fault response means "controlled zero torque", not "gates off"**, as long as the inverter itself is healthy.
+3. **If the inverter itself fails at speed,** opening the contactors stops the pack being charged, but lets the bus rise to about 310 V. Measure 1
+   makes that survivable. Find out whether the inverter firmware can short the three phases deliberately [?], which is the usual cure.
+4. Warn the driver to keep engine speed under 3,500 rpm after any inverter fault.
+
+A similar G1 Insight motor has been run at up to 250 V by others. That's second-hand and says nothing about this motor's insulation, so the
+insulation test still comes first.
 
 ---
 
@@ -134,6 +165,9 @@ one drops all three contactors without software. The coils have no built-in diod
 | Precharge resistor | not measured [?] |
 | Interlock | DID 901A: 2 = closed [V] |
 
+- **Repair the pack first.** Some bus bars were cut for an earlier 34S2P plan. They must be properly repaired, any parallel links removed,
+  and the original 68S layout proven before anything else here.
+- Cells were identified as VEJ 5 Ah prismatic. The voltage limits still need confirming.
 - **The VCU drives the contactors.** The BMS has no connection to the coils [V]. On the bench it has never requested closure
   (91CA/91CB stay 0), so the VCU uses its own checks and doesn't wait for that request.
 - **Cell chemistry and limits aren't confirmed [?].** The existing firmware uses 4.15 V and 3.10 V soft limits, 4.20 V and 3.00 V
@@ -175,7 +209,8 @@ one drops all three contactors without software. The coils have no built-in diod
 
 | Item | Status |
 |---|---|
-| Current | The wiki reports MG2 tested to over 500 A on a **Prius Gen3**. No figure found for the Yaris [I]. About 300 A peak per phase is needed for 100 Nm [I] |
+| Current | The wiki reports MG2 tested to over 500 A on a **Prius Gen3**. No figure found for the Yaris [I]. 100 Nm needs about 180 A RMS (255 A peak); the 200 A RMS limit used here is 283 A peak [I] |
+| Unit | Part number G9200-52033, Yaris Mk3 hybrid. The same family as the OpenInverter boards, but this suffix isn't listed as tested. Compare the control board before fitting |
 | Bus voltage | Others run Gen3 units at 350–360 V [I] |
 | Firmware | stm32-sine built for permanent-magnet motors (FOC) |
 
@@ -206,8 +241,13 @@ one drops all three contactors without software. The coils have no built-in diod
 | Item | Value |
 |---|---|
 | Rating | 10 kW, 78 Nm published; stock controller allows 100 Nm [V] |
-| Current at 100 Nm | about 272 A torque and −153 A field, about 312 A peak [I: units inferred] |
-| Resolver | wired to MCM connector B: excitation B1/B2, windings B8, B9, B17, B18 [V]; pairing and pole count [?] |
+| Current at 100 Nm | about 180 A RMS per phase [I] |
+| Pole pairs | 6 [I, strong] |
+| Ld / Lq | 0.326 / 0.464 mH [I] |
+| Magnet flux | 37–45 mWb peak per phase [I: 45.7–55 mWb in Honda's units] |
+| Resistance | about 28 milliohm per phase, including AC loss [I] |
+| Generated voltage | 41–49 V peak between phases per 1,000 rpm [I] |
+| Resolver | wired to MCM connector B: excitation B1/B2, windings B8, B9, B17, B18 [V]; pairing [?] |
 | Winding temperature sensor | whether one exists is unknown [?] |
 
 **Modifications**
@@ -217,8 +257,8 @@ one drops all three contactors without software. The coils have no built-in diod
 3. Add a temperature sensor as close to the stator as access allows. Without one, limit bursts by calculated heating: start at
    10 seconds above 10 kW, then 60 seconds below it.
 
-**Values to find in the car:** phase resistance, inductance at several positions, magnet strength (from generated voltage), pole
-pairs, resolver offset and direction.
+**Values to check in the car against the model:** phase to phase inductance (0.65–0.93 mH expected), resistance (56 milliohm at most),
+generated voltage, and the resolver offset and direction.
 
 ---
 
@@ -278,6 +318,8 @@ unknown [?]. Start by reporting **half** the real voltage on `0x111`, which look
 | R8 | F-CAN stays listen-only until a capture proves which messages the MCM sent |
 | R9 | No flash writes, updates or Wi-Fi control while driving |
 | R10 | Log every fault with the state and values at the time |
+| R11 | Keep `0x179` B5 at 03. After `0x141` or `0x179` has been missing for 200 ms, or the VCU restarts with the engine turning, hold zero torque until the next key cycle. The CVT may have switched to a fixed stock-size torque map and doesn't say so ([PR 21](https://github.com/JacobsMess/Insight-ZE2-battery-swap-and-IMA-system-overhaul/pull/21)) |
+| R12 | Above 4,000 rpm, respond to faults with controlled zero torque while the inverter is healthy, not by switching it off (section 3.3) |
 
 ---
 
@@ -480,7 +522,7 @@ T_min   = −min(stage torque, P_chg / (efficiency × w), motor heat limit, inve
 ```
 request  = 0x115 torque, only if the frame is fresh, valid and mode is 22 or 40
 command  = limit(request, T_min, T_max), then the slew limit
-actual   = 1.5 × pole pairs × (flux × Iq + (Ld − Lq) × Id × Iq)      from the inverter's measured currents
+actual   = 1.5 × pole pairs × (flux × Iq + (Ld − Lq) × Id × Iq)      from the inverter's measured currents (peak-per-phase units)
 0x141    = T_max, T_min, actual
 ```
 
@@ -532,9 +574,10 @@ the true value before moving off.
 | Warning | one missed BMS reply, coolant warm | log |
 | Derate | cell near limit, inverter or motor hot | limits ramp down |
 | Limp | torque mismatch, `0x13D` lost | 20 Nm limit |
-| Zero torque | `0x115` or inverter lost for 50 ms, no cell data for 500 ms, slip | zero torque now, contactors stay closed |
+| Zero torque | `0x115` or inverter lost for 50 ms, no cell data for 500 ms, slip | controlled zero torque now, contactors stay closed |
 | Open contactors | cell past hard limit, over-temperature, BMS silent for 1 s, interlock, insulation fault | zero torque, then open. Latched until key-off |
-| Hardware | crash switch, emergency stop, watchdog | contactors drop at once |
+| Inverter failed or tripped at speed | gates off above 4,000 rpm | zero limits on IMA-CAN, warn the driver, watch bus voltage. Open the contactors if the pack is being overcharged |
+| Hardware | crash switch, emergency stop, watchdog | contactors drop at once; the bus can rise to about 310 V |
 
 ---
 
@@ -574,7 +617,7 @@ Each test must pass before the next. Tests T0–T2 can be done with the stock sy
 |---|---|---|
 | **T0** | Log both buses: key-on, key-off, and MCM unplugged with key on for 30 s | Key-on sequence and the MCM's F-CAN messages are known |
 | **T1** | HV isolated, phases disconnected: insulation at 500 V, resistance, inductance | At least 10 megohm to chassis, phases balanced within 5 % |
-| **T2** | Phases still disconnected and insulated, engine at idle, then 2,000 rpm: generated voltage and resolver signals | Voltage proportional to rpm; projected peak at 6,300 rpm below minimum pack voltage |
+| **T2** | Phases still disconnected and insulated, engine at idle, then 2,000 rpm: generated voltage and resolver signals | Voltage proportional to rpm, 35–55 V peak per 1,000 rpm; projected peak at 6,300 rpm below 350 V |
 | **T3** | VCU replaces the MCM, no HV, S0, 36 % SOC | Car starts on the 12 V starter and runs with no unexpected PCM faults. 12 V battery on a charger |
 | **T4** | BMS current checked with a known current; inverter voltage checked against a meter. Then HV on, motor phases disconnected: 20 contactor cycles, DC-DC on | Current within 5 %, voltages within 2 %, every close verified, 13.5–14.5 V, all faults open the contactors |
 | **T5** | Phases connected, in Park at idle, wheels chocked: resolver offset, then 5–10 A | Correct direction, stable current, no trips |
@@ -585,7 +628,8 @@ Each test must pass before the next. Tests T0–T2 can be done with the stock sy
 | **T10** | PCM changes: stage 1, then S4, then S5 | Bench-PCM flash procedure passed first |
 
 At every stage, test the emergency stop, unplug each CAN connector in turn at a standstill, and confirm the engine still runs normally.
-**T2 decides the voltage:** if the projected peak is above about 180 V, stop and reconsider before connecting the inverter.
+**T2 checks the model:** if the projected peak is above 350 V, or doesn't rise evenly with rpm, stop before connecting the inverter.
+T1 needs a 500 V insulation tester, which has to be borrowed or bought.
 
 ---
 
@@ -608,7 +652,9 @@ At every stage, test the emergency stop, unplug each CAN connector in turn at a 
 | Question | Blocks |
 |---|---|
 | What does the MCM send at key-on, and on F-CAN? | T3 |
-| Motor voltage per rpm, insulation, pole pairs, resolver pairing | T5 |
+| Motor insulation, voltage per rpm, resolver pairing | T5 |
+| Can the inverter firmware short the three phases on a fault? | S3 |
+| Pack bus bars: condition and repair | T4 |
 | Yaris phase-current rating | S3 |
 | Yaris DC-DC resistor values the same as the Prius? Output current? | T4 |
 | Inverter torque command: smooth through zero? | T5 |

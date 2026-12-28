@@ -48,6 +48,7 @@ predate this choice.
 | [`docs/route-recommendation.md`](docs/route-recommendation.md) | 9 Dec comparison of all routes against the firmware findings and the ~170 V MPI ceiling; recommends the stock MCM with a pack-input spoof and `0x231` SOC MITM |
 | [`docs/measurements.md`](docs/measurements.md) | the measurements still needed before the swap, using a donor IPU on the bench and back-probing the running car |
 | [`docs/vcu-yaris-project.md`](docs/vcu-yaris-project.md) | **Current plan:** project outline, modifications, VCU design and in-car test plan |
+| [`docs/handover-2026-12-28.md`](docs/handover-2026-12-28.md) | Handover: current state, corrected facts, open PRs and next steps |
 | [`TODO.md`](TODO.md) | the running list of captures, decode work and build steps |
 
 ## Layout
