@@ -73,8 +73,13 @@ runs from −13000 to +14000 W and holds the end value beyond that. The trim add
 - **SOC band table 0x18286** (0.01 %, 12 values):
   `8000, 7500, 3000, 2501, 5000, 4500, 8000, 7000, 5500, 4500, 1000, 5500`
   (verified bytes at 0x18286 in 3150: 1F40 1D4C 0BB8 09C5 1388 1194 1F40 1B58 157C 1194 03E8 157C)
-  EV cruise allowed only in the 50/45 % band (band 4). Same table in all images. [V]
-- 0x179 B2B3: must be > 2000 W to permit EV (1500 W to stay) — 0x8A0C4. [V logic, I unit]
+  Same table in all images. It does **not** gate EV cruise; it blocks motor assist in the lowest band (SOC under 30 %
+  entering, 25 % leaving). [V]
+- **EV SOC gate: 0x1BD5E/0x1BD60** = 5000/4500 (50 % to enter, 45 % to stay), read in 0x89654 (flag `7967`). Below it the EV
+  torque budget `598A` is replaced by the charge torque. [V]
+- **0x179 B2B3 has no EV threshold.** It caps assist and EV power directly (§2.2). The 2000/1500 W check at 0x8A0C4 sets `794B`,
+  which only feeds `7947`: pedal released and speed at or below about 5 km/h (3 km/h once above). `7947` forces the torque
+  request to **zero** (0x895B4), so it is a near-standstill function. [V logic, I units]
 
 ### 2.4 EV cruise (fuel cut + motor drive)
 - Entry: all permits hold 45 ticks (cal DEB0), 100-tick lockout (DEB2); from decel fuel cut at rest.
@@ -114,7 +119,8 @@ runs from −13000 to +14000 W and holds the end value beyond that. The trim add
 | hard torque cap ±100 Nm | 0x1824C / 0x1824E |
 | power cap 13000 W | 0x18338 |
 | power thresholds | 0x18330..0x18336 |
-| SOC band table | 0x18286 |
+| SOC band table (not the EV gate) | 0x18286 |
+| EV SOC gate, enter / stay | 0x1BD5E / 0x1BD60 |
 | EV budget, normal table 1BE80 | data 0x1BDCA |
 | EV budget, second table 1BE6C | data 0x1BD66 (3000), 0x1BDA2 (6000), 0x1BDB6 (8000) |
 | EV table selection | SOC 0x1826A/0x1826C, slope 0x1827A–0x18283 |

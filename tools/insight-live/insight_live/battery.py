@@ -77,7 +77,7 @@ def rows(values: dict, now: float | None = None) -> list[Row]:
     add("Pack current (power ÷ voltage)", cur, "A", 1)
     add("Discharge (assist) allowance, 0x179", dis, "W",
         status=None if dis is None else (WARN if dis < 1500 else OK),
-        note="" if dis is None or dis >= 1500 else "below 1500 W: PCM blocks EV and the CVT wants more")
+        note="" if dis is None or dis >= 1500 else "below 1500 W: assist and EV are capped to this, and J-series CVTs want more")
     add("  target (0x169, leads by the ramp)", dis_t, "W")
     add("Charge (regen) allowance, 0x179", chg, "W")
     add("  target (0x169)", chg_t, "W")

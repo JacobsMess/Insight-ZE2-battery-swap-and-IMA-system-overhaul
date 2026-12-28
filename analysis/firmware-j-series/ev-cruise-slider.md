@@ -73,13 +73,13 @@ The stock EV mode and decel fuel cut are **the same state machine**: master perm
 | Permit | Condition (enter / stay) | Cal | Matters for the slider? |
 |---|---|---|---|
 | Pedal | `7802` pedal-pressed clears only when the pedal word is 0. With it clear, the EV budget term `78E8` is ignored | 16F78 | **No: foot off removes the demand exit** (V) |
-| SOC band | Gates the PCM's *own* positive EV torque only | 18286 | **No.** Cylinder idle ran at SOC 27.6–32 % in the log (episodes at −24.8, 16.4, 47.0, 52.5 and 598–604 s), V |
+| SOC ≥ 50 / 45 % | Gates the PCM's *own* positive EV torque only | 1BD5E/1BD60 | **No.** Cylinder idle ran at SOC 27.6–32 % in the log (episodes at −24.8, 16.4, 47.0, 52.5 and 598–604 s), V |
 | Speed | VSS ≥ 25 / 22 km/h; 18/15 or 15/12 under flags `7888`/`7123`/`7127` | DE68–DE72 | **Yes: the low end of the window** (V) |
 | rpm floor | ≥ idle target + 100, minimum about 1100 enter / 1050 stay; `7144` needs > 1000 / 950 | DE7C–DE8E | Only near the speed floor. The CVT holds 1100–1250 rpm in coast (V, logs) |
 | rpm ceiling | ≤ 3200 / 3000 | DE3C/DE3E | No: coast rpm is far below it |
 | Time cap `7142` | Counter `4C34` +1 per tick while cylinders idle, −8 per tick otherwise. Inhibit at 480 and cleared at < 1 | DED8/DEDA/DEDC/DEDE = 480/1/8/1 | **Yes: see §1.2** (V, re-read at 0x594A8) |
 | Catalyst model `713D` | `4B52` ≥ 300 °C enter / 250 °C stay | DEAC/DEAE | Yes over long runs. With the valves shut the cat cools slowly, but the model wasn't traced (I) |
-| BECM discharge allowance | `0x179` B2B3 > 2000 W enter / 1500 W stay | 8A0C4 | Yes: stock BECM gives 0 W at SOC ≤ 22 %. That's a natural floor |
+| BECM discharge allowance | No PCM threshold; `0x179` B2B3 caps the power | 83770 | Yes, as a battery limit the slider must respect: stock BECM gives 0 W at SOC ≤ 22 %. That's a natural floor |
 | Regen-absorb `78EA` | The lower motor window (`0x169`) must be able to absorb friction and regen | 1946C/E | Yes at very high SOC, when the regen window shrinks |
 | Hard-decel inhibit `7140` | Δspeed/Δrpm | DEB8/DEC0/DEC4 | Only on hard braking, which cancels anyway |
 | Faults, ECT > 60 °C, baro > 58.5 kPa, VSA status `0x1AA` | | DE42, DE40 | Must hold |
@@ -159,7 +159,7 @@ Logger v2 inline mode already forwards IMA-CAN both ways and rewrites `0x115` wi
 3. **The pedal is at rest:** `0x12F` B6 (APP-B/4) ≤ 25.
 4. **The brake is off:** a hard-wired brake-light switch on a GPIO through an opto, failing safe as "braking". The brake is on F-CAN `0x17C` B4 b0, but both CAN channels are on IMA-CAN in inline mode. The PCM doesn't put the brake on IMA-CAN (V: the `6B46` readers include the 0x17C builder and no I-CAN builder).
 5. `0x13D` gear = D.
-6. `0x231` SOC is above a floor you set, and `0x179` B2B3 > 2000 W.
+6. `0x231` SOC is above a floor you set, and `0x179` B2B3 > 2000 W (our margin, not a PCM requirement).
 7. No `0x141` B6 fault flags, and no CAN timeout over 50 ms.
 
 **Cancel rules.**

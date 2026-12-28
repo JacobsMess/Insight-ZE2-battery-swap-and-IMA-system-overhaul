@@ -116,7 +116,7 @@ The ceiling and floor are applied to every IMA torque target through `clamp(x, 5
 A second power limit sits at `0x83770`: `min(0x169 B4B5 [463E], 0x179 B2B3 [4642], 13000)`, applied to a map output (a power target [I]). The cap of 13000 makes it very likely that **0x179 B2B3 is the discharge-power limit in W (1 W/LSB)**. [I, strong]
 
 Other uses of 0x179 B2B3 and B0B1:
-- `0x8A0C4`: 0x179 B2B3 > 2000 W (enter) / 1500 W (stay) sets a permit flag (cal `0x1BCAE/0x1BCB0`). [V for the logic, I for the unit]
+- `0x8A0C4`: 0x179 B2B3 > 2000 W (enter) / 1500 W (stay) sets flag `794B` (cal `0x1BCAE/0x1BCB0`). It is not an EV permit: it only feeds a zero-torque request near standstill with the pedal released (`7947`, `0x895B4`). [V for the logic, I for the unit]
 - 0x179 B0B1 (`4644`, the charge limit) has **no reader** in 3090/3150. [V]
 
 Other reads of the actual torque `4632`:

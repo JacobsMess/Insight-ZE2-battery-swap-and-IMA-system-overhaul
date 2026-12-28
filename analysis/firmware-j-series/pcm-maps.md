@@ -212,11 +212,12 @@ Candidate 58E8 inputs:
   | With the 0x231 term | 0.24 Nm | 0.56 Nm | 0.990 |
   | Without the 0x231 term | +4.6 Nm offset | — | — |
 
-**Permit at 0x8A0C4 (GBR 7892)** [I]:
+**Flags at 0x8A0C4 (GBR 7892)** [V logic, I units]:
 - 794B = 0x179 B2B3 > 2000 W to enter, > 1500 W to stay (cal 1BCAE/1BCB0).
-- 794C gates a follow-on counter (cal 1BCB2 = 5, 1BCB4 = 3).
+- 794C = speed above 5 km/h, or 3 km/h once set (cal 1BCB2/1BCB4).
+- 7947 = 794B, pedal released and 794C clear. It forces the torque request to zero (0x895B4), so it acts only near standstill.
 - 7953 is cleared when @(4,r12) ≥ r6. 7953 also forces 57A6 = −4000 W charge.
-- So the MCM's assist-available power below 2 kW blocks assist/EV and forces charging.
+- An allowance below 2 kW does not block assist or EV. It only caps the power (0x83770).
 
 **Ramp, gain 5826 per mode/rpm** [I; tables dumped]:
 

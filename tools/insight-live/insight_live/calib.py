@@ -115,7 +115,7 @@ CATALOG = [
     Entry("EV cruise", "SOC band thresholds, 18286", "words", 0x18286, z="soc", count=8,
           labels=("upper enter", "upper leave", "low enter", "low leave", "EV band 4 enter", "EV band 4 leave",
                   "secondary upper enter", "secondary upper leave"),
-          note="EV cruise needs band 4: >= 50 % to enter, < 45 % to leave."),
+          note="Does not gate EV cruise: that is 1BD5E/1BD60 (50 % enter, 45 % stay). The lowest band blocks assist."),
     Entry("EV cruise", "Speed minimums, DE68", "words", 0xDE68, z="kmh", count=6,
           labels=("enter", "stay", "enter (mode 2)", "stay (mode 2)", "word 5", "word 6"),
           note="Lower limits only (25/22, 18/15, 15/12 by mode); there is no upper speed limit."),
