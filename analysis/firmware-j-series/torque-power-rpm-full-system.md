@@ -102,7 +102,10 @@ runs from −13000 to +14000 W and holds the end value beyond that. The trim add
   / 13900, clamped to a signed byte and low-pass filtered. `8604` (0x463BE) sums rolling resistance (1.3 % of 13900),
   a speed table (0x1442C), 14312 × `8A64` (a speed difference, taken as acceleration) and one more term (`8244`/`8246`,
   not fully identified). So 1BE6C is used at high SOC on a descent of about 5 % or more, until it eases to about 3 %.
-  Not yet checked against a drive log.
+  Log check (can1, 1 Dec 2026): all 2300 frames have valid checksums. The value runs from −38 to +46 (−7.4 to +9.0 %), changes
+  gradually, reads 0 until the car first moves, and holds one value through every engine-off stop. That fits road slope. There is no
+  independent slope measurement to compare with, and the table switch was not exercised: SOC > 70 % with a byte of −24 or lower
+  lasted about 2 s, with EV off. Every logged EV frame with positive torque was between −1.4 and +5.9 %, where 1BE80 applies.
 
 ### 2.5 PCM-relevant calibration addresses
 
@@ -152,8 +155,10 @@ runs from −13000 to +14000 W and holds the end value beyond that. The trim add
 
 - Builds **0x261** (J060 builder 0x51190, limits 0x2799C; J550 limits 0x27A8C, same logic):
   - normal: max 5000 (100 Nm), min −5000, from cal ±10000 / 2 (J060 0x123B0/B2, J550 0x125AC/AE);
-  - special state (J060 `regen_block`, 0x80570B): max forced 0, min tracks the 0x115 request. Set by the high-SOC forced
-    discharge check (J060 0x1ED08): 74 % SOC or more while the battery is charging at under 500 W, in mode 0x22.
+  - special state (J060 `regen_block`, 0x80570B): max forced 0, min tracks the 0x115 request. It is set only in mode
+    0x22, while either the high-SOC forced discharge (0x1ED08: 74 % SOC or more, charging at under 500 W, for a delay) or the
+    block over-voltage response is active. It then needs a torque request of zero or more, or block over-voltage, to last a
+    second short delay, which is longer in J550. See `mcm-dmcm-becm.md` §1g.
   → 0x261 is a hard ±100 Nm ceiling and can force no-assist during BECM conditions. [V]
 - Allowances (J550): discharge 0x804688 (from 0x804676) → 0x169 B4B5; charge 0x80468C (0x804682) → 0x169 B2B3;
   second pair 0x80468A / 0x804686 → 0x179 B0B1 / B2B3. Guards at 0x1DC24 (688 ≥ 68C, 686 ≥ 68A).
@@ -232,10 +237,9 @@ patch_rwd.py fixes it. No checksum routine was found in the application (flasher
 
 ## 9. Open items
 
-- A drive log check of the slope signal and the EV table switch.
+- The EV table switch on the road. It needs EV mode on a descent of 5 % or more with SOC above 70 %, ideally logging I-CAN and F-CAN together.
 - DMCM current-sensor gain; traction-control path.
 - 0x179 word order (charge/discharge) disagreement with community source.
-- J550 versions of the final charge limit and forced discharge check: they differ in size from J060, being traced.
 
 ## 10. What was corrected (28 December 2026)
 

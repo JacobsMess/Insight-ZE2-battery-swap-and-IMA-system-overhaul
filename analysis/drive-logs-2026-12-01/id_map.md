@@ -50,7 +50,7 @@ The transmitters are grouped by crystal drift against the logger:
 |---|---|---|
 | 0x13D | 10 ms | D1D2 follows 0x12F D3D4 about 30 ms later. D3D4 is 20000, or 0xFFFF while the engine is stopped. **D5 bits 7:5 gear: 4 = P, 2 = N, 1 = D, 0 = R** ✔ (narration, ±0.5 s). D5 bits 2:0 read 5 when auto-stopped. D6/D7 change in reverse (0x14/0x82). D8 bits 7:6 are flags. |
 | 0x147 | 10 ms | **D4 state:** 0xFF in reverse, 1 in P/N, standing or auto-stopped, 4 driving, 5 in transition. D5 is 0x42 in reverse, otherwise 0x02. The other bytes are const. |
-| 0x41B | 3 B, 300 ms | D1 is 72–83 and climbs slowly. It looks like a temperature, but there is no reference to say which. D2 is the CVT's road-slope estimate, signed, about 512 × sin(slope), uphill positive (from firmware, not yet checked against the log). |
+| 0x41B | 3 B, 300 ms | D1 is 72–83 and climbs slowly. It looks like a temperature, but there is no reference to say which. D2 is the CVT's road-slope estimate, signed, about 512 × sin(slope), uphill positive (from firmware). In can1 it runs from −38 to +46, changes gradually and holds steady at stops, which fits. |
 
 ## F-CAN (500 kbit/s)
 
