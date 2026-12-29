@@ -15,10 +15,10 @@ PCM addresses are for 37805 3090/3150/3160, which share code. **V** = read from 
 
 | Permit | Condition | Cal |
 |---|---|---|
-| SOC band | Band 4 (≥50 % enter, <45 % leave) | 18286 |
+| SOC, for the EV torque budget | ≥50 % enter, <45 % leave (0x89654) | 1BD5E/1BD60 |
 | rpm window | target idle + 100 (min 1000/950) up to 3200/3000 | DE7C–DE8E, DE3C |
 | Speed minimum | 25/22, 18/15 or 15/12 km/h; **no upper speed limit** | DE68–DE72 |
-| Battery discharge allowance | `0x179` B2B3 > 2000 W (1500 W to stay) | 8A0C4 |
+| Battery discharge allowance | No threshold. `0x179` B2B3 and `0x169` B4B5 cap the EV power directly | 83770 |
 | VSA status | F-CAN `0x1AA` B2 bits 1:0 = 1 | |
 | Intake pressure and barometric | intake ≥ 98 (or rpm table); baro above about 58.5 kPa | DE96/DEA0, DE40 |
 | Modelled catalyst temperature | ≥ 300/250 °C (I) | DEAC/DEAE |
@@ -87,7 +87,7 @@ Accessory power (`0x231` B4B5) is subtracted. Including it brings the model erro
 
 | Goal | MITM on I-CAN (stock MCM) | BECM replacement (stock DMCM) | Open-sight (full MCM replacement) | PCM reflash |
 |---|---|---|---|---|
-| EV available more often | Report SOC in band 4 (`0x231`). Keep `0x179` B2B3 > 2000 W | Same, natively | Same, natively | Widen band 4 (18286) |
+| EV available more often | Report SOC of 50 % or more (`0x231`). Keep `0x179` B2B3 above the EV power wanted | Same, natively | Same, natively | Lower the EV SOC gate (1BD5E/1BD60) |
 | **EV holds harder pedal (more EV torque)** | Report SOC ≈ 75–79 %: on 3150/3160 the normal table 1BE80 then allows about 5–6.6 kW above 50 km/h instead of 3 kW (no gain on 3090 values). Must not exceed DMCM `0x141` | Same | Same | **Raise budget data 1BDCA, and 1BD66 to match** (main lever) and the pedal flag 16F78; time limit DED8; speed minimums DE68–DE72 |
 | More assist torque | Little: the DMCM maps bind | Up to the DMCM maps (+8–11.5 kW, 100 Nm) | Report a higher `0x141`/`0x261`; deliver up to motor and MPI limits | Raise 18250, 13000 W (18338), SOC factors (18354/18360), cruise maps (1B2A0/1B268) |
 | Above 100 Nm | No | No (DMCM clamp and current tables) | Yes; also needs a PCM reflash (1824C cap) | 1824C/1824E, plus the MCM side |

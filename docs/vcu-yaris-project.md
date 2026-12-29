@@ -475,7 +475,7 @@ Bytes are numbered from 0. Multi-byte values are big-endian.
 | `0x307` | 5 | 100 ms | B0 = 32; B1 = 0x80 + (battery temperature in °C + 40); B2–3 same SOC as `0x231` |
 
 - The fixed bytes are what a healthy MCM sent. The fault values aren't mapped [?], so a fault is reported as zero torque and zero power.
-- `0x179` discharge must be above 2,000 W to allow EV mode (1,500 W to stay), and J-series CVTs need at least 1,500 W [V].
+- `0x179` discharge caps assist and EV power directly; the PCM has no minimum for EV mode. J-series CVTs (J590, J690, J780) check it against 1,500 W [V].
 - **The key-on sequence hasn't been captured [?].** It's needed before the first test with the MCM removed.
 
 ### 12.2 IMA-CAN: messages the VCU reads

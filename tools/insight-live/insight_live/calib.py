@@ -115,7 +115,7 @@ CATALOG = [
     Entry("EV cruise", "SOC band thresholds, 18286", "words", 0x18286, z="soc", count=8,
           labels=("upper enter", "upper leave", "low enter", "low leave", "EV band 4 enter", "EV band 4 leave",
                   "secondary upper enter", "secondary upper leave"),
-          note="EV cruise needs band 4: >= 50 % to enter, < 45 % to leave."),
+          note="Does not gate EV cruise: that is 1BD5E/1BD60 (50 % enter, 45 % stay). The lowest band blocks assist."),
     Entry("EV cruise", "Speed minimums, DE68", "words", 0xDE68, z="kmh", count=6,
           labels=("enter", "stay", "enter (mode 2)", "stay (mode 2)", "word 5", "word 6"),
           note="Lower limits only (25/22, 18/15, 15/12 by mode); there is no upper speed limit."),
@@ -128,7 +128,7 @@ CATALOG = [
           labels=("limit", "clear below", "decrement while not idling", "increment per tick")),
     Entry("EV cruise", "Pedal-pressed threshold, 16F78", "words", 0x16F78, count=1, labels=("pedal word 4668 >=",)),
     Entry("EV cruise", "0x179 discharge permit, 1BCAE", "words", 0x1BCAE, z="W", count=2,
-          labels=("enter above", "stay above"), note="The MCM's 0x179 B2B3 allowance must exceed this."),
+          labels=("enter above", "stay above"), note="Not an EV permit: only used for a zero-torque request near standstill with the pedal released."),
     # Assist and regen limits (pcm-maps.md section 5)
     Entry("Assist / regen limits", "Assist power cap vs motor rpm, 18250", "1d", 0x18250, x="rpm", z="W",
           note="Turned into torque by P/n, capped at 100 Nm."),

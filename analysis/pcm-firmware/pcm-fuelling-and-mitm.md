@@ -72,7 +72,7 @@ The MITM sits on I-CAN at the MCM connector. It must forward to **both** the PCM
 
 | Lever | Frame | Effect | Confidence |
 |---|---|---|---|
-| Hold the reported SOC inside 50–75 % | `0x231` B2B3 (+ `0x307` copy) | Keeps the PCM in band 4, which allows EV cruise. The 25–45 % stretch of your drive would have qualified | **High** for eligibility. Risk: the PCM also uses SOC for its charge target, so the real Captur/BMS SOC must be managed separately or mapped honestly (e.g. 20–90 % real → 50–75 % reported) |
+| Hold the reported SOC inside 50–75 % | `0x231` B2B3 (+ `0x307` copy) | Keeps SOC above the EV gate (50 % enter, 45 % stay, cal 0x1BD5E). The 25–45 % stretch of your drive would have qualified | **High** for eligibility. Risk: the PCM also uses SOC for its charge target, so the real Captur/BMS SOC must be managed separately or mapped honestly (e.g. 20–90 % real → 50–75 % reported) |
 | Raise max available torque | `0x141` B0B1 | The PCM would request more. The stock MCM still clamps actual torque to its V × rpm table (10 kW) | Little gain without MCM calibration changes |
 | Scale the torque request | `0x115` B1B2 to the MCM | Same: the MCM clamps it | Little gain alone |
 | Longer EV cruise (demand exit) | none on I-CAN | The PCM leaves EV when driver demand passes a threshold, independent of the MCM frames | Needs a PCM calibration change (the 1 MB SH7058 image, same RWD tooling), not a MITM. A MITM can read `0x173` D1 bit6 as a 0.34 s warning |
