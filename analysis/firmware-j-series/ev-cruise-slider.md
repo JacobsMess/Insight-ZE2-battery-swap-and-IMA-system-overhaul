@@ -25,7 +25,7 @@ Sondair already ran this on an HCH2: EV to 40 mph with fuel cut and valves close
 
 The smallest working version is a **`0x115` torque substitution** in the existing logger v2 inline mode, on the **stock MCM**, with a hard-wired brake input. Open-sight gets the same feature natively later.
 
-**The one real unknown is the time cap.** It's 480 ticks of a task whose period isn't known. The logs show at least 16.4 s. If the cap turns out to be about 20–30 s, cruising becomes a sawtooth: EV, then a few seconds fuelled, then EV again. One calibration byte fixes it (`DED8`). It can be measured for free on a long, gentle downhill coast (§6).
+**The time cap is not a problem.** It is 480 counts of a 1 s task, so 8 minutes of cylinder idle, and it clears 8 times faster than it builds (§1.2).
 
 | | Window | Basis |
 |---|---|---|
@@ -33,7 +33,7 @@ The smallest working version is a **`0x115` torque substitution** in the existin
 | Speed, high end | No firmware limit. Engine rpm must stay ≤ 3000; the CVT holds about 1100–1350 rpm in coast and EV | V |
 | Practical speed on the stock MCM | Level-road hold up to about 80–90 km/h (DMCM maps give about 8–11.5 kW) | I, road-load estimate §5 |
 | Sweet spot | 30–70 km/h (2–5 kW from the battery) | I |
-| Duration | Cumulative cylinder-idle cap of 480 ticks (≥ 16.4 s seen), catalyst model, battery energy | V logic, ? period |
+| Duration | Cumulative cylinder-idle cap of 480 s (8 minutes), catalyst model, battery energy | V |
 
 ## 0. Prior art: this has been done before (from [peter-perkins-imacc.md](peter-perkins-imacc.md))
 
@@ -98,11 +98,9 @@ The stock EV mode and decel fuel cut are **the same state machine**: master perm
 
 ### 1.2 The time cap
 
-- The logic is V. The tick period isn't known: the task that runs `0x59438` is dispatched from code above 0x80D08, and its timer setup is in the boot block, which isn't in the RWD.
-- **Lower bound:** the longest logged episode is 16.4 s (459.8–476.2 s), and it ended on the pedal. So 480 ticks ≥ 16.4 s and the tick is ≥ 34 ms.
-- **Recovery:** the counter drops 8× faster than it rises. A cap of T seconds therefore needs about T/8 seconds fuelled to clear, plus the 45-tick entry delay.
-  - Example (I): with a 50 ms tick that's 24 s of EV, then about 3.4 s fuelled, then EV again.
-- **Fix if it binds:** raise `DED8` (0x0DED8, u16, 480) with the existing `patch_rwd.py` flow, and rebalance 0x8400. Measure first (§6).
+- The logic and the period are V: `0x59438` runs in the 1 s task, so the cap is 480 s = 8 minutes (resolved 29 Dec 2026).
+- **Recovery:** the counter drops 8× faster than it rises. A cap of T seconds therefore needs about T/8 seconds fuelled to clear, plus the 0.45 s entry delay. A full 8 minutes clears in 1 minute.
+- **Fix if it binds:** raise `DED8` (0x0DED8, u16, 480) with the existing `patch_rwd.py` flow, and rebalance 0x8400.
 
 ## 2. Does the PCM check actual motor torque against its request?
 
@@ -200,14 +198,13 @@ The road load is estimated with m ≈ 1250 kg, Crr 0.009 and CdA ≈ 0.62 m². T
 ## 6. Tests, in order
 
 1. **Time cap, free, no hardware.** Log IMA-CAN with the logger in tap mode on a long, gentle downhill at steady speed (above 30 km/h), pedal at rest, no brake.
-   - If cylinder idle (`0x173` D2 b7) drops with nothing else changing, the run length is 480 ticks. That gives the cap and the tick period.
-   - If it never drops in 60 s or more, the cap doesn't matter.
+   - If cylinder idle (`0x173` D2 b7) drops with nothing else changing, it is not the time cap unless cylinder idle has added up to 8 minutes. Look at the other permits.
+   - This test is now optional: the firmware gives the cap.
 2. **Highway coast ratio.** Log F-CAN and IMA-CAN together while coasting at 60, 80 and 100 km/h (`0x17C` rpm, `0x158` speed).
 3. **Stage 1 on the stock MCM, bench first.** Run inline forwarding with the override disarmed, then armed with the car stationary (it must refuse: speed < 25 km/h, no cut). Then do short road runs at 10 → 20 → 40 Nm. Watch `0x173` D1, `0x141` actual and the CVT for slip, and log any DTCs (PCM 0x11, MCM 0x03/0x04).
 
 ## 7. Open items
 
-- The tick period of the `0x59438` task (§1.2).
 - The catalyst model's cooling rate during cylinder idle (`4B52`, 0x54C40).
 - The highway coast ratio.
 - What `7184` ("steady" bit in `0x173` B0) means to the BECM. A permanent 0 while cruising on the slider might pause some BECM learning (I).

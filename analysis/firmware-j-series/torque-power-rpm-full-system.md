@@ -85,7 +85,7 @@ runs from −13000 to +14000 W and holds the end value beyond that. The trim add
 - Entry: all permits hold 45 ticks (cal DEB0), 100-tick lockout (DEB2); from decel fuel cut at rest.
 - rpm window: about 1100 to enter and 1050 to stay (target idle + margin, floor 1000/950) up to 3200/3000 (cal DE7C–DE8E, DE3C).
 - No upper speed limit; speed minimums DE68–DE72 (25/22 or 18/15 or 15/12 km/h).
-- Model catalyst ≥ 300/250 °C (DEAC/DEAE), intake/barometric (DE96/DEA0, DE40), VSA, valve-pause, 480-tick limit (DED8).
+- Model catalyst ≥ 300/250 °C (DEAC/DEAE), intake/barometric (DE96/DEA0, DE40), VSA, valve-pause, 8 minute limit (DED8).
 - Exit when pedal `4668` ≥ 40 (cal 16F78; clears only at 0) AND demand > EV torque budget + friction (10 Nm hysteresis).
 
 **EV power budget** (turned into torque at rpm, T = 477·P/rpm in 0.02 Nm units, then capped by 5738 and by the battery-power window 594C):
@@ -125,7 +125,7 @@ runs from −13000 to +14000 W and holds the end value beyond that. The trim add
 | EV budget, second table 1BE6C | data 0x1BD66 (3000), 0x1BDA2 (6000), 0x1BDB6 (8000) |
 | EV table selection | SOC 0x1826A/0x1826C, slope 0x1827A–0x18283 |
 | EV pedal exit threshold (40 counts) | 0x16F78 |
-| EV time limit (480 ticks) | 0xDED8 |
+| EV time limit (480 s) | 0xDED8 |
 | EV entry delay / lockout | 0xDEB0 / 0xDEB2 |
 | EV rpm floor block | 0xDE7C–0xDE8E, 0xDE3C |
 | EV speed mins | 0xDE68–0xDE72 |

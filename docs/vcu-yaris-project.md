@@ -525,7 +525,7 @@ Reject any frame with a bad checksum, a repeated counter or the wrong length.
 | Read | `0x1D0` | wheel speeds, for slip detection |
 | Read | `0x13A` | pedal position (candidate) |
 | Read | `0x1AA` | brake pressure (candidate) |
-| Read | `0x320` | ECON button: B2 bit 5 = on, bit 4 = off [V]. Optional input for a gentler torque limit. Changing the PCM's own maps needs a PCM patch |
+| Read | `0x320` | ECON state as reported by the PCM: B2 bit 5 = on, bit 4 = off [V]. The button itself is `0x221` B2 bit 7 [V]. Optional input for a gentler torque limit. Changing the PCM's own maps needs a PCM patch |
 | Send, after capture | `0x143` | 4 bytes, 10 ms, data 00 00 00 [V content] |
 | Send, after capture | `0x166` | 4 bytes, 10 ms, B0 = 10, B1–2 sustained discharge limit in W [V in the J060 battery ECU] |
 | **Never send** | `0x1CF` | hybrid gauge and battery bars. The PCM sends it [V], so a second sender would clash |

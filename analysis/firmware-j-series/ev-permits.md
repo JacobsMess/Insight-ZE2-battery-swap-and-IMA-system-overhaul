@@ -16,7 +16,7 @@ Scripts are in scripts/ev (dis.sh, cal.py, regsim.py, gbrctx.py, tab.py, storesc
 | 713C | 0x5885C | rpm vs table DEA0(ECT) (x 760/1050, y 900/2000); 7155; 48BA (= MAP-derived − baro, ≥ 0); 7152 | DE96 = 98; DE98 = 20 (reload); DE9A = 50 ticks qualify | Intake-pressure / load inhibit. Must hold for 50 ticks; drops immediately when the condition fails. | V logic / I scaling |
 | 713D | 0x588xx | 4B52 (writer 0x54C40–54E80 = max(model, ECT, 45DC)) | DEAC = 3000; DEAE = 2500 when 715A == 4 | Modelled catalyst/exhaust temperature in 0.1 °C | V / I |
 | 7140 | 0x584A0 | 48B2 Δspeed, 483A Δrpm, 714F | DEC0 = −5, DEB8 = −300, DEC4 = 200 (hold) | Hard-deceleration inhibit. 7141 (728A) is disabled. | V |
-| 7142 | 0x59438 (GBR 70D4) | counter 4C34, 715A | DED8 = 480; +DEDE = 1 per tick; −DEDC = 8 per tick; clears < DEDA = 1 | Time limit on cylinder idle | V |
+| 7142 | 0x59438 (GBR 70D4) | counter 4C34, 715A | DED8 = 480 (1 s task, so 8 minutes); +DEDE = 1 per tick; −DEDC = 8 per tick; clears < DEDA = 1 | Time limit on cylinder idle | V |
 | 7143 | 0x5904C | 43-flag list at 0x2160C (via 0x8CB0); APP range faults 6DC6/6DC7 (per 6DC8); 6E4A & 6E4B | – | Fault OR | V |
 | 74BE | 0x713E8 | 7144, 713F, 71EE, B0B8, ECT, rpm, flag pairs 7271/7276, 7652/7653, 71A9/71AB, 735A/735F | 15CF0 = 690 (ECT); 16036 = 1200 (rpm) | Valve-pause actuator permit (follows 7144 and 713F) | V |
 | 78E7 | 0x88374 (GBR 5780) | 7939 = !(6D78\|78B7\|7892) (0x89DE6); 7948; 7802/78E8; 5842 = sat(58D8 + 594E) | 58D8 = table 1AE3C(rpm), −207…−665; threshold 58DE = baro interpolation (1AD70/72 = 7600/3900) of 1AE60/1AE6C vs rpm; hysteresis 1946E = 375 | The IMA must be available and able to absorb regen/friction torque (lower motor window 594E is negative enough) | V / I |
@@ -108,7 +108,7 @@ The motor window 594E/594C (0x89760, 0x89944) comes from the MCM 0x169 limits (4
 2. **78E7 regen-capability window (594E vs 58DE)** through the 58B2 → 58B8 → 5906 chain. This is possible in principle, but the unchanged MCM limits in the log argue against it.
 3. **713C (48BA intake pressure ≥ 98, or rpm above table DEA0).** Opening the throttle raises MAP. This is plausible for slower exits, but it needs 50 ticks to qualify while dropping is immediate, so it is consistent only if the drop happens at the pedal step.
 4. **6CD3 / 6CC5 (VSA F-CAN 0x1AA / 0x1A4)** – external; not visible in the I-CAN log.
-5. **7142 time limit (480 counts)** – this would explain the long-duration outlier, not pedal-step exits.
+5. **7142 time limit (480 counts = 8 minutes)** – too long to explain any logged exit.
 6. **7140 deceleration** – the opposite direction; not a demand exit.
 
 ## 7. Calibration levers (file offsets in the 3090 image)
@@ -122,7 +122,7 @@ The motor window 594E/594C (0x89760, 0x89944) comes from the MCM 0x169 limits (4
 | ECT minimum | DE42 | 600 | Warm-up requirement |
 | Catalyst temperature | DEAC / DEAE | 3000 / 2500 | |
 | Load / MAP | DE96, DEA0/DE92 table, DE9A | 98; 900/2000; 50 | Most likely demand-related lever after the pedal path |
-| Time limit | DED8 / DEDC | 480 / 8 | EV duration |
+| Time limit | DED8 / DEDC | 480 s / 8 | EV duration |
 | Deceleration inhibit | DEC0 / DEB8 / DEC4 | −5 / −300 / 200 | |
 | Valve pause | 15CF0 / 16036 | 690 / 1200 | |
 | Regen window | 1946E, 1AE3C, 1AE60, 1AE6C, 1AD70/72 | – | |

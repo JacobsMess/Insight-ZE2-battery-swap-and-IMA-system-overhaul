@@ -172,7 +172,7 @@ Matched by instruction sequence, not by address. Calibration values that were co
 - **Charge limit when forced discharge is reset** (J060 0x1E9D4, J550 0x1E100): J060 clears the active flag but outputs the leftover ramp
   value as the charge limit. J550 clears the ramp and its counters and keeps the normal limit.
 - When the ramp reaches zero, J060 outputs 0 W for that pass; J550 already returns to the normal limit.
-- Equal: SOC start 74 %, end 70 %, end after a 10 % drop, delay 1800 counts, power threshold −500 W, forced discharge 400 W.
+- Equal: SOC start 74 %, end 70 %, end after a 10 % drop, delay 1800 counts of the 1 s task (30 minutes), power threshold −500 W, forced discharge 400 W.
 
 ---
 

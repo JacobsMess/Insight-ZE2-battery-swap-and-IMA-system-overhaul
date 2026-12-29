@@ -145,7 +145,9 @@ CVT clamp:  P_clamp = f( Te_map + max|T_motor_act, T_motor_req| × (1.01…1.08)
 ## 5. Next steps
 
 1. Log check: 0x12F B2B3 vs 0x13D B5B6 at full throttle in low gear (confirms 0.02 Nm and the 175 Nm reading).
-2. Trace `8136` → line/clamp pressure command and look for saturation (the headroom question for anything above 175 Nm).
+2. (Partly resolved 29 Dec 2026) `8136` feeds the pressure command sent in 0x161 B0-1: torque × ratio × safety factor (0x4B28E, 0x5A2B4) [V]. It is most likely the start clutch [I].
+   - Forward cap 0x1609C is 12,218 above the at-rest value (1,260). The log peak is 8,304 above rest, 68 % of the cap.
+   - The belt clamp output is still untraced.
 3. Decode the source of `86C4` / `8708` (F-CAN from the PCM [I]) and `8A34`.
 4. Only then consider a modest 0x13D B5B6 MITM step with the watchdog in place.
 

@@ -118,3 +118,6 @@ bb66	s16	cal_torque_ceiling_reverse	V	=5250 0.02 Nm = 105 Nm
 8b96	func:int(int x0, int y0, int x1, int y1, int x)	interpolate	V	straight line between two points, flat outside
 8bc0	func:int(int old_x256, int new, ushort k)	lowpass_q16	V	(old * (65536 - k) + new * k) / 65536, result x256
 8bf8	func:uint(ushort old, ushort *fraction, ushort new, ushort k)	lowpass_u16	V	old + (new - old) * k / 65536, unsigned
+ffff8b09	u8	econ_rx	V	ECON state, from F-CAN 0x221
+1af74	map2d	map_pedal_econ_off	V	same values as PCM 0xE910
+1af60	map2d	map_pedal_econ_on	V	same values as PCM 0xE8FC
