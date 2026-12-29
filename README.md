@@ -50,6 +50,7 @@ predate this choice.
 | [`docs/vcu-yaris-project.md`](docs/vcu-yaris-project.md) | **Current plan:** project outline, modifications, VCU design and in-car test plan |
 | [`docs/handover-2026-12-28.md`](docs/handover-2026-12-28.md) | Handover: current state, corrected facts and next steps |
 | [`firmware/inverter`](firmware/inverter) | Patch for the OpenInverter firmware: signed current command with counter, CRC and timeout. PC-tested only |
+| [`firmware/vcu`](firmware/vcu) | VCU firmware, apart from the key-on exchange. PC-tested only |
 | [`docs/oi-motor-parameters.md`](docs/oi-motor-parameters.md) | OpenInverter motor settings from Honda's firmware, and how to find the resolver offset |
 | [`TODO.md`](TODO.md) | the running list of captures, decode work and build steps |
 
