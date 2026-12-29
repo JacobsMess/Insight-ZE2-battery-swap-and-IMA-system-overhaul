@@ -146,8 +146,9 @@ BO_ 542 Unk_21E: 7 XXX
  SG_ Counter : 53|2@0+ (1,0) [0|3] "" XXX
  SG_ Checksum : 51|4@0+ (1,0) [0|15] "" XXX
 
-BO_ 545 Unk_221: 3 XXX
+BO_ 545 EconInput_221: 3 XXX
  SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" XXX
+ SG_ EconButton : 23|1@0+ (1,0) [0|1] "" XXX
  SG_ Counter : 21|2@0+ (1,0) [0|3] "" XXX
  SG_ Checksum : 19|4@0+ (1,0) [0|15] "" XXX
 
@@ -281,5 +282,5 @@ CM_ BO_ 1036 "Multiplexed ASCII frame number: mux1 ZE2-12, mux2 12520 = ZE2-1212
 CM_ BO_ 1029 "Set with 0x164 Handbrake, 0.3 s later. Probably the handbrake warning lamp.";
 CM_ BO_ 800 "ECON button: EconOn set at video2 315.6 s, narrated ECON mode on at 314 s. Off 392-685 s.";
 CM_ BO_ 353 "D1 and D7 rpm-like; D5/D6 change at standstill and auto-stop.";
-CM_ BO_ 545 "ECON button input to the PCM, CVT and BECM: B2 bit 7 = on. Matches 0x320 throughout the log.";
+CM_ BO_ 545 "ECON button input to the PCM, CVT and BECM: D3 bit 7 = on. 0x320 follows it.";
 VAL_ 463 GaugeMode 0 "AutoStop" 1 "Assist" 2 "Regen" 3 "AssistStrong" 4 "EngineOnly" 5 "Charging" ;

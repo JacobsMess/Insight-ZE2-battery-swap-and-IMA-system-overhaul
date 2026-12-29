@@ -5,7 +5,7 @@ V = read in the code or seen in the logs, I = inferred.
 
 ## Signal
 
-- Input: F-CAN `0x221` B2 bit 7 [V]. It matches the state in `0x320` in all of about 7,985 samples of the 1 Dec log.
+- Input: F-CAN `0x221` B2 bit 7 [V]. In the 1 Dec log it matches `0x320` in 19,879 of 19,885 frames; the other 6 are at button presses, where the slower `0x320` lags. (B2 is the third byte, D3 in the log files.)
 - PCM: decoded at 0x3C574 into `6CE0`; state flag `7758`. A lost message counts as ECON off [V].
 - `0x320` B2 bits 5:4 is the PCM's reply (2 = on, 1 = off), not the button itself [V].
 - The CVT and the BECM read `0x221` directly. The DMCM receives neither frame, so ECON cannot reach it [V].
