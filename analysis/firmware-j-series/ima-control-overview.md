@@ -99,7 +99,6 @@ Accessory power (`0x231` B4B5) is subtracted. Including it brings the model erro
 ## 4. Still open
 
 - A drive log that shows the EV table switch (high SOC and `0x41B` B1 at −24 or lower).
-- The `6BCA` permit writer.
 - Task tick periods.
 - BECM SOC counting and resets.
 - The DC-DC link.

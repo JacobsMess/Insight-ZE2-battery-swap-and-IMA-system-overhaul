@@ -20,7 +20,7 @@ Scripts are in scripts/ev (dis.sh, cal.py, regsim.py, gbrctx.py, tab.py, storesc
 | 7143 | 0x5904C | 43-flag list at 0x2160C (via 0x8CB0); APP range faults 6DC6/6DC7 (per 6DC8); 6E4A & 6E4B | – | Fault OR | V |
 | 74BE | 0x713E8 | 7144, 713F, 71EE, B0B8, ECT, rpm, flag pairs 7271/7276, 7652/7653, 71A9/71AB, 735A/735F | 15CF0 = 690 (ECT); 16036 = 1200 (rpm) | Valve-pause actuator permit (follows 7144 and 713F) | V |
 | 78E7 | 0x88374 (GBR 5780) | 7939 = !(6D78\|78B7\|7892) (0x89DE6); 7948; 7802/78E8; 5842 = sat(58D8 + 594E) | 58D8 = table 1AE3C(rpm), −207…−665; threshold 58DE = baro interpolation (1AD70/72 = 7600/3900) of 1AE60/1AE6C vs rpm; hysteresis 1946E = 375 | The IMA must be available and able to absorb regen/friction torque (lower motor window 594E is negative enough) | V / I |
-| 6BCA | **not found** (only the init clear at 0x24784) | read at 0x587FC; packed with 6B46/70CA/6BCB at 0x3A254/0x3A616 | – | Probably a switch input (shift position or similar). 6BCB inhibits regen modes (0x85246). | ? |
+| 6BCA | 0x3A6A0 in 3150 (store through r13 = 6BC9) | booster pressure `44C2` minus baro, both sensors healthy | 0xA214 / 0xA1EC (3150) = −60.0 / −58.7 kPa at sea level | Brake booster vacuum OK; see [ev-full.md](ev-full.md) §5 | V |
 | 6CD3 | decoder 0x3C368 (F-CAN 0x1AA B2 bits 1:0) | must equal 1 | – | VSA/brake-system status; also selects the 58B8 floor (1 → 4538, 2 → table 19E38) | V decode / I meaning |
 | 6CC5 | decoder 0x3C306 (F-CAN 0x1A4 B3 b6; fail-safe 1) | – | DE78/DE7A | Raises the rpm floor | V |
 | 45BA | 0x3B5A8 and others (GBR 44B4) | baro ADC | 4390 (≈ 58.5 kPa) | Barometric pressure in 0.1 mmHg (×101325/760 at 0x4C46E). Altitude limit. | I (strong) |
@@ -102,7 +102,7 @@ The motor window 594E/594C (0x89760, 0x89944) comes from the MCM 0x169 limits (4
 
 ## 6. Conclusions: ranked demand-driven exit candidates
 
-1. **(Most likely, ?) A pedal-position comparison not yet located.** 6BCA (writer not found, read inside the permit chain at 0x587FC) is the prime suspect. Another candidate is a path using 4666 or APP that the GBR/constant-propagation scans missed.
+1. **(Most likely, ?) A pedal-position comparison not yet located.** 6BCA was the suspect here, but it is the brake booster vacuum flag (resolved 29 Dec 2026), not a pedal comparison. The remaining candidate is a path using 4666 or APP that the GBR/constant-propagation scans missed.
    - The log signature is APP-B ≈ 35–36 counts, about 12 counts (≈ 0.23 V) above rest. In 4666 terms that is roughly 8–10 % pedal [I].
    - None of the verified 7137 terms reads 4666 or 58B2 directly.
 2. **78E7 regen-capability window (594E vs 58DE)** through the 58B2 → 58B8 → 5906 chain. This is possible in principle, but the unchanged MCM limits in the log argue against it.
@@ -129,6 +129,5 @@ The motor window 594E/594C (0x89760, 0x89944) comes from the MCM 0x169 limits (4
 | ISC hold | DE3A | 400 | |
 
 **Unresolved:**
-- The 6BCA writer (it is probably written by an indexed or pointer store not covered by the scans).
 - The exact routine that compares pedal position for the about 35-count exit.
 - Next step: trace the readers of 4666/44C6 under every GBR context, and log 0x13A B1 (F-CAN) together with 0x12F B6 to convert the exit point to % pedal.
