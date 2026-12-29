@@ -162,7 +162,7 @@ ffff5984	s16	charge_torque_value	I
 ffff598a	s16	ev_torque_budget	V	min(598C, 594C)
 ffff598c	s16	ev_torque_budget_raw	V	from map 0x1BE80, or 0x1BE6C on a descent at high SOC
 ffff6b46	u8	brake_switch	V	sent as F-CAN 0x17C B4 b0
-ffff6bca	u8	ev_permit_unknown_6bca	V	required by the EV permit; no writer found, meaning unknown
+ffff6bca	u8	ev_permit_booster_vacuum	V	1 = brake booster vacuum OK; required by the EV permit; written in 0x3a6a0
 ffff6cd3	u8	vsa_status	V	0x1AA B2 bits 1:0; EV needs 1
 ffff6d46	u8	cvt_range_flag	V	0x13D B4 b5, probably D range
 ffff6d9a	u8	mcm_can_fault_latch	V	any of the seven MCM frames lost; cleared only at init

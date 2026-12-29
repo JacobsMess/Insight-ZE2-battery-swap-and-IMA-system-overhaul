@@ -34,7 +34,7 @@ This report builds on `/tmp/in2/out/ev_permits.md` and `pcm_cvt.md` §3.2 and co
   - **Exact threshold:** it cannot be computed without the live values of `4CE0`, `594C` and `781C`. See §4.
 - **Checksum (V for the property):** every RWD image (all 17 in `/tmp/in2/bin`) has a **byte sum ≡ 0 (mod 256)**. Byte **0x8400** is a per-version balance byte: 0x81 in 3090, 0x74 in 3150, 0x6E in 3160 [I that this is the intended slot]. No checksum routine was found in the application image, so it is probably in the boot block (0x0000–0x7FFF, not in these files) or done by the flasher [I].
 - **Still unresolved:**
-  - the writer of `6BCA`;
+  - (resolved 29 Dec 2026) `6BCA` = brake booster vacuum OK, written in 0x3A6A0; see §5;
   - the source of `5984`;
   - (resolved 28 Dec 2026) `781C` = high SOC together with a clear downhill, `7823` = slope level from CVT frame 0x41B B1; see [torque-power-rpm-full-system.md](torque-power-rpm-full-system.md) §2.4;
   - the task period (tick length).
@@ -133,7 +133,7 @@ How the torque→load tables work [I]:
 | 74BE (0x713E8) | Set if 7144 and 713F = 0. If 71EE: set when (B0B8 = 0, ECT > 15CF0 (690), rpm ≥ 16036 (1200)), or 7271 & !7276, or 7652 & !7653, or 71A9 & !71AB, or !735A & 735F. 0 if !71EE | 15CF0/16036 | Yes |
 | 78E7 (0x88374) | See §1.1 | 1946C/E, 1AE3C, 1AE60/6C, 1AD70/72 | **Yes. This is the pedal exit** |
 | 6D46 | 0x13D B4 b5 (CVT range-position bit) | – | Constant 1 in the logs |
-| 6BCA | **No writer found** (only the init clear at 0x24784). It is packed as bit 2 next to brake 6B46, 70CA and 6BCB into a diagnostic/CAN byte (0x3A254, 0x3A616) | – | ? |
+| 6BCA | 0x3A6A0 (3150): set at 0x3AA96/0x3AACE, cleared at 0x3AAAC/0x3AAE4/0x3AAFE/0x3AB02 | sets below −60.0 kPa, clears above −58.7 kPa gauge at sea level (tables 0xA214/0xA1EC) | Brake booster vacuum OK, see §5 | V |
 | 6CD3 | F-CAN 0x1AA B2 bits 1:0 = 1 | – | Not logged |
 
 ### 2.2 Request, hold and exit (0x588D2–0x589B6) [V]
@@ -293,12 +293,13 @@ What can2 shows:
 
 ## 5. Unresolved and next steps
 
-1. **`6BCA` writer.** Every scan found nothing beyond the init clear:
-   - literal, GBR (including inherited), base+displacement, R0-indexed, delay-slot, 32-bit, `@-Rn` and call-argument scans;
-   - a corrected dataflow pass (`dfg.py` keeps registers across `bra` and processes delay slots) that did find the similar hidden writers of `78E8` and `598A`.
-   - Remaining possibilities: a DMA/DTC transfer, or a pointer built at run time.
-   - It is reported next to brake `6B46` in a diagnostic byte (bit 2).
-   - **To settle it:** a RAM read of FFFF6BCA (HDS/UDS ReadMemory, or 0x3A254's frame if identified), or emulating the init path.
+1. **`6BCA` (resolved 29 Dec 2026): brake booster vacuum OK.** Addresses are for 37805-RBJ-3150.
+   - **Writer [V]:** 0x3A6A0, called from `ican_task` through 0x39CAE. It loads r13 = FFFF6BC9 (0x3A77A) and stores with `mov.b r0,@(1,r13)`, so the address 6BCA never appears as a literal. It sets the flag at 0x3AA96 and 0x3AACE, and clears it at 0x3AAAC, 0x3AAE4, 0x3AAFE and 0x3AB02.
+   - **Input [V]:** `44C2` (A/D) scaled to pressure `4518`, minus barometric pressure `4526`, gives gauge pressure `451A`. Units are 0.1 mmHg; the code converts with 101325/7600000.
+   - **Thresholds [V]:** by barometric pressure. At sea level it sets below −450 mmHg (−60.0 kPa, table 0xA214) and clears above −440 mmHg (−58.7 kPa, table 0xA1EC). At 390 mmHg barometric both are −390 mmHg. All speed rows are identical.
+   - **Faults [V]:** a fault on either sensor (`44C2`, `44C0`) or a mismatch between them forces 0, which blocks electric cruise.
+   - **Meaning:** the fault codes stored beside this logic (0xA2F4–0xA2FC) are 0557, 0555, 15C2, 15C1, 15C3. P0557 is brake booster pressure sensor circuit low; Honda lists P15C3 as booster sensor A/B incorrect correlation, which matches the two-sensor check.
+   - `6BCB` is the sibling flag from the same pressure with speed-dependent, weaker thresholds below 10 km/h (tables 0xA2E0/0xA2CC).
 2. **Live values.** Read `4D1E`, `5830`/`5832`, `598A`/`598C`, `594C`, `781C`/`7823`, `4668`, `78E8`, `7802` and `78E7` (by RAM read or a debug frame) while pressing into the exit. This would confirm the numeric threshold and the table switch.
 3. **Task periods.** 0x5854C runs from 0x803E6 and 0x59438 from 0x80D1A, at unknown periods.
    - The log gives a minimum exit→re-entry gap of 2.4 s, which suggests 100 ticks ≤ 2.4 s.
