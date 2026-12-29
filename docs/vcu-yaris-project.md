@@ -139,8 +139,20 @@ between two modules.
 
 ### 3.2 Hard-wired safety chain
 
-The contactor coil supply passes through, in series: interlock loop, crash switch, emergency stop, VCU master enable. Opening any
-one drops all three contactors without software. The coils have no built-in diodes [V], so the drivers need suppression.
+Two loops, both able to drop all three contactors without software:
+
+| Loop | Carries | If it opens |
+|---|---|---|
+| Crash switch and emergency stop, in series | the contactor coil supply itself (fused at 3 A) | the coils lose their supply |
+| HV interlock: service plug, inverter cover, HV connectors | about 6 mA from the VCU, not the coil current | the VCU's hardware clears the master-enable latch, which turns the coil supply off |
+
+The interlock is separate because small HVIL contacts aren't rated for the coil current [I]. The VCU master enable is the latch: it turns on
+only while the watchdog is being fed, the interlock is closed and the processor asks for it.
+
+Closing the crash or emergency-stop loop again would restore the coil supply if the latch were still set, so the firmware must clear the
+latch as soon as it sees that loop open, and keep it clear until the next key cycle.
+
+The coils have no built-in diodes [V], so the drivers clamp them.
 
 ### 3.3 Voltage the motor generates
 
@@ -395,53 +407,67 @@ unknown [?]. Start by reporting **half** the real voltage on `0x111`, which look
 
 ## 11. VCU hardware
 
+The board is in [`boards/vcu`](../boards/vcu): schematic, layout, JLC files, full pin map
+([`VCU_pin_map.csv`](../boards/vcu/VCU_pin_map.csv)) and the checks needed before ordering. Untested.
+
 ### 11.1 Approach
 
-Derive it from the repo's socketed STM32G474 board in [`boards/mcm-replacement`](../boards/mcm-replacement), as a new `vcu` build
-in `generator/design.py`. Remove the OpenInverter socket, gate drivers, phase-current inputs, DC-DC serial link and MPI serial input.
-Add the parts below. Keep the watchdog latch from [`boards/mcm-spoof`](../boards/mcm-spoof).
-
-**No high voltage enters this board.** HV readings arrive over CAN from the BMS and the inverter.
+It fits in the MCM's place, using the MCM's outline and its one-piece 108-pin header from the donor. **No high voltage enters this board.**
+HV readings arrive over CAN from the BMS and the inverter.
 
 | Block | Design |
 |---|---|
-| Processor | STM32G474RE, 8 MHz crystal, SWD header |
-| CAN | 3 × TJA1051T/3 with ESD protection. IMA-CAN and private bus: optional 120 ohm on solder jumpers. F-CAN: no termination. **F-CAN transceiver held in silent mode by hardware until a jumper is fitted** |
-| Supply | 12 V permanent and ignition inputs, PTC fuse, reverse diode, SMBJ24A, TPS54360 to 5 V, 3.3 V LDO, self-hold |
+| Processor | STM32G474RB, 8 MHz crystal, SWD header |
+| CAN | 3 × TJA1051T/3 with ESD protection, each with 120 ohm on a solder jumper: fitted on IMA-CAN and the private bus, open on F-CAN. **F-CAN is held silent by hardware until a second jumper is closed** |
+| Supply | permanent 12 V, PTC fuse, reverse diode, SMBJ24A, TPS54360 to 5 V, 3.3 V LDO. IG1 or IGA wakes it, then the processor holds it on |
 | Contactor drivers | three low-side switches with clamps and current sensing |
-| Master enable | flip-flop clocked by the watchdog kick (TPS3431). A missed kick clears it |
-| High-side outputs | inverter 12 V, BMS 12 V, DC-DC enable, pump relay, fan relay |
-| Inputs | ignition, interlock sense, crash sense, emergency-stop sense, brake switch (hard-wired backup) |
-| Analogue | motor temperature, inlet and outlet coolant, 12 V, coil currents, DC-DC output current (isolated Hall sensor on the 12 V output cable) |
+| Master enable | flip-flop clocked by the watchdog kick (TPS3431, 200 ms). A missed kick or an open interlock clears it (section 3.2) |
+| High-side outputs | inverter 12 V, BMS 12 V, DC-DC enable |
+| Low-side outputs | Honda relays 1 and 2 (A7, A6), pump PWM, fault lamp, buzzer |
+| Digital inputs | IG1, IGA, interlock, crash and emergency stop, brake switch. High means on or healthy, so a broken wire reads as a fault |
+| Analogue | 12 V, coil supply, three coil currents, inlet and outlet coolant, one spare thermistor, DC-DC output current (isolated Hall sensor on the 12 V output cable) |
 | Logging | UART to an ESP32 module. Transmit-only from the STM32 while the key is on |
-| Outputs to driver | one fault lamp and buzzer |
+
+The motor temperature sensor goes to the inverter board, which reports it on CAN.
+
+**F-CAN termination is open until measured.** The donor MCM has two 62 ohm resistors on both of its CAN pairs, so the stock MCM probably
+terminates F-CAN [I]. Measure A30 to A31 on the unplugged MCM: about 124 ohm means close the VCU's F-CAN 120 ohm jumper. If so, unplugging the MCM
+for T0 also removes one end's termination from F-CAN. Fit 120 ohm across A30 and A31 for that test.
 
 ### 11.2 Pin map
 
-Existing assignments are kept where the function is unchanged. New ones reuse pins freed by the removed circuits, and need checking
-in CubeMX before layout.
+Checked against the STM32G474RE pin functions in KiCad's library by `build.py check`.
 
 | Pin | Function | | Pin | Function |
 |---|---|---|---|---|
 | PA11 / PA12 | IMA-CAN RX / TX (FDCAN1) | | PC7 | main+ drive |
 | PB12 / PB13 | F-CAN RX / TX (FDCAN2) | | PC8 | precharge drive |
-| PA8 / PA15 | private CAN RX / TX (FDCAN3) | | PB5 | main- drive (new) |
-| PC9 | inverter 12 V | | PC4 | DC-DC enable (new) |
-| PC10 | BMS 12 V | | PA4 | watchdog kick (new) |
-| PC6 | pump PWM | | PA5 | master enable request (new) |
-| PC11 / PC12 | pump and fan relays | | PA6 | interlock sense (new) |
-| PD2 | supply self-hold | | PA0 | crash and e-stop sense (new) |
-| PC13 / PA7 | IG1 / IGA sense | | PC0 / PC1 | main / precharge coil current (new) |
-| PB1 | 12 V measurement | | PC3 | motor temperature |
-| PB10 / PB11 | ESP32 logger UART (new) | | PA1 / PB0 | coolant temperatures (new) |
-| PA2 / PA3 | debug UART | | PB14 / PB15 | spare |
-| PB2 | DC-DC output current (new; freed from the DC-DC serial link) | | | |
+| PA8 / PA15 | private CAN RX / TX (FDCAN3) | | PB5 | main- drive |
+| PC9 | inverter 12 V | | PC0 / PC1 / PC2 | main+ / precharge / main- coil current |
+| PC10 | BMS 12 V | | PC5 | coil supply voltage |
+| PC4 | DC-DC enable | | PA4 | watchdog kick, also clocks the latch |
+| PC11 / PC12 | Honda relay 1 (A7) / relay 2 (A6) | | PA5 | master enable request |
+| PC6 | pump PWM (A28) | | PA6 | interlock sense |
+| PB3 / PB9 | fault lamp / buzzer | | PA0 | crash and emergency-stop sense |
+| PC13 / PA7 | IG1 / IGA sense | | PB14 | brake switch |
+| PD2 | supply self-hold | | PB1 | 12 V measurement |
+| PA1 / PB0 | coolant inlet / outlet temperature | | PB2 | DC-DC output current |
+| PB10 / PB11 | ESP32 logger UART | | PC3 | spare thermistor |
+| PA2 / PA3 | debug UART | | PB7 | on-board LED |
 
 ### 11.3 Connections to the car
 
-The old MCM connector A carries almost everything needed: 12 V (A2), ground (A4), IG1 (A3), IGA (A1), IMA-CAN (A8, A9), F-CAN
-(A30, A31), relay drives (A6, A7) and pump PWM (A28) [V, from the wiring manual]. The resolver wires on connector B go to the inverter,
-not the VCU. The Captur and inverter share a separate new connector.
+| MCM socket | Use |
+|---|---|
+| A | The car's own plug: 12 V (A2), ground (A4), IG1 (A3), IGA (A1), IMA-CAN (A8, A9), F-CAN (A30, A31), relay coils (A6, A7), pump PWM (A28) [V, from the wiring manual] |
+| B | New loom on the donor's plug: Captur pack, main- contactor, interlock loop, crash and emergency-stop loop |
+| C | New loom on the donor's plug: inverter board, DC-DC enable, lamp, buzzer, brake switch, coolant sensors, DC-DC current sensor |
+| E | Not used |
+
+**Never plug the car's own B connector into the VCU.** It carries the resolver, which goes to the inverter, and the VCU has 12 V on that socket.
+
+Relay 2 fed Honda's IPU fan [V, from the wiring manual], so it's the natural supply for the coolant pump or fan. What relay 1 powers must be
+confirmed on the car before the VCU switches it [I].
 
 ---
 
@@ -705,7 +731,7 @@ Each test must pass before the next. Tests T0–T2 can be done with the stock sy
 
 | Test | What | Pass |
 |---|---|---|
-| **T0** | Log both buses: key-on, key-off, and MCM unplugged with key on for 30 s | Key-on sequence and the MCM's F-CAN messages are known |
+| **T0** | Log both buses: key-on, key-off, and MCM unplugged with key on for 30 s (F-CAN may need 120 ohm added, section 11.1) | Key-on sequence and the MCM's F-CAN messages are known |
 | **T1** | HV isolated, phases disconnected: insulation at 500 V, resistance, inductance | At least 10 megohm to chassis, phases balanced within 5 % |
 | **T2** | Phases still disconnected and insulated, engine at idle, then 2,000 rpm: generated voltage and resolver signals | Voltage proportional to rpm, 35–55 V peak per 1,000 rpm; projected peak at 6,300 rpm below 350 V |
 | **T3** | VCU replaces the MCM, no HV, S0, 36 % SOC | Car starts on the 12 V starter and runs with no unexpected PCM faults. 12 V battery on a charger |

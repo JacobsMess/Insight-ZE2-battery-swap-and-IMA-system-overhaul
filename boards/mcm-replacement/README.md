@@ -3,6 +3,10 @@
 > **Status: v0.2, routed, unbuilt.** No boards have been made. The four harness connectors, the board outline and
 > the mounting holes are placeholders until the real MCM PCB is measured (see [Before ordering](#before-ordering)).
 > The design was produced with an AI assistant from my brief and is up for review.
+>
+> **Don't order the files in this folder.** On every routed version the 12 V surge diode D2 (SMBJ24A) is backwards and would short the
+> supply. The generator is fixed, the boards aren't re-made. Also open: the 47k/10k dividers on IG1 and IGA give 2.1 V at 12 V, below
+> the 2.31 V the STM32 needs to read a high.
 
 A board that takes the place of the Insight ZE2's motor control module (MCM). It plugs into the MCM's own harness
 connectors, which are desoldered from a donor MCM, and keeps the rest of the stock IMA hardware: the MPI (inverter

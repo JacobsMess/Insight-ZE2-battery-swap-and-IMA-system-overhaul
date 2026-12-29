@@ -220,7 +220,7 @@ def power(d):
     s = 'power'
     d.add('F', 'Device:Polyfuse', FP['FUSE'], 'PTC 3A hold', {1: 'VBU', 2: 'VBU_F'}, s, mpn='Littelfuse 2920L300/33MR')
     d.add('D', 'Device:D_Schottky', FP['SMC'], 'B540C', {2: 'VBU_F', 1: 'V12'}, s, mpn='B540C-13-F')
-    d.add('D', 'Device:D_TVS', FP['SMB'], 'SMBJ24A', {1: 'GND', 2: 'V12'}, s, mpn='SMBJ24A')
+    d.add('D', 'Device:D_TVS', FP['SMB'], 'SMBJ24A', {1: 'V12', 2: 'GND'}, s, mpn='SMBJ24A')  # pad 1 = cathode
     d.add('C', 'Device:C_Polarized', FP['CPE'], '47u 35V', {1: 'V12', 2: 'GND'}, s)
     d.C('V12', 'GND', '10u 50V', s, FP['C1206'])
     d.C('V12', 'GND', '100n 50V', s)
