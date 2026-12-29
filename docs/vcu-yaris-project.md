@@ -567,9 +567,12 @@ IMA-CAN messages run in **every** state from WAKE onwards, with zero torque and 
    "Bus" below means the inverter board's voltage, "pack" means BMS 9005. Both must be fresh, and 9005 must agree with 9006 within 2 %.
 2. Bus below **20 V + 0.055 V per rpm**, using engine rpm from `0x17D`. If not, a contactor may be welded: stop. At 800 rpm the limit is 64 V,
    against 33–39 V made by the motor [I, confirm in T2]. Above 2,500 rpm, or without a fresh `0x17D`, wait instead.
+   The bus takes time to bleed down, so only call it a weld after 15 s above the limit with the engine below 2,500 rpm [starting value].
 3. Close main-. The bus must stay below the same limit. This proves main+ isn't welded.
 4. Close precharge. The bus must reach 95 % of pack voltage within 3 s and rise along the expected curve.
-5. Close main+, wait 100 ms, open precharge.
+   If the bus goes above 105 % of the pack, open everything and start again. Revving the engine can lift it there, about 30 V above the pack at
+   5,700–6,000 rpm [I, PC model], and main+ must not close onto that difference.
+5. Close main+ only if the pack reading is under 200 ms old, wait 100 ms, open precharge.
 6. The bus must hold within 2 % of the pack for 300 ms.
 7. Enable the DC-DC. Allow the inverter to run once 12 V has risen.
 
