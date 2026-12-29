@@ -66,7 +66,7 @@
 89934	func	torque_windows_from_169	I	windows 5968/596A
 89b3a	func	charge_torque	I	writes FFFF5984
 89d86	func	ima_manager	V	calls the IMA torque functions in order, then arbitrates the request FFFF5942
-803e6	func	task_803e6	I	periodic task that runs the EV permit; period unknown
+803e6	func	task_803e6	I	periodic task that runs the EV permit; 10 ms main cycle
 ffff44c4	s16	app_a_raw	V	accelerator pedal sensor A, AN0 >> 6
 ffff44c6	s16	app_b_raw	V	accelerator pedal sensor B, AN16 >> 6
 ffff4538	s16	demand_floor_45xx	I	floor for the total demand
@@ -229,9 +229,9 @@ de78	s16[12]	cal_ev_rpm_floor	V	=1600,1200,1000,950,1100,1050 rpm, then offsets
 de96	s16	cal_ev_intake_pressure	V	=98
 deac	s16	cal_ev_catalyst_enter	I	=3000 0.1 C
 deae	s16	cal_ev_catalyst_stay	I	=2500 0.1 C
-deb0	s16	cal_ev_entry_delay_ticks	V	=45
-deb2	s16	cal_ev_reentry_lockout_ticks	V	=100
-ded8	s16	cal_cyl_idle_limit_ticks	V	=480
+deb0	s16	cal_ev_entry_delay_ticks	V	=45 10 ms counts = 0.45 s
+deb2	s16	cal_ev_reentry_lockout_ticks	V	=100 10 ms counts = 1.0 s
+ded8	s16	cal_cyl_idle_limit_ticks	V	=480 1 s counts = 8 min
 deda	s16	cal_cyl_idle_clear_below	V	=1
 dedc	s16	cal_cyl_idle_decrement	V	=8
 dede	s16	cal_cyl_idle_increment	V	=1
@@ -276,8 +276,8 @@ dede	s16	cal_cyl_idle_increment	V	=1
 1bcb0	s16	cal_discharge_permit_stay	V	=1500 W
 1be6c	map2d	map_ev_power_budget_descent	V	W, speed x SOC; used only when FFFF781C is set and FFFF7823 > 8
 1be80	map2d	map_ev_power_budget	V	W, speed x SOC; the normal table
-e910	map2d	map_pedal_a	V	pedal x speed
-e8fc	map2d	map_pedal_b	V	pedal x speed
+e910	map2d	map_pedal_a	V	pedal x speed, ECON off
+e8fc	map2d	map_pedal_b	V	pedal x speed, ECON on
 e7e0	map1d	map_pedal_to_load	V
 2160c	ptr[43]	ev_fault_flag_list	V	43 pointers to fault flags
 240c8	ptr[20]	torque_to_load_map_list	I	20 rpm-banded torque to load tables
@@ -307,3 +307,5 @@ a3180	helper	sar_s32	V	arithmetic shift r0 right by r1
 97b8	func:int(int a, int b, int c)	mul_div_s32	V	a * b / c, 64 bit intermediate, saturated
 98bc	func:uint(uint a, uint b, uint c)	mul_div_u32	V	a * b / c, 64 bit intermediate, saturated
 2aec8	func:uint(void)	get_irq_mask	V	interrupt level from the status register
+ffff7758	u8	econ_on	V	ECON state, from F-CAN 0x221 B2 bit 7
+ef30	map2d	map_econ_load_cap	V	load cap with ECON on

@@ -25,8 +25,8 @@ This report builds on `/tmp/in2/out/ev_permits.md` and `pcm_cvt.md` §3.2 and co
   - So **EV ends when the pedal asks for more engine-equivalent torque than the motor's EV power budget can supply at the current rpm.** At a given rpm that amounts to a pedal threshold. It moves with SOC (through the table) and with speed (through the pedal maps, which give more output per pedal above 60–80 km/h). There is **no upper speed limit** anywhere in the EV permits.
 - **Entry:**
   - EV starts as a deceleration fuel cut. The pedal is normally at rest, which clears `7802` and therefore `78E8`'s effect.
-  - All permits must hold for **45 ticks** (cal DEB0).
-  - After the previous cut there is a **100-tick re-entry lockout** (cal DEB2).
+  - All permits must hold for **45 ticks = 0.45 s** (cal DEB0).
+  - After the previous cut there is a **100-tick (1.0 s) re-entry lockout** (cal DEB2).
   - The VCM state machine (0x59138) then puts every cylinder into idle (`715A` = 4, `7154`).
 - **Log check:**
   - **Matches the model:** exits happen with the pedal pressed, at a fairly consistent APP-B of 33–38 counts (rest 24). Re-entry happens only after the pedal is released.
@@ -37,7 +37,7 @@ This report builds on `/tmp/in2/out/ev_permits.md` and `pcm_cvt.md` §3.2 and co
   - (resolved 29 Dec 2026) `6BCA` = brake booster vacuum OK, written in 0x3A6A0; see §5;
   - the source of `5984`;
   - (resolved 28 Dec 2026) `781C` = high SOC together with a clear downhill, `7823` = slope level from CVT frame 0x41B B1; see [torque-power-rpm-full-system.md](torque-power-rpm-full-system.md) §2.4;
-  - the task period (tick length).
+  - (resolved 29 Dec 2026) task periods: the permit timers run at 10 ms and the cylinder idle counter at 1 s; see §5.
 
 ---
 
@@ -271,9 +271,9 @@ What can2 shows:
 | Lower minimum speed | DE68–DE72 | 25/22, 18/15, 15/12 (enter/stay) | Lower | |
 | rpm floor | DE7C–DE8E, 1068C (VSS idle target 1500/1350/950 rpm at 12/16/18 km/h) | ~1050/1100 | Lower | Keep above the CVT minimum |
 | rpm ceiling | DE3C/DE3E | 3200/3000 | – | Not limiting at 60 mph |
-| Time limit | DED8 (limit), DEDE (+1/tick), DEDC (−8/tick) | 480 / 1 / 8 | DED8 up to 32767 | Tick of the 0x59438 task unknown. The log has 16.5 s without hitting it |
-| Entry delay | DEB0 | 45 ticks | Lower | |
-| Re-entry lockout | DEB2 | 100 ticks | Lower | |
+| Time limit | DED8 (limit), DEDE (+1/tick), DEDC (−8/tick) | 480 / 1 / 8 | DED8 up to 32767 | 1 s counts, so 8 minutes; clears 8 times faster (1 minute) |
+| Entry delay | DEB0 | 45 ticks (0.45 s) | Lower | |
+| Re-entry lockout | DEB2 | 100 ticks (1.0 s) | Lower | |
 | Catalyst model | DEAC/DEAE | 3000/2500 | Lower | |
 | Load inhibit | DE96/DE9A, DEA0 | 98, 50, 900/2000 | – | Frozen during EV |
 | Regen-capability permit | 1946C/1946E, 1AE60/1AE6C, 1AD70/72 | 0/−375 … | – | |
@@ -301,10 +301,10 @@ What can2 shows:
    - **Meaning:** the fault codes stored beside this logic (0xA2F4–0xA2FC) are 0557, 0555, 15C2, 15C1, 15C3. P0557 is brake booster pressure sensor circuit low; Honda lists P15C3 as booster sensor A/B incorrect correlation, which matches the two-sensor check.
    - `6BCB` is the sibling flag from the same pressure with speed-dependent, weaker thresholds below 10 km/h (tables 0xA2E0/0xA2CC).
 2. **Live values.** Read `4D1E`, `5830`/`5832`, `598A`/`598C`, `594C`, `781C`/`7823`, `4668`, `78E8`, `7802` and `78E7` (by RAM read or a debug frame) while pressing into the exit. This would confirm the numeric threshold and the table switch.
-3. **Task periods.** 0x5854C runs from 0x803E6 and 0x59438 from 0x80D1A, at unknown periods.
-   - The log gives a minimum exit→re-entry gap of 2.4 s, which suggests 100 ticks ≤ 2.4 s.
-   - But a 16.5 s EV episode did not hit the 480-tick limit.
-   - So the two run in different-rate tasks [I].
+3. **Task periods (resolved 29 Dec 2026) [V].** 0x5854C runs from 0x803E6 in the 10 ms main cycle; 0x59438 runs from 0x80D1A once a second.
+   - Entry delay 0.45 s and re-entry lockout 1.0 s. The logged minimum exit→re-entry gap of 2.4 s fits.
+   - The cylinder idle limit is 480 s = **8 minutes** of cylinder idle. The count falls by 8 a second otherwise, so a full count clears in 1 minute.
+   - Why Honda chose this limit is still unknown.
 4. A log with F-CAN 0x158/0x13A and I-CAN 0x173 together at 90–100 km/h would validate the speed rows.
 
 ---

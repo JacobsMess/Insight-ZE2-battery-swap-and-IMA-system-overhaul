@@ -78,7 +78,7 @@ Names marked opendbc come from comma.ai's opendbc Honda files. The rest are this
 | 0x1D0 | 20 ms | **Four wheel speeds**, 15-bit × 0.01 km/h (opendbc) ✔. |
 | 0x1DC | 4 B, 20 ms | **D2D3 engine rpm** ✔, an independent copy of 0x17C (about 0.5 rpm mean difference). D1 const 2. |
 | 0x21E | 7 B, 40 ms | D3 is 50–52, temp-like. The rest is const. |
-| 0x221 | 3 B, 40 ms | D1 is 49–53, temp-like. D2 const 0xFD. |
+| 0x221 | 3 B, 40 ms | D1 is 49–53, temp-like. D2 const 0xFD. **D3 bit7 = ECON on** ✔: the input the PCM, CVT and BECM read; `0x320` follows it. |
 | 0x294 | 40 ms | D1 is 0x08, 0x28 or 0x48. D6 is 89–92, temp-like. |
 | 0x305, 0x374, 0x401, 0x428, 0x454, 0x6C1, 0x3D7, 0x143 | various | Const apart from the counter. |
 | 0x309 | 100 ms | **D1D2 speed at 0.015 km/h per bit; D3 and D4 speed at 1.5 km/h per bit**, measured against 0x158. |

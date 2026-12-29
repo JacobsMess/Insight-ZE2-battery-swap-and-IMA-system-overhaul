@@ -26,7 +26,7 @@ PCM addresses are for 37805 3090/3150/3160, which share code. **V** = read from 
 | Faults | none, including APP sensor faults | |
 | Hard-decel inhibit | | |
 | Valve-pause actuator | ready | |
-| Time limit | 480 ticks | DED8 |
+| Time limit | 480 s (8 minutes) of cylinder idle | DED8 |
 | Motor target | `592C` > 0 | DE74/DE76 |
 
 **Pedal exit** (logic V, threshold I). EV ends when both of these hold:
@@ -96,10 +96,11 @@ Accessory power (`0x231` B4B5) is subtracted. Including it brings the model erro
 
 **The PCM image sums to 0 mod 256.** Byte 0x8400 is the per-version balance byte. No checksum routine was found in the application, so the flasher or boot block probably checks it. A modified calibration needs the balance byte fixed, and needs testing on a spare PCM.
 
+The ECON button changes the pedal map, a load cap, light brake regen and cruise control, but no electric cruise permit. See [econ-button.md](econ-button.md).
+
 ## 4. Still open
 
 - A drive log that shows the EV table switch (high SOC and `0x41B` B1 at −24 or lower).
-- Task tick periods.
 - BECM SOC counting and resets.
 - The DC-DC link.
 - DMCM current-sensor gain.

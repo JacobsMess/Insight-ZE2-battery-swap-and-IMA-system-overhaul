@@ -20,6 +20,7 @@ It also covers Peter Perkins' CR-Z forum material, which includes the IMAC&C sou
 | **[ima-control-overview.md](ima-control-overview.md)** | **Start here:** the complete EV and assist/regen picture, and the levers for MITM, BECM replacement, Open-sight and PCM reflash |
 | [ev-full.md](ev-full.md), [ev-permits.md](ev-permits.md) | EV state machine, every permit, pedal exit, log validation |
 | [ev-cruise-slider.md](ev-cruise-slider.md) | Slider-driven EV cruise with the pedal at rest: coast fuel-cut limits, no PCM torque-mismatch DTC, CVT coast ratio, `0x115` substitution plan |
+| [econ-button.md](econ-button.md) | What the ECON button changes in the PCM, CVT and battery ECU |
 | [pcm-maps.md](pcm-maps.md) | PCM torque modes, demand chain, assist/regen maps and limits |
 | [mcm-limits.md](mcm-limits.md) | DMCM `0x141` chain (car matches J040), `0x261` from the BECM, current clamps |
 | [motor-model.md](motor-model.md) | IMA motor constants, torque and power limits at 130 V, back-EMF |
@@ -75,7 +76,6 @@ Confidence: **verified** means read from code or data. **Inferred** means the ph
 
 - PCM assist/regen map contents (`0x16Fxx–0x182xx`).
 - What PCM words `4B52` (possibly speed), `45BA` and the idle-target words are.
-- The task tick period, which sets the timeout length.
 - DMCM phase-current scaling and over-current trip.
 - Exact baud rates.
 - The DC-DC (SCIMD/SCIDM) link. BECM SIO3, with 12-byte 8E1 frames, is a candidate.

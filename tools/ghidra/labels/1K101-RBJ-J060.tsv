@@ -484,7 +484,7 @@
 10bc2	s16	cal_high_soc_start	V	=7400 0.01 %
 10bc4	s16	cal_high_soc_end	V	=7000 0.01 %
 10bbe	s16	cal_high_soc_drop_end	V	=1000 0.01 %
-10bb8	s16	cal_high_soc_delay	I	=1800 10 ms counts
+10bb8	s16	cal_high_soc_delay	V	=1800 1 s counts = 30 min
 10ba2	s16	cal_forced_discharge_mode_22	V	=220 W
 10ba4	s16	cal_forced_discharge_other	V	=400 W
 10b7c	s16	cal_forced_charge_max	V	=-200 W
@@ -585,3 +585,4 @@
 10280	map1d	map_chg_overheat_step_2nd	V	W per step
 10298	map1d	map_chg_overheat_step_peak	V	W per step
 104b8	map1d	map_charge_efficiency_alt	V	0.01 % over SOC 0.01 %
+807fa0	u8	econ_rx	V	ECON state, from F-CAN 0x221; used by the battery fan only
