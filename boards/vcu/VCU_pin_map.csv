@@ -1,0 +1,154 @@
+where,pin,net,function,x_mm,y_mm
+STM32G474RBT3,PA11,IMA_RXD,IMA-CAN receive,,
+STM32G474RBT3,PA12,IMA_TXD,IMA-CAN transmit,,
+STM32G474RBT3,PB12,FCAN_RXD,F-CAN receive,,
+STM32G474RBT3,PB13,FCAN_TXD,F-CAN transmit,,
+STM32G474RBT3,PA8,PCAN_RXD,private CAN receive,,
+STM32G474RBT3,PA15,PCAN_TXD,private CAN transmit,,
+STM32G474RBT3,PC7,MAINP_EN,"main+ coil, low side",,
+STM32G474RBT3,PC8,PRE_EN,"precharge coil, low side",,
+STM32G474RBT3,PB5,MAINN_EN,"main- coil, low side",,
+STM32G474RBT3,PA4,KICK,watchdog kick; its rising edge also clocks the master-enable latch,,
+STM32G474RBT3,PA5,MASTER_REQ,master-enable request (latch data),,
+STM32G474RBT3,PC9,INV_EN,inverter 12 V,,
+STM32G474RBT3,PC10,BMS_EN,Captur BMS 12 V,,
+STM32G474RBT3,PC4,DCDC_REQ,DC-DC enable (IGCT),,
+STM32G474RBT3,PC11,RLY1_EN,Honda relay 1 (IGHLD),,
+STM32G474RBT3,PC12,RLY2_EN,"Honda relay 2 (IGHLD2, was the IPU fan feed)",,
+STM32G474RBT3,PC6,PUMP_PWM,coolant pump PWM,,
+STM32G474RBT3,PB3,LAMP_EN,fault lamp,,
+STM32G474RBT3,PB9,BUZZ_EN,buzzer,,
+STM32G474RBT3,PB7,LED,on-board LED,,
+STM32G474RBT3,PD2,HOLD,supply self-hold,,
+STM32G474RBT3,PC13,IG1_SNS,"ignition IG1, high = on",,
+STM32G474RBT3,PA7,IGA_SNS,"IGA, high = on",,
+STM32G474RBT3,PB14,BRAKE_SNS,"brake switch, high = 12 V present",,
+STM32G474RBT3,PA6,ILK_SNS,"interlock loop, high = closed",,
+STM32G474RBT3,PA0,SAFE_SNS,"crash switch and emergency stop, high = closed",,
+STM32G474RBT3,PC5,COIL_SNS,coil supply after the master switch,,
+STM32G474RBT3,PC0,MAINP_I,main+ coil current,,
+STM32G474RBT3,PC1,PRE_I,precharge coil current,,
+STM32G474RBT3,PC2,MAINN_I,main- coil current,,
+STM32G474RBT3,PB1,V12_SNS,12 V supply,,
+STM32G474RBT3,PB2,HALL_ADC,DC-DC output current,,
+STM32G474RBT3,PA1,TIN_ADC,coolant inlet temperature,,
+STM32G474RBT3,PB0,TOUT_ADC,coolant outlet temperature,,
+STM32G474RBT3,PC3,TSP_ADC,spare thermistor,,
+STM32G474RBT3,PB10,LOG_TX,logger UART out,,
+STM32G474RBT3,PB11,LOG_RX,logger UART in,,
+STM32G474RBT3,PA2,DBG_TX,debug UART out,,
+STM32G474RBT3,PA3,DBG_RX,debug UART in,,
+STM32G474RBT3,PA13,SWDIO,SWD,,
+STM32G474RBT3,PA14,SWCLK,SWD,,
+STM32G474RBT3,PB8,BOOT0,BOOT0,,
+STM32G474RBT3,PG10,NRST,reset,,
+STM32G474RBT3,PF0,HSE_IN,8 MHz crystal,,
+STM32G474RBT3,PF1,HSE_OUT,8 MHz crystal,,
+header,A1,IGA,IGA wake,141.3,20.1
+header,A2,VBU,permanent 12 V,138.197,20.1
+header,A3,IG1,ignition,135.094,20.1
+header,A4,GND,power ground,131.991,20.1
+header,A5,,not connected,128.887,20.1
+header,A6,RLY2,"relay 2 coil, low side",125.784,20.1
+header,A7,RLY1,"relay 1 coil, low side",122.681,20.1
+header,A8,IMA_H,IMA-CAN H,117.203,20.1
+header,A9,IMA_L,IMA-CAN L,114.1,20.1
+header,A10,,not connected,141.1,15.7
+header,A11,,not connected,138.6,15.7
+header,A12,,not connected,136.1,15.7
+header,A13,,not connected,133.6,15.7
+header,A14,,not connected,131.1,15.7
+header,A15,,not connected,128.6,15.7
+header,A16,,not connected,126.1,15.7
+header,A17,,not connected,123.6,15.7
+header,A18,,not connected,121.1,15.7
+header,A19,,not connected,118.6,15.7
+header,A20,,not connected,116.1,15.7
+header,A21,,not connected,113.6,15.7
+header,A22,,not connected,141.1,12.1
+header,A23,,not connected,138.6,12.1
+header,A24,,not connected,136.1,12.1
+header,A25,,not connected,131.1,12.1
+header,A26,,not connected,128.6,12.1
+header,A27,,not connected,123.6,12.1
+header,A28,PUMP,"pump PWM, pulls low",121.1,12.1
+header,A29,,not connected,118.6,12.1
+header,A30,FCAN_H,F-CAN H,116.1,12.1
+header,A31,FCAN_L,F-CAN L,113.6,12.1
+header,B1,ILK_OUT,interlock loop out,108.0,20.1
+header,B2,SAFE_OUT,12 V to crash switch and emergency stop,105.202,20.1
+header,B3,GND,ground,102.14,20.1
+header,B4,BMS12,Captur pin 1,99.078,20.1
+header,B5,GND,Captur pin 6,96.016,20.1
+header,B6,,not connected,90.798,20.1
+header,B7,MAINN_LS,main- coil return,88.2,20.1
+header,B8,,not connected,107.8,15.7
+header,B9,GND,ground,105.3,15.7
+header,B10,GND,ground,102.8,15.7
+header,B11,GND,ground,100.3,15.7
+header,B12,GND,ground,97.8,15.7
+header,B13,GND,ground,95.3,15.7
+header,B14,COIL12,Captur pin 7,92.8,15.7
+header,B15,COIL12,main- coil supply,90.3,15.7
+header,B16,MAINP_LS,Captur pin 4,87.8,15.7
+header,B17,ILK_RET,interlock loop return,107.8,12.1
+header,B18,GND,ground,105.3,12.1
+header,B19,SAFE_RET,return from crash switch and emergency stop,102.8,12.1
+header,B20,GND,ground,97.8,12.1
+header,B21,PCAN_H,Captur pin 5,95.3,12.1
+header,B22,PCAN_L,Captur pin 10,92.8,12.1
+header,B23,GND,ground,90.3,12.1
+header,B24,PRE_LS,Captur pin 3,87.8,12.1
+header,C1,INV12,inverter board 12 V,81.5,20.1
+header,C2,DCDC_EN,Yaris DC-DC enable (IGCT),78.742,20.1
+header,C3,PCAN_H,inverter CAN H,73.691,20.1
+header,C4,PCAN_L,inverter CAN L,71.218,20.1
+header,C5,GND,ground,68.746,20.1
+header,C6,LAMP,"fault lamp, low side",66.273,20.1
+header,C7,BUZZ,"buzzer, low side",63.8,20.1
+header,C8,GND,inverter ground,81.3,15.7
+header,C9,GND,ground,78.8,15.7
+header,C10,GND,ground,76.3,15.7
+header,C11,GND,ground,73.8,15.7
+header,C12,GND,ground,71.3,15.7
+header,C13,BRAKE,"brake switch, 12 V when pressed",68.8,15.7
+header,C14,DRV12,12 V for lamp and buzzer,66.3,15.7
+header,C15,GND,ground,63.8,15.7
+header,C16,T_IN,coolant inlet NTC,81.3,12.1
+header,C17,T_OUT,coolant outlet NTC,78.8,12.1
+header,C18,T_SP,spare NTC,76.3,12.1
+header,C19,GND,sensor ground,73.8,12.1
+header,C20,HALL,DC-DC current sensor signal,71.3,12.1
+header,C21,+5V_SENS,DC-DC current sensor 5 V,66.3,12.1
+header,C22,GND,ground,63.8,12.1
+header,E1,,not connected,39.0,20.1
+header,E2,,not connected,35.918,20.1
+header,E3,,not connected,32.837,20.1
+header,E4,,not connected,29.755,20.1
+header,E5,,not connected,26.674,20.1
+header,E6,,not connected,23.592,20.1
+header,E7,,not connected,20.511,20.1
+header,E8,,not connected,14.882,20.1
+header,E9,,not connected,11.8,20.1
+header,E10,,not connected,38.8,15.7
+header,E11,,not connected,36.3,15.7
+header,E12,,not connected,33.8,15.7
+header,E13,,not connected,31.3,15.7
+header,E14,,not connected,28.8,15.7
+header,E15,,not connected,26.3,15.7
+header,E16,,not connected,23.8,15.7
+header,E17,,not connected,21.3,15.7
+header,E18,,not connected,18.8,15.7
+header,E19,,not connected,16.3,15.7
+header,E20,,not connected,13.8,15.7
+header,E21,,not connected,11.3,15.7
+header,E22,,not connected,38.8,12.1
+header,E23,,not connected,36.3,12.1
+header,E24,,not connected,33.8,12.1
+header,E25,,not connected,28.8,12.1
+header,E26,,not connected,26.3,12.1
+header,E27,,not connected,21.3,12.1
+header,E28,,not connected,18.8,12.1
+header,E29,,not connected,16.3,12.1
+header,E30,,not connected,13.8,12.1
+header,E31,,not connected,11.3,12.1

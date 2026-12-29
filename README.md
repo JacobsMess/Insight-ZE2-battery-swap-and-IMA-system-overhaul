@@ -65,6 +65,7 @@ tools/                  logger firmware
 boards/
   mcm-spoof/            option A: hw/ (KiCad + generators), firmware/, docs/, tests/
   mcm-replacement/      option B, "Open-sight": stm32/ and esp32/ (OI built in), socketed/ (OI mini plug-in), generator/, pin map
+  vcu/                  option C, current plan: the VCU that takes the MCM's place
 ```
 
 Each board folder is self-contained: its README covers how it works, ordering and building from source.
