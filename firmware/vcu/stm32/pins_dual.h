@@ -61,7 +61,7 @@ typedef struct { GPIO_TypeDef *port; uint8_t n; } pin_t;
 #define BLOCKS_BAUD     2400
 
 // ---- Analogue: ADC1 channels, then ADC2. All pins are in analogue mode from reset
-enum { A_COIL_P, A_COIL_PRE, A_COOLANT_1, A_COOLANT_2, A_V12, A_DCDC, A_COIL_SUPPLY, A_COUNT };
+enum { A_COIL_P, A_COIL_PRE, A_COOLANT_1, A_COOLANT_2, A_V12, A_DCDC, A_COIL_SUPPLY, A_BATT_NORMAL, A_BATT_T2, A_COUNT };
 static const struct { uint8_t adc, ch; } ANALOGUE[A_COUNT] = {
     [A_COIL_P]      = {1, 6},        // PC0
     [A_COIL_PRE]    = {1, 7},        // PC1
@@ -70,7 +70,9 @@ static const struct { uint8_t adc, ch; } ANALOGUE[A_COUNT] = {
     [A_V12]         = {1, 12},       // PB1
     [A_DCDC]        = {2, 12},       // PB2. Battery current, fine range, with the stock pack
     [A_COIL_SUPPLY] = {2, 11},       // PC5
-};  // PC2 (battery current, normal range) and PC3 (battery temperature 2) aren't read until the stock pack is supported
+    [A_BATT_NORMAL] = {1, 8},        // PC2. Battery current, normal range
+    [A_BATT_T2]     = {1, 9},        // PC3. Battery temperature 2
+};
 #define ADC_REF_MV      3300.0f
 #define COIL_MV_PER_A   2200.0f      // typical, varies between parts
 #define DIVIDER_12V     0.1754f

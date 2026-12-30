@@ -30,6 +30,8 @@ typedef struct {
 #ifdef BOARD_DUAL
     bool drop_mpi, drop_dcdc, mpi_short, mpi_hot, blocks_on, mini_bad_cal;
     float mpi_c, dcdc_v_req, block_v;
+    float weak_v[7], batt_c[3]; int gap;                                 // stock pack: volts added to a block; where the empty tap pair is
+    bool drop_blocks, no_sensor_5v, fine_wrong;
     uint32_t t_gates_off, t_main_off;
     uint8_t dcdc_cmd[DCDC_LEN]; uint32_t n_dcdc, t_dcdc_cmd;
 #endif
@@ -39,6 +41,7 @@ typedef struct {
 extern plant_t P;
 extern vcu_t V;
 extern uint32_t now;
+extern bool plant_nimh;    // and with Honda's own pack (set plant_mpi too)
 extern bool plant_mpi;     // dual-mode board only: run with the OI mini and MPI instead of the Yaris inverter
 void plant_reset(int stage, bool commissioning, float max_rpm);
 void step(void);            // 1 ms

@@ -20,6 +20,7 @@ typedef struct {
     float vlo_low_pct;            // share of the time the DC-DC's voltage input is pulled low, 0-100. 0 = left alone
 #ifdef BOARD_DUAL
     uint32_t mpi;                 // 0: Yaris inverter. 1: OI mini driving Honda's MPI
+    uint32_t nimh;                // 1: Honda's own pack instead of the Captur. Needs mpi
     float mpi_v_scale;            // real volts per volt the MPI reports. 1 = stock, about 1.38 with its divider changed
     float mini_full_v;            // bus voltage at 100 % duty on the OI mini's udc input: sets its range, calibrate with udcgain
     float mini_tmp_zero, mini_tmp_per_c;   // duty on its tmphs input = zero + per_c x temperature

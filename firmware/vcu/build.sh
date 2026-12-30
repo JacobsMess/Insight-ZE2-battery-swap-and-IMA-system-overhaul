@@ -17,7 +17,7 @@ soak)
     gcc $warn -O2 -DBOARD_DUAL -o build/soak_dual test/soak.c $src -lm
     n=$(nproc)
     each=$(python3 -c "print(${2:-24} / $n)")
-    for run in "soak {}" "soak_dual {}" "soak_dual {} mpi"; do
+    for run in "soak {}" "soak_dual {}" "soak_dual {} mpi" "soak_dual {} nimh"; do
         echo "$run"
         seq 1 "$n" | xargs -P "$n" -I{} build/${run/ */} "$each" ${run#* }
     done
@@ -33,6 +33,7 @@ gcc $warn $check -DBOARD_DUAL -o build/test_dual test/test_main.c $src -lm
 echo "board v0.2:"; build/test
 echo "dual-mode board, Yaris inverter:"; build/test_dual
 echo "dual-mode board, OI mini and MPI:"; build/test_dual mpi
+echo "dual-mode board, OI mini, MPI and the stock NiMH pack:"; build/test_dual nimh
 logger=../../tools/insight-can-logger/main
 gcc $warn -O2 -DGVRET_NUM_BUSES=3 -I esp32/main -I $logger -o build/test_link esp32/test/test_link.c esp32/main/link.c src/stream.c $logger/gvret.c
 build/test_link

@@ -341,6 +341,10 @@ static void read_inputs(vcu_in_t *in)
     in->coil_a[COIL_PRE] = adc_mv(A_COIL_PRE) / COIL_MV_PER_A;
     in->dcdc_mv = adc_mv(A_DCDC);
     in->coolant_c = fmaxf(ntc_c(adc_mv(A_COOLANT_1)), ntc_c(adc_mv(A_COOLANT_2)));
+#ifdef BOARD_DUAL
+    in->nimh = (nimh_in_t){.normal_mv = adc_mv(A_BATT_NORMAL), .fine_mv = in->dcdc_mv,
+                           .temp_c = {ntc_c(adc_mv(A_COOLANT_1)), ntc_c(adc_mv(A_BATT_T2)), ntc_c(adc_mv(A_COOLANT_2))}};
+#endif
     uint32_t sent = t_ima_sent;
     in->ima_tx_age_ms = ms - sent;
 }

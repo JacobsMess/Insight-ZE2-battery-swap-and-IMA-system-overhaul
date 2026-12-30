@@ -18,6 +18,7 @@ file on the other: the pins differ.**
 |---|---|
 | `src/` | All behaviour. No hardware access, so the PC tests run the same code as the car |
 | `src/config.h` | Every limit and timing. "Start" marks a guess to be confirmed |
+| `src/nimh.[ch]`, `nimh_tables.h` | The stock pack: measurements, charge state and limits. Dual-mode board only |
 | `src/serial.[ch]` | Honda DC-DC, MPI and block monitor frames. Dual-mode board only |
 | `stm32/pins.h`, `pins_dual.h` | Every pin and analogue scale, one file per board |
 | `blockmon/` | The dual-mode board's block monitor (U19) |
@@ -32,9 +33,10 @@ file on the other: the pins differ.**
 |---|---|
 | Rebuild every MCM frame in the can1 log | 317,496 of 317,496 identical. `0x179` byte 6 is `0F` in 12,890 of them and is compared as `07`; its meaning is unknown |
 | Replay can1 requests | 62,197 control passes with torque: none over the request or limits, none in the wrong direction |
-| Contactor faults; lost, late and corrupt messages | 50 tests pass on v0.2 and 62 on the dual-mode board in each mode, with the address and undefined-behaviour checkers on |
+| Contactor faults; lost, late and corrupt messages | 50 tests pass on v0.2 and the dual-mode board passes its own set in each of its three modes (Yaris, MPI, MPI with the stock pack), with the address and undefined-behaviour checkers on |
 | Serial link to the Wi-Fi module, with about 1 byte in 330 lost, changed or added | 94 % of frames recovered, 19 of 200,000 wrong. With no damage, all are right |
-| 24 hours with random faults, for v0.2 and for the dual-mode board in each mode | 17,500 faults in all, no broken rule, no IMA-CAN gap |
+| 24 hours with random faults, for v0.2 and for the dual-mode board in each mode | 23,500 faults in all, no broken rule, no IMA-CAN gap |
+| Stock pack tables | Identical to `1K101-RBJ-J060` |
 | Current tables | Match `1K001-RBJ-J040` `0x1A088` and `0x1A130` within 0.005 A |
 
 The car model is simple. It proves the logic, not the timing or strength of anything real.
@@ -114,9 +116,31 @@ Calibrate before any high voltage:
 - **Verified:** `0x24F` layout (1 December log). DC-DC and MPI frame layout (from code, `1K101-RBJ-J060` and `1K001-RBJ-J040`).
 - **Inferred:** both baud rates, DC-DC current and "not converting", the MPI's 1.38. No serial frame has been captured on a wire.
 
-**Not done: the stock NiMH pack.** Its block voltages are read and logged, but the VCU has no charge, current limit or temperature logic for it,
-so its contactors stay open without a Captur BMS. A stock MPI trips at about 240 V [reported], so MPI mode can't drive the car until either
-that exists or the MPI's divider is changed for the Captur pack.
+A stock MPI trips at about 240 V [reported], so with the Captur pack its divider has to be changed first.
+
+### Stock NiMH pack
+
+`params.py --dual --mpi 1 --nimh 1 --half-volts 0`. The VCU does the battery ECU's job, with the tables of `1K101-RBJ-J060` as the ceiling.
+`check_tables.py` compares them with the original file.
+
+| | |
+|---|---|
+| Power | Honda's continuous tables: up to 9.5 kW out and 8.7 kW in at 25 to 45 °C. Uses the coldest or hottest sensor, whichever allows less |
+| Charge state | no discharge at 22 % or less, no charge at 80 % or more |
+| Temperature | no charge at 55 °C, no discharge at 60 °C, nothing at -30 °C, contactors open at 65 °C. Pack fan from 30 °C |
+| Voltage | power fades to zero at Honda's block limits (temperature and current) and at 84 V and 134.4 V. Contactors open at 10 V or 20 V a block |
+| Weak cell | no power while a block is too far below its group, by Honda's rule (about 0.6 V) |
+| Missing reading | current, any temperature or block voltages lost: zero torque. At start: contactors stay open |
+
+- **Left out:** Honda's 1 to 5 second peaks (13 kW out, 10.7 kW in), its heat-history cut and its cap for uneven temperatures.
+- **Charge state** counts current on Honda's scale (100 % = 3.25 Ah). Nothing is stored over key-off, so it starts from the resting voltage, held to 28 to 72 %. That
+  start can be well out, because NiMH voltage is flat. Honda's full and empty marks correct it.
+- **Current sensor:** the zero is learned with the contactors open. The scale, 10 and 50 mV per A, is inferred from the ECU's gains. Check it with a known current.
+- **Temperature sensors:** assumed 10 k at 25 °C. The shape matches Honda's table [V], the 10 k doesn't have a source yet. Measure one.
+- **Field weakening matters here.** The motor's voltage passes a 110 V pack's at about 2,300 rpm. Above that, zero torque depends on the OI mini's field weakening, about
+  80 A at 6,000 rpm [calculated]. If the inverter trips there, the pack charges through the diodes, and the VCU opens the contactors when that goes 2 kW past the limit for a
+  second. Tune it below 2,000 rpm first.
+- The contactors only close below 1,300 rpm, because above that the motor's voltage could hide a welded contactor.
 
 ## Settings
 

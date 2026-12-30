@@ -37,6 +37,9 @@ void limits_step(limits_t *l, const limits_in_t *in)
     float chg = fminf(v[B_CHG_LIMIT], REGEN_MAX_W) * hot * fade(v[B_CELL_MAX], CELL_CHG_FULL_V, CELL_CHG_ZERO_V);
     if (v[B_TEMP_MIN] < TEMP_MIN_CHARGE_C) chg = 0;
 
+#ifdef BOARD_DUAL
+    if (in->final) { dis = v[B_DIS_LIMIT]; chg = v[B_CHG_LIMIT]; }
+#endif
     float heat = fade(in->inv->heatsink_c, INV_HOT_FULL_C, INV_HOT_ZERO_C);
     if (MOTOR_SENSOR_FITTED) heat = fminf(heat, fade(in->inv->motor_c, MOTOR_HOT_FULL_C, MOTOR_HOT_ZERO_C));
 

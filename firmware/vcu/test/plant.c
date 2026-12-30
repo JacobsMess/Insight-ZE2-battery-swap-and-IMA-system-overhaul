@@ -6,7 +6,7 @@
 plant_t P;
 vcu_t V;
 uint32_t now;
-bool plant_mpi;
+bool plant_mpi, plant_nimh;
 static vcu_in_t IN;
 static params_t par;
 #define MPI_SCALE 1.38f
@@ -24,6 +24,10 @@ void plant_reset(int stage, bool commissioning, float max_rpm)
 #ifdef BOARD_DUAL
     par.mpi = plant_mpi;
     par.mpi_v_scale = MPI_SCALE;
+    par.nimh = plant_nimh;
+    if (plant_nimh) { par.dcdc_mv_per_a = 0; par.report_half_volts = 0; P.cell_v = 1.34f; }
+    for (int i = 0; i < 3; i++) P.batt_c[i] = P.temp_c;
+    P.gap = 4;
     P.mpi_c = 40; P.dcdc_v_req = 13.4f; P.block_v = 14.4f;
 #endif
     uint32_t w[sizeof par / 4];
@@ -66,7 +70,7 @@ static void inverter_command(const can_t *f)
     if (!en) P.inv_en_seen0 = true;
     if (en && P.inv_en_seen0 && !P.inv_run) {       // the edge is used up whether or not the start works
         P.inv_en_seen0 = false;
-        if (!P.inv_wont_start && P.bus_v > 190 && P.inv_fail_starts-- <= 0) { P.inv_run = true; P.inv_t_run = now; }
+        if (!P.inv_wont_start && P.bus_v > (plant_nimh ? 80 : 190) && P.inv_fail_starts-- <= 0) { P.inv_run = true; P.inv_t_run = now; }
     }
     if (!en && P.rpm < 3000) P.inv_run = false;
     P.inv_en = en;
@@ -163,6 +167,16 @@ static void serial_links(void)
         b[8] = (uint8_t)(V.out.dcdc && !P.dcdc_dead ? 400 / P.bus_v / 0.2f : 0);
         send_link(LINK_DCDC, b, DCDC_LEN);
     }
+    if (plant_nimh && now % 130 == 0 && !P.drop_blocks) {
+        uint16_t raw[TAPS];
+        float tap[9] = {0}, even = P.pack_v;
+        for (int i = 0; i < 7; i++) even -= P.weak_v[i];
+        for (int i = 0, n = 0; i < 8; i++) tap[i + 1] = tap[i] + (i == P.gap ? 0 : even / 7 + P.weak_v[n++]);
+        for (int i = 0; i < TAPS; i++) raw[i] = (uint16_t)lroundf(8192 * 60 / 61.0f + (tap[i < 4 ? i : i + 1] - tap[4]) / (3.3f / 16384 * 61));
+        uint8_t b[BLOCK_LEN];
+        blocks_encode(raw, b);
+        for (int i = 0; i < BLOCK_LEN; i++) vcu_serial(&V, LINK_BLOCKS, b[i], now);
+    }
     if (P.blocks_on && now % 130 == 0) {
         uint16_t raw[TAPS];
         for (int i = 0; i < TAPS; i++) raw[i] = (uint16_t)lroundf(8192 * 60 / 61.0f + (float)((i < 4 ? i : i + 1) - 4) * P.block_v / (3.3f / 16384 * 61));
@@ -203,7 +217,10 @@ static void inverter_and_pack(void)
     P.id += (id - P.id) / 15;
     if (!P.inv_run) P.iq = P.id = 0;
 
-    float ocv = P.cell_v * 68, w = P.rpm * RPM_TO_RADS;
+    float ocv = P.cell_v * (plant_nimh ? 84 : 68), w = P.rpm * RPM_TO_RADS;
+#ifdef BOARD_DUAL
+    for (int i = 0; i < 7; i++) ocv += P.weak_v[i];
+#endif
     float dcdc = o->dcdc && !P.dcdc_dead && p ? 400 : 0;
     float shaft = motor_nm(P.id, P.iq) * P.torque_error * w, amps = hypotf(P.id, P.iq);
     float elec = P.inv_run ? shaft + (amps > 1 ? motor_loss_w(amps, P.rpm) : 0) : 0;
@@ -258,6 +275,14 @@ void step(void)
                         .coil_a = {[COIL_P] = o->coil[COIL_P] && P.latch ? 0.53f : 0, [COIL_PRE] = o->coil[COIL_PRE] && P.latch ? 0.21f : 0},
                         .dcdc_mv = 1667 + (V.out.dcdc && !P.dcdc_dead ? 400 * 0.85f / P.v12 * 10 : 0), .coolant_c = P.coolant_c,
                         .ima_tx_age_ms = now - P.t_ack};
+#ifdef BOARD_DUAL
+        if (plant_nimh) {
+            IN.coolant_c = -40;
+            IN.dcdc_mv = 0;
+            IN.nimh = (nimh_in_t){.normal_mv = P.no_sensor_5v ? 0 : 1680 + P.pack_a * 6.667f, .fine_mv = P.no_sensor_5v ? 0 : clampf(1655 + P.pack_a * 33.33f + P.fine_wrong * 500, 0, 3300),
+                                  .temp_c = {P.batt_c[0], P.batt_c[1], P.batt_c[2]}};
+        }
+#endif
         vcu_control(&V, &IN, now);
     }
 }

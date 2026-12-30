@@ -5,6 +5,7 @@
 #include "faults.h"
 #include "honda.h"
 #include "limits.h"
+#include "nimh.h"
 #include "oi.h"
 #include "params.h"
 #include "serial.h"
@@ -19,6 +20,9 @@ typedef struct {
     float dcdc_mv;                // DC-DC output current sensor
     float coolant_c;              // hottest coolant reading
     uint32_t ima_tx_age_ms;       // since a frame last left on IMA-CAN
+#ifdef BOARD_DUAL
+    nimh_in_t nimh;               // stock pack sensors
+#endif
 } vcu_in_t;
 
 typedef struct {
@@ -72,6 +76,8 @@ typedef struct {
     dcdc_t dcdc;
     mpi_t mpi;
     blocks_t blocks;
+    nimh_t nimh;
+    uint32_t t_live;              // a contactor was last on
     float mini_bus_v;             // what the OI mini says it reads
     uint32_t t_mini_bad, t_dcdc_send;
 #endif

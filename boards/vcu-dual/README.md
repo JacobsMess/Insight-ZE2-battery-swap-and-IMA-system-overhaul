@@ -133,7 +133,7 @@ Hand fitted: the salvaged header, U21, two 1x20 sockets (J5, J6), the ESP32 sock
 
 ## Firmware
 
-[`firmware/vcu`](../../firmware/vcu#dual-mode-board), files `vcu_dual.bin` and `blockmon.bin` (U19). PC-tested only. Still to write: state of charge, current and temperature limits for the stock NiMH pack.
+[`firmware/vcu`](../../firmware/vcu#dual-mode-board), files `vcu_dual.bin` and `blockmon.bin` (U19). PC-tested only.
 
 ## Rebuild
 

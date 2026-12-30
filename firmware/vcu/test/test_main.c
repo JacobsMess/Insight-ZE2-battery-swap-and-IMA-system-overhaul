@@ -156,7 +156,7 @@ static void t_normal_drive(void)
     NEAR(sent_torque(), -30, 3);
     CHECK(P.last[0x179].d[5] == 3);
     NEAR(be16(P.last[0x111].d), 1500, 1);
-    NEAR(be16(P.last[0x111].d + 2) * 0.01f, P.bus_v / 2, 1);
+    NEAR(be16(P.last[0x111].d + 2) * (V.par.report_half_volts ? 0.01f : 0.005f), P.bus_v / 2, 1);
     NEAR(be16(P.last[0x231].d + 2) * 0.01f, 36, 0.01f);
     CHECK(P.bad_checksum == 0 && P.bad_cmd == 0 && P.sent_f_can == 0);
     P.request_nm = 0; P.kph = 0; P.rpm = 0; P.ign = false;
@@ -566,6 +566,7 @@ static void t_log(void)
 
 int main(int argc, char **argv)
 {
+    if (argc > 1 && !strcmp(argv[1], "nimh")) { plant_nimh = plant_mpi = true; argc--; argv++; }
     if (argc > 1 && !strcmp(argv[1], "mpi")) { plant_mpi = true; argc--; argv++; }
 #define T(n) {#n, t_##n}
     static const struct { const char *name; void (*f)(void); } ALL[] = {
@@ -577,12 +578,18 @@ int main(int argc, char **argv)
         T(control_stall), T(limits), T(burst), T(rpm_cap), T(pack_hot), T(slew), T(soc), T(params), T(clock_wrap), T(log),
 #ifdef BOARD_DUAL
         T(serial_frames), T(blocks), T(dual_params), T(dual_line), T(mode_outputs), T(mini_volts), T(dcdc_link), T(mpi_silent), T(mpi_short), T(mpi_hot),
-        T(gates_before_contactors), T(mini_calibration),
+        T(gates_before_contactors), T(mini_calibration), T(nimh_start), T(nimh_current), T(nimh_limits), T(nimh_soc), T(nimh_sensors_lost), T(nimh_blocks), T(nimh_voltage),
+        T(nimh_imbalance), T(nimh_overcharge), T(nimh_hot), T(nimh_rev), T(nimh_params),
 #endif
     };
     int n = 0;
     for (unsigned i = 0; i < sizeof ALL / sizeof ALL[0]; i++) {
         if (argc > 1 && strcmp(argv[1], ALL[i].name)) continue;
+#ifdef BOARD_DUAL
+        // these set the Captur's own cell voltages, limits or faults; the nimh_ tests cover the same ground for the stock pack
+        if (plant_nimh && strstr(" engine_first rev_during_precharge cooling no_bms inverter_trip_at_speed trip_cell_high_at_speed charge_refused "
+                                 "no_cell_data pack_hot blocks gates_before_contactors ", ALL[i].name)) continue;
+#endif
         name = ALL[i].name;
         now = 1000;
         ALL[i].f();

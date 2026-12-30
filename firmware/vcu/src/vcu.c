@@ -15,6 +15,16 @@ void vcu_init(vcu_t *v, const void *flash, bool bad_reset, uint32_t now)
     v->soc.pct = SOC_COMMISSIONING;
 }
 
+static inline bool stock_pack(const vcu_t *v)
+{
+#ifdef BOARD_DUAL
+    return v->par.nimh;
+#else
+    (void)v;
+    return false;
+#endif
+}
+
 void vcu_rx(vcu_t *v, const can_t *f)
 {
 #ifdef BOARD_DUAL
@@ -28,7 +38,7 @@ void vcu_rx(vcu_t *v, const can_t *f)
         return;
     }
 #endif
-    if (f->bus == BUS_PRIV) { if (!oi_rx(&v->inv, f)) captur_rx(&v->bms, f); }
+    if (f->bus == BUS_PRIV) { if (!oi_rx(&v->inv, f) && !stock_pack(v)) captur_rx(&v->bms, f); }
     else honda_rx(&v->car, f);
 }
 
@@ -165,11 +175,13 @@ static void check_faults(vcu_t *v, const vcu_in_t *in, uint32_t now)
     set(v, F_BMS_SILENT, hv && !fresh(&b->t_any, now, T_BMS_SILENT_MS), now);
     set(v, F_BMS_SLOW, driving && now - v->t_state > T_SLOW_MS && !captur_slow_fresh(b, now, T_SLOW_MS), now);
     set(v, F_CURRENT_INVALID, driving && !amps_ok, now);
-    set(v, F_CELL_LOW, held(&v->t_cell_lo, hv && cells && b->v[B_CELL_MIN] <= CELL_HARD_MIN_V, now, CELL_FAULT_MS), now);
-    set(v, F_CELL_HIGH, held(&v->t_cell_hi, hv && cells && b->v[B_CELL_MAX] >= CELL_HARD_MAX_V, now, CELL_FAULT_MS), now);
-    set(v, F_PACK_HOT, hv && fresh(&b->t[B_TEMP_MAX], now, T_SLOW_MS) && b->v[B_TEMP_MAX] >= TEMP_OPEN_C, now);
+    set(v, F_CELL_LOW, held(&v->t_cell_lo, hv && cells && b->v[B_CELL_MIN] <= (stock_pack(v) ? NIMH_CELL_OPEN_MIN_V : CELL_HARD_MIN_V), now, CELL_FAULT_MS), now);
+    set(v, F_CELL_HIGH, held(&v->t_cell_hi, hv && cells && b->v[B_CELL_MAX] >= (stock_pack(v) ? NIMH_CELL_OPEN_MAX_V : CELL_HARD_MAX_V), now, CELL_FAULT_MS), now);
+    set(v, F_PACK_HOT, hv && fresh(&b->t[B_TEMP_MAX], now, T_SLOW_MS) && b->v[B_TEMP_MAX] >= (stock_pack(v) ? NIMH_TEMP_OPEN_C : TEMP_OPEN_C), now);
+    // the stock pack can't refuse, so well over its limit counts too: a faulted inverter at high rpm charges through its diodes
     set(v, F_CHARGE_REFUSED, held(&v->t_refused, hv && amps_ok && fresh(&b->t[B_CHG_LIMIT], now, T_SLOW_MS) &&
-        b->v[B_CHG_LIMIT] <= 0 && b->v[B_CURRENT] < -CHARGE_REFUSED_A, now, CHARGE_REFUSED_MS), now);
+        ((b->v[B_CHG_LIMIT] <= 0 && b->v[B_CURRENT] < -CHARGE_REFUSED_A) ||
+         (stock_pack(v) && -b->v[B_CURRENT] * b->v[B_PACK_V] > b->v[B_CHG_LIMIT] + NIMH_OVERCHARGE_W)), now, CHARGE_REFUSED_MS), now);
 
     // car. Nothing counts as lost until it has been heard once in this key cycle
     const honda_rx_t *c = &v->car;
@@ -251,14 +263,17 @@ static bool must_open(const vcu_t *v)
     return faults_level(&f) == L_OPEN;
 }
 
+static inline float dead_check_rpm(const vcu_t *v) { return stock_pack(v) ? NIMH_DEAD_CHECK_RPM : DEAD_CHECK_MAX_RPM; }
 static bool checks_pass(const vcu_t *v, uint32_t now)
 {
     const float *b = v->bms.v;
     return captur_cells_fresh(&v->bms, now, T_CELLS_MS) && captur_slow_fresh(&v->bms, now, T_SLOW_MS) && inv_ready(v, now) &&
-           b[B_CELL_MAX] < CELL_HARD_MAX_V && b[B_CELL_MIN] > CELL_HARD_MIN_V && b[B_TEMP_MAX] < TEMP_ZERO_C &&
+           b[B_CELL_MAX] < (stock_pack(v) ? NIMH_CELL_OPEN_MAX_V : CELL_HARD_MAX_V) &&
+           b[B_CELL_MIN] > (stock_pack(v) ? NIMH_CELL_OPEN_MIN_V : CELL_HARD_MIN_V) &&
+           b[B_TEMP_MAX] < (stock_pack(v) ? NIMH_TEMP_START_C : TEMP_ZERO_C) &&
            fresh(&v->bms.t[B_INTERLOCK], now, T_SLOW_MS) && b[B_INTERLOCK] == 2 &&
            fabsf(b[B_PACK_V] - b[B_CELL_SUM]) <= b[B_CELL_SUM] * PACK_AGREE && v->inv.opmode == OI_OFF &&
-           rpm_known(v, now) && v->rpm <= DEAD_CHECK_MAX_RPM && v->inv.bus_v <= ct_dead_bus_v(v->rpm);
+           rpm_known(v, now) && v->rpm <= dead_check_rpm(v) && v->inv.bus_v <= ct_dead_bus_v(v->rpm);
 }
 
 static void state_step(vcu_t *v, const vcu_in_t *in, uint32_t now)
@@ -282,7 +297,7 @@ static void state_step(vcu_t *v, const vcu_in_t *in, uint32_t now)
         break;
     case S_CHECK:
         if (checks_pass(v, now)) go(v, S_PRECHARGE, now);
-        else if (v->rpm > DEAD_CHECK_MAX_RPM) v->t_state = now;        // engine revving: wait, it isn't a fault
+        else if (v->rpm > dead_check_rpm(v)) v->t_state = now;        // engine revving: wait, it isn't a fault
         else if (dt > CHECK_TIMEOUT_MS) set(v, F_CHECK_FAILED, true, now);
         break;
     case S_PRECHARGE:
@@ -334,6 +349,9 @@ static void torque_step(vcu_t *v, bool amps_ok, uint32_t now)
         .bms = &v->bms, .inv = &v->inv, .rpm = v->rpm, .dcdc_w = v->dcdc_w, .shaft_w = v->tq.actual_nm * v->rpm * RPM_TO_RADS,
         .torque_cap_nm = level == L_LIMP ? LIMP_NM : 1e6f, .stage = (int)v->par.stage, .allowed = allowed,
         .max_rpm = v->par.max_rpm, .regen_ok = !fault_on(&v->faults, F_WHEEL_LOCK),
+#ifdef BOARD_DUAL
+        .final = stock_pack(v),
+#endif
         .bms_limits_ok = fresh(&v->bms.t[B_DIS_LIMIT], now, T_SLOW_MS) && fresh(&v->bms.t[B_CHG_LIMIT], now, T_SLOW_MS)});
 
     bool ask = fresh(&c->t_request, now, T_REQUEST_MS) && (c->mode == MODE_IDLE || c->mode == MODE_DRIVE);
@@ -436,6 +454,8 @@ void vcu_control(vcu_t *v, const vcu_in_t *in, uint32_t now)
 
     read_speed(v, now);
 #ifdef BOARD_DUAL
+    if (v->ct.state != CT_OPEN || v->ct.coil[COIL_P] || v->ct.coil[COIL_PRE]) v->t_live = now;
+    if (stock_pack(v)) nimh_step(&v->nimh, &in->nimh, &v->blocks, now - v->t_live > NIMH_IDLE_MS, &v->bms, now);
     read_mpi(v, now);
 #endif
     read_dcdc(v, in, now);
@@ -446,17 +466,22 @@ void vcu_control(vcu_t *v, const vcu_in_t *in, uint32_t now)
     bool amps_ok = fresh(&v->bms.t[B_CURRENT], now, T_CELLS_MS);
     inverter_step(v, driving && v->dcdc_ok, now);
     torque_step(v, amps_ok, now);
+#ifdef BOARD_DUAL
+    if (stock_pack(v)) v->soc.pct = v->par.commissioning || !v->nimh.soc_started ? SOC_COMMISSIONING : v->nimh.soc;     // already on Honda's scale
+    else
+#endif
     soc_step(&v->soc, v->par.commissioning, fresh(&v->bms.t[B_SOC], now, T_SLOW_MS), v->bms.v[B_SOC]);
 
     // contactors. Shutdown waits for the inverter; crash, interlock and a lost coil supply skip the sequence
     bool shut = v->state == S_SHUTDOWN && v->inv_state == INV_IDLE;
     bool drop = fault_on(&v->faults, F_CRASH) || fault_on(&v->faults, F_INTERLOCK) || fault_on(&v->faults, F_RESET) || v->state == S_OFF ||
                 (fault_on(&v->faults, F_CONTACTOR) && v->ct.state != CT_FAULT);
+    // the motor's voltage passes the stock pack's from about 2,300 rpm, so main+ also waits for low revs there
     contactors_step(&v->ct, &(ct_in_t){
         .close = !(shut || v->state == S_FAULT || v->state == S_OFF || v->state == S_WAKE || v->state == S_CHECK),
         .drop = drop, .bus_valid = bus_measured(v, now),
         .pack_valid = fresh(&v->bms.t[B_PACK_V], now, 1000), 
-        .pack_recent = fresh(&v->bms.t[B_PACK_V], now, PACK_RECENT_MS), .bus_v = v->inv.bus_v, .pack_v = v->bms.v[B_PACK_V], .rpm = v->rpm, .rpm_known = rpm_known(v, now),
+        .pack_recent = fresh(&v->bms.t[B_PACK_V], now, PACK_RECENT_MS) && (!stock_pack(v) || v->rpm <= NIMH_DEAD_CHECK_RPM), .bus_v = v->inv.bus_v, .pack_v = v->bms.v[B_PACK_V], .rpm = v->rpm, .rpm_known = rpm_known(v, now) && (!stock_pack(v) || v->rpm <= NIMH_DEAD_CHECK_RPM),
         .current_low = hypotf(v->inv.id, v->inv.iq) < OPEN_CURRENT_A && (!amps_ok || fabsf(v->bms.v[B_CURRENT]) < OPEN_CURRENT_A),
         .coil_a = {in->coil_a[0], in->coil_a[1]}}, now);
 
@@ -469,9 +494,15 @@ void vcu_control(vcu_t *v, const vcu_in_t *in, uint32_t now)
     for (int i = 0; i < COIL_COUNT; i++) o->coil[i] = v->ct.coil[i];
     o->master_enable = v->ct.coil[COIL_P] || v->ct.coil[COIL_PRE];
     o->inverter_12v = o->bms_12v = o->hold = on;
+#ifdef BOARD_DUAL
+    if (stock_pack(v)) o->bms_12v = false;
+#endif
     o->dcdc = closed(v) && (driving || (v->state == S_SHUTDOWN && !shut));
     o->vlo_low = on ? v->par.vlo_low_pct * 0.01f : 0;
     float hot = in->coolant_c;
+#ifdef BOARD_DUAL
+    if (stock_pack(v)) hot = v->nimh.hot_c < NIMH_TEMP_VALID_MAX_C ? v->nimh.hot_c + NIMH_FAN_OFFSET_C : FAN_FULL_C;
+#endif
     if (oi_fresh(&v->inv, now, 1000)) hot = fmaxf(hot, v->inv.heatsink_c - 5);
     o->fan = on && hot > (o->fan > 0 ? FAN_OFF_C : FAN_ON_C) ? FAN_MIN + (1 - FAN_MIN) * fade(hot, FAN_FULL_C, FAN_ON_C) : 0;
     o->pump = closed(v) || o->fan > 0 ? 1 : 0;

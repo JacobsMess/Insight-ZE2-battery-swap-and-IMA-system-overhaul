@@ -23,7 +23,7 @@ def block(a):        # params_t in src/params.h
     b = struct.pack("<4I5f", 0x32554356, a.stage, a.commissioning, a.half_volts, a.idle_charge_w, a.max_rpm, a.dcdc_mv_per_a, a.dcdc_zero_mv, a.vlo_low_pct)
     if a.dual:
         b = struct.pack("<I", 0x31444356) + b[4:]
-        b += struct.pack("<I4f16f", a.mpi, a.mpi_v_scale, a.mini_full_v, a.mini_tmp_zero, a.mini_tmp_per_c, *a.tap_open, *a.tap_gain)
+        b += struct.pack("<2I4f16f", a.mpi, a.nimh, a.mpi_v_scale, a.mini_full_v, a.mini_tmp_zero, a.mini_tmp_per_c, *a.tap_open, *a.tap_gain)
     return b + struct.pack("<I", crc32(struct.unpack(f"<{len(b) // 4}I", b)))
 
 
@@ -40,6 +40,7 @@ def main():
     d = p.add_argument_group("dual-mode board only")
     d.add_argument("--dual", action="store_true", help="settings for the dual-mode board; the two boards refuse each other's")
     d.add_argument("--mpi", type=int, choices=(0, 1), default=0, help="0: Yaris inverter. 1: OI mini and Honda's MPI")
+    d.add_argument("--nimh", type=int, choices=(0, 1), default=0, help="1: Honda's own pack. Needs --mpi 1 --half-volts 0")
     d.add_argument("--mpi-v-scale", type=float, default=1, help="real volts per volt on C20: 1 = stock, about 1.38 with the MPI's divider changed; 0.9-1.6")
     d.add_argument("--mini-full-v", type=float, default=400, help="bus voltage at 100 %% duty to the OI mini; 200-600")
     d.add_argument("--mini-tmp-zero", type=float, default=0.6968, help="temperature duty at 0 C, for snshs 4 (PT1000)")
@@ -53,6 +54,8 @@ def main():
     if not (0.9 <= a.mpi_v_scale <= 1.6 and 200 <= a.mini_full_v <= 600 and 0 <= a.mini_tmp_zero <= 1 and abs(a.mini_tmp_per_c) <= 0.02 and
             all(7000 < x < 9400 for x in a.tap_open) and all(0.01 < x < 0.015 for x in a.tap_gain)):
         p.error("a dual-mode value is out of range, and the VCU would fall back to its safe defaults")
+    if a.nimh and not (a.dual and a.mpi and a.half_volts == 0 and a.dcdc_mv_per_a == 0):
+        p.error("--nimh 1 needs --dual --mpi 1 --half-volts 0 and no DC-DC current sensor")
     with open(a.out, "wb") as f:
         f.write(block(a))
     print(f"{a.out}: write to 0x{ADDRESS:08X}")
