@@ -45,7 +45,9 @@ LCSC = {   # parts the shared table lacks; numbers from boards/mcm-spoof/hw/jlc_
     ('SMBJ33A', 'D_SMB'): 'C19077586', ('74LVC1G17', 'SOT-353_SC-70-5'): 'C10425',
     ('1M', 'R_1206_3216Metric'): 'C17927', ('SMBJ18A', 'D_SMB'): 'C19077573', ('EL817S1', 'SMDIP-4_W9.53mm'): 'C2912100',
     ('STM32G030F6P6', 'TSSOP-20_4.4x6.5mm_P0.65mm'): 'C529330',
-    ('74LVC1G74', 'VSSOP-8_2.3x2mm_P0.5mm'): 'C70285', ('TPS3431-Q1', 'VSON-8-1EP_3x3mm_P0.65mm_EP1.65x2.4mm'): 'C2878091',
+    ('74LVC1G74', 'VSSOP-8_2.3x2mm_P0.5mm'): 'C70285', ('TPS3820-33', 'SOT-23-5'): 'C130064',
+    ('220k', 'R_0603_1608Metric'): 'C22961', ('15k', 'R_0603_1608Metric'): 'C22809', ('9k1', 'R_0603_1608Metric'): 'C23260',
+    ('PTC 3A hold', 'Fuse_2920_7451Metric'): 'C6165175',   # BORN SMD2920-300/33N, 30 V; the shared table's part is nearly out of stock
 }
 
 
@@ -371,6 +373,9 @@ def place():
             f.SetPosition(pcbnew.VECTOR2I(0, 0))
             f.SetPosition(pcbnew.VECTOR2I(mm(spot[0] - court(f)[0]), mm(spot[1] - court(f)[1])))
             boxes.append((*spot, spot[0] + w, spot[1] + h))
+    pinned = json.loads(Path(__file__).with_name('placement.json').read_text())   # the layout that routed; delete the file after changing parts
+    for r, spot in pinned.items():
+        at(fps[r][0], *spot)
     print('region overflow:', over or 'none')
     keep_clear(b, 114.5, 142.5, 144, 150)                # no copper under the ESP32 antenna
     for r in WALLS + CLEAR:

@@ -36,15 +36,19 @@ It works with the Captur pack or the stock NiMH pack.
 
 ## Cost against v0.2
 
-LCSC list prices and [JLC's fee list](https://jlcpcb.com/help/article/pcb-assembly-price), December 2026. Estimates, not a quote. Without the OI mini, ESP32 module, VAT and shipping.
+US dollars before shipping and VAT, for 5 bare boards with 2 assembled. Same basis as the [v0.2 list](../vcu/README.md#before-ordering). Without the OI mini and ESP32 module.
 
 | | v0.2 | This board |
 |---|---|---|
-| Assembled parts | 228 | 326 |
-| Parts per board | about $13 | about $17 to 18, including $1.50 of hand-fitted parts |
-| JLC part types | 51 | 57 |
-| Bare board | same | same outline, layers and drill sizes |
-| JLC fees per order | setup and stencil $9.71, plus $3.07 for each extended part type | the same, plus $6 to $12 for the new types |
+| Assembled parts a board | 227 | 325 |
+| Parts, 2 boards | 24 | 28 |
+| Setup and stencil | 10 | 10 |
+| Extended part types, up to | 23: 71 | 26: 80 |
+| Solder joints | 2 | 3 |
+| Bare boards | about 40 [I] | about 40 [I] |
+| **Total** | **about 147** | **about 161**, plus about 6 for the isolated converter and sockets |
+
+This board also runs the Yaris inverter, so it can stand in for v0.2. Its firmware isn't written.
 
 ## Header pins
 
@@ -84,7 +88,7 @@ Numbers follow the Insight manual. The numbers moulded on the plugs run the othe
 - It runs without its serial line.
 
 So the power parts look able to take a 68S Captur pack, but the trip comes at about 3.5 V per cell, below the pack's normal range. **As it stands the MPI doesn't suit the
-68S pack.** It does suit the stock pack. The Honda DC-DC's own voltage limit is unknown.
+68S pack.** It does suit the stock pack. One user puts the Honda DC-DC's range at 70 to 155 V.
 
 **Bus voltage for the OI mini.** The VCU passes it on from the MPI's serial line, the Captur BMS or the block monitor. That is as fast as Honda's own link (6 ms or
 more), not a direct measurement. Over-current is fast: the mini trips on its own current inputs. The VCU must stop the gates before it opens the contactors.
@@ -126,10 +130,20 @@ The rest, and the safety chain, are as in the [v0.2 README](../vcu/README.md#con
 
 ## Before ordering
 
-1. **B0505LS-1W converter (U21)** is hand fitted. Its pins are assumed to follow the usual 7-pin SIP layout: 1 = +5 V in, 2 = ground, 4 = 0 V out, 6 = +5 V out. Check the datasheet of the one you buy.
-2. Part rotations and stock in JLC's viewer. The 3 A resettable fuse (C42441132, also on v0.2) was down to 45 at LCSC in December.
+**Order from JLC:** as v0.2, with `vcu_dual_gerbers.zip`, `BOM_JLC_vcu_dual.csv` and `CPL_JLC_vcu_dual.csv` from `kicad/fab/`. In JLC's viewer, check part rotations and stock.
 
-Hand fitted: the salvaged header, U21, two 1x20 sockets (J5, J6), the ESP32 socket and the pin headers.
+**Fit by hand:** everything on the v0.2 list, plus:
+
+- U21, the isolated converter: Traco TMA 0505S or YLPTEC B0505LS-1W (C7418875). Both datasheets give 1 = +in, 2 = -in, 4 = -out, 6 = +out, as on this board
+  [V, [Traco](https://www.tracopower.com/sites/default/files/products/datasheets/tma_datasheet.pdf), [YLPTEC](https://www.lcsc.com/datasheet/C7418875.pdf)]. Only needed for the stock pack's block monitor.
+- J5 and J6, two 1x20 female sockets for the OI mini. Only needed for MPI mode.
+
+**MPI with the 68S Captur pack.** From the design, nothing on this board has to change: the contactor and precharge drives are the same, the bus voltage to the mini is
+a PWM scaled in firmware, and A16/A17 can control a separate DC-DC. The car would also need:
+
+- the MPI's 240 V shut-off raised (untested, see the [inverter review](../../docs/ima-inverter-forum-review.md)), and its capacitor rating confirmed
+- a DC-DC rated for the pack's 285 V: one user puts the Honda one at 70 to 155 V
+- an OI mini and this board's firmware
 
 ## Firmware still to write
 
@@ -138,7 +152,8 @@ state of charge, limits and fan control for NiMH.
 
 ## Rebuild
 
-As v0.2, from this folder's `generator`. `finish` also measures the copper gap between the pack side and everything else and fails under 5.0 mm, or 3.0 mm at the converter's own pins. This layout: 5.4 mm and 3.6 mm.
+As v0.2, from this folder's `generator`. `placement.json` pins the parts where they routed: the watchdog swap kept the earlier tracks and re-routed only four nets, and a full
+autoroute from other placements left one or two nets open. `finish` also measures the copper gap between the pack side and everything else and fails under 5.0 mm, or 3.0 mm at the converter's own pins. This layout: 5.4 mm and 3.6 mm.
 
-Checks on this layout: circuit rules pass, no open connections, the layout matches the schematic (346 parts, 225 nets). The design-rule report has silkscreen overlaps and one
+Checks on this layout: circuit rules pass, no open connections, the layout matches the schematic (345 parts, 225 nets). The design-rule report has silkscreen overlaps and one
 ground pin (J8 pin 3) with a single thermal spoke, which also joins the inner plane.
