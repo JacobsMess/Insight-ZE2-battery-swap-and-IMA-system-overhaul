@@ -4,7 +4,7 @@
 
 **Verdict: yes, it's viable.** Every interface the PCM and CVT depend on is now decoded well enough to emulate. The hard parts aren't the protocols. They are:
 - motor control of the IMA motor on the stock MPI (gate interface, current sensing, resolver offset, FOC tuning);
-- the DC-DC serial link, which is the one interface still unidentified.
+- proving the DC-DC serial link on a wire. It is decoded from the firmware ([links](../analysis/firmware-j-series/dcdc-mpi-serial-links.md)).
 
 HDS diagnostics are optional.
 
@@ -19,10 +19,10 @@ HDS diagnostics are optional.
 | **Captur BMS** (private CAN) | J's existing Captur BMS scripts | Real charge/discharge limits mapped into `0x179`/`0x169` | **Low** |
 | **MPI gate drive** (connector C, 6 lines) | Pin map; OI-mini gate interface on the board | Input type (opto or logic, push-pull or OC), dead time handled where, MPI enable and fault lines | **Medium**: bench measurement |
 | **Phase current sensing** | 12-bit ADC in the DMCM; stock tables saturate at 100 Nm ≈ 272 A Iq (units I) | Sensor gain (A/V) and offset, and the over-current trip (hardware latch) | **Medium**: bench calibration with a DC current |
-| **DC-link voltage and MPI temperature** | A serial stream from the MPI (UARTC0, about 10.4 kbps, 8E1): V = raw × 0.254 + 10; temperature frames 0xE6/0xF8 | Exact baud, frame list, whether it's the IPUA line | **Medium**: logic analyser on the car |
+| **DC-link voltage and MPI temperature** | A serial stream from the MPI (UARTC0, about 10.4 kbps, 8E1): V = raw × 0.254 + 10; temperature frames 0xE6/0xF8 | It is the IPUA line, decoded in [links](../analysis/firmware-j-series/dcdc-mpi-serial-links.md). Tops out at 270 V. Frame rate unknown | **Low**: confirm with a logic analyser |
 | **Resolver** | Tamagawa AU6802N1 RDC on the stock board; OI mini has its own exciter | Winding pairing, offset. Pole pairs: motor 6, resolver 3 ([settings](oi-motor-parameters.md)) | **Medium** |
 | **Motor control (FOC)** | OpenInverter firmware; stock Id/Iq vs torque tables give a starting point | Ld/Lq, flux linkage, field weakening, IMA cranking from 0 rpm, the standstill over-current behaviour that Peter hit | **High**: the real work |
-| **DC-DC (SCIMD/SCIDM)** | The stock MCM commands it over serial. BECM SIO3 (12-byte 8E1 frames, temperature + status) is a candidate. | Protocol, enable sequence, voltage setpoint | **High until captured.** Without it there's no 12 V charging, so it's a blocker for driving. |
+| **DC-DC (SCIMD/SCIDM)** | The stock MCM commands it over serial. BECM SIO3, 12-byte 8E1 frames at 10.4k, target voltage + run bit: [links](../analysis/firmware-j-series/dcdc-mpi-serial-links.md) | Behaviour without commands; needs one bench test | **Medium until tested.** |
 | **Contactors, precharge, fans, pump** | Board outputs exist | Precharge timing vs the MPI DC-link capacitance | **Low** |
 | **Faults and DTCs** | PCM-side behaviour: zeroed IMA and the IMA light on timeout. `0x141` D7 status bits carry MCM faults (copied, not inverted). P0A3C is the MPI over-temperature code. | The status-bit to DTC map (pull sensors on the donor MCM and capture). The PCM sets its own IMA DTCs from these bits. | **Medium** |
 | **HDS diagnostics** | Requests arrive on F-CAN `0x7A0` with responses on `0x7A1` (DMCM registration). Peter's tools use 29-bit 18DA03F1 (BCM) and 18DA04F1 (MCM). Services seen: ReadDataByID (e.g. $2011 module voltages), SecurityAccess $69 (SOC set), DTC clear, IO control (fan), rotor recalibration | Full DID list and the $69 seed/key. Honda's routines are proprietary. | **Medium to emulate a subset; low priority.** Answer ID/Program-ID, read/clear DTC and a few live-data DIDs so HDS doesn't flag a missing module; skip SecurityAccess and routines. Your own live data goes over Wi-Fi/SavvyCAN. |

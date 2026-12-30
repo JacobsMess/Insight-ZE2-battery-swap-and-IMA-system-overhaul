@@ -97,7 +97,7 @@ It needs the 60-byte link decoded on the bench (baud is about 313 kbps, not yet 
 ## Engine start, DC-DC and other MCM jobs
 
 - **IMA cranking.** Auto-stop restarts (`0x115` mode 0x21) need crank torque from the motor at 0 rpm. That needs a good resolver offset (read from HDS) and tuned OI start-up current. Until it's proven, keep auto-stop disabled by reporting low SOC during the stop request. Cold starts use the 12 V starter if the car has one. Confirm this in the ETM.
-- **DC-DC (12 V).** The MCM commands the DC-DC over the SCIMD serial line and reads it on SCIDM. Without that, there's no 12 V charging. Decoding both is a must-do item.
+- **DC-DC (12 V).** The MCM commands the DC-DC over the SCIMD serial line and reads it on SCIDM. Both are decoded: [DC-DC and MPI serial links](../analysis/firmware-j-series/dcdc-mpi-serial-links.md).
 - **MPI interface.** Gate input type, IPUA content, current sensor scaling and over-current thresholds.
 
 ## Faults and limp-home

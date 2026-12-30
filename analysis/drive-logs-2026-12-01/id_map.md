@@ -28,7 +28,7 @@ The transmitters are grouped by crystal drift against the logger:
 | 0x14D | 7 B, 10 ms | **D2: 38–50 while fuelled, 0 while cut** ✔. D3 is 96–128. D5D6 is load-like and drops to about 460 under fuel cut. D7 bits 7:6 are fuel-cut flags. |
 | 0x173 | 10 ms | D1 flags. **D2 bit7 = all-cylinder idle (VCM), a strong candidate**: set in 11,540 fuel-cut samples and no fuelled ones, in both motoring and overrun; valve position isn't observed directly. D2 bit2 also varies. D3: 0xEE running, 0xF3 engine stopped, plus a third value. D6D7 is s16, varies with load, and reads −32768 when stopped; no speed scale. |
 | 0x17D | 10 ms | **D1D2 engine rpm** ✔. **D3 bit0 = fuel cut** ✔. **D4 = coolant temperature − 40 °C** (strong candidate). D5: 0 running, 0x0A auto-stopped, and 4/8/12/14 in transitions. |
-| 0x24F | 3 B, 40 ms | D1 is 128–141 and unknown. D2 const 0x40. |
+| 0x24F | 3 B, 40 ms | **D1 DC-DC target × 0.1 V** (12.8–14.1 V), **D2 bit 6 DC-DC run request**, read from the BECM code ([links](../firmware-j-series/dcdc-mpi-serial-links.md)). |
 | 0x318 | 7 B, 100 ms | D1 reads 0 under fuel cut. D2 ≈ D3 at 34–114, load or throttle-like. D4 const 0x10. D5 falls as the engine warms. **D6 = coolant** ✔. |
 | 0x383 | 100 ms | D2 is 66–72, temp-like. D4 unknown. **D5D6 mirrors 0x14D D5D6.** D7 unknown. |
 

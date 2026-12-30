@@ -46,7 +46,7 @@
 15a2c	func	contactor_state_machine_10ms	I	precharge and main contactor sequence
 17134	func	dcdc_monitor_10ms	I	
 1715c	func	dcdc_power_estimate	V	0x231 B4-5: battery power minus inverter DC power (motor ECU volts x amps), clamped to +/-5000 W. What is left is mostly the DC-DC converter load (that reading is inferred, the arithmetic is verified)
-17980	func	get_dcdc_current	I	from the SIO3 frame, x20 scaling (b * 20)
+17980	func	get_dcdc_current	I	DC-DC reply byte 8 * 20, 0.01 A
 17b68	func	dcdc_10ms	I	
 50cec	func	can_tx_0x169	V	10 ms
 50d84	func	build_0x169	V	B0-1 battery power W, B2-3 charge target W, B4-5 discharge target W
@@ -586,3 +586,14 @@
 10298	map1d	map_chg_overheat_step_peak	V	W per step
 104b8	map1d	map_charge_efficiency_alt	V	0.01 % over SOC 0.01 %
 807fa0	u8	econ_rx	V	ECON state, from F-CAN 0x221; used by the battery fan only
+4f150	func	dcdc_send_command	V	SIO3, every 50 ms: 0x87, (target V - 10.0) / 0.1 with bit 6 = off, zeros, checksum
+4ee84	func	dcdc_receive_supervise	V	U1221 (fault 8) after 2 s without a good frame
+55a6c	func	dcdc_reply_decode	V	SIO3 frame 0x99: status bits, temperature, current
+3a3a8	func	sio3_dcdc_receive	V	12-byte DMA double buffer
+807a3a	s16	dcdc_target_voltage	V	0.01 V, from 0x24F D1
+807c5e	u8	dcdc_run_request	V	1 = run
+807c52	u8	dcdc_link_status	V	1 = valid
+807c53	u8[11]	dcdc_reply_frame	V	
+807b34	s16	dcdc_temperature	V	0.1 degC
+807b2e	s16	rx24f_dcdc_target	V	0.01 V
+807fa2	u8	rx24f_dcdc_run	V	
