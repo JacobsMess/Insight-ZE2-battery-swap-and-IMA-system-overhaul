@@ -125,4 +125,4 @@ Rules: never interrupt a write; keep the car's own PCM in the car (a swapped PCM
 - [HTS Dealer licence ($500)](https://hondatuningsuite.com/product/vip-membership) · [Single Car licence](https://hondatuningsuite.com/product/single-car-license) · [Emergency definition request](https://hondatuningsuite.com/product/emergency-ecu-definition-request/) · [Additional computer](https://hondatuningsuite.com/product/additional-computer-activation/)
 - [HTS getting started](https://hondatuningsuite.com/wiki/getting-started-the-basics-of-honda-tuning-suite/)
 - [CR-Z forum: ZF1 ECU/IMA tweaking using HTS](https://www.crzforum.com/threads/zf1-ecu-ima-tweaking-using-hts.97488/) (engine + IMA slope edits on a CR-Z ECM)
-- Project notes: `insight/crz-forum/IMACAN_dumping_thread_findings.md` (Hybrid Dumper, RAM reads, 0x10 vs 0x11), `insight/rwd-library/survey.txt`
+- Project notes: [IMACAN_dumping_thread_findings.md](../analysis/crz-forum/IMACAN_dumping_thread_findings.md) (Hybrid Dumper, RAM reads, 0x10 vs 0x11), `insight/rwd-library/survey.txt`

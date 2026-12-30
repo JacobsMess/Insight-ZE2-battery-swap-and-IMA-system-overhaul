@@ -1,0 +1,50 @@
+{
+  "schema": "tuning-wales-firmware-conversion/v1",
+  "createdUtc": "2026-12-28T12:10:37.8226508Z",
+  "originalFileName": "1K101-RBJ-J550-M1.rwd",
+  "format": "RWD",
+  "handler": "rwd",
+  "handlerVersion": "4",
+  "status": "Extracted",
+  "containerMetadata": {
+    "Indicator": "Z",
+    "HeaderStyle": "binary",
+    "GzipPacked": "false",
+    "SoftwareIds": "1K101-RBJ-J530 | 1K101-RBJ-J540 | 1K101-RBJ-J550",
+    "SoftwareId": "1K101-RBJ-J550",
+    "SecurityAccessKeys": "271704130602",
+    "CipherKeys": "9ABCDE",
+    "HeaderValue": "80EA9A48",
+    "ModuleAddress": "0x03",
+    "BlockCount": "1",
+    "Blocks": "0x00010000+0x50000",
+    "FileChecksum": "0x01ACFD75",
+    "ComputedFileChecksum": "0x01ACFD75",
+    "FileChecksumValid": "true",
+    "CipherFormsTried": "148",
+    "CipherFamilyForm": "(((e ^ k2) - k0) + k1) & 0xFF (Z 1K101-RBJ, seen in 18 files)",
+    "Cipher": "(((e ^ k2) - k0) + k1) & 0xFF",
+    "CipherForm": "^2-0+1",
+    "CipherConfirmedBy": "1K101-RBJ-J550; also the form of its ECU family",
+    "CipherFormsConfirmed": "1"
+  },
+  "inputBytes": 327786,
+  "inputSha256": "290d32a92480a7fdebf185668b21f8763eb8afdc136ef77de26e73da3c9a9ec2",
+  "outputFiles": [
+    {
+      "fileName": "1K101-RBJ-J550-M1_block_000_00010000.bin",
+      "sourceName": "1K101-RBJ-J550-M1.rwd",
+      "kind": "ExtractedPayload",
+      "isEncoded": false,
+      "encodingMethod": "(((e ^ k2) - k0) + k1) & 0xFF",
+      "bytes": 327680,
+      "address": "0x10000",
+      "metadata": {
+        "Cipher": "(((e ^ k2) - k0) + k1) & 0xFF",
+        "EncodedLength": "327680"
+      }
+    }
+  ],
+  "warnings": [
+  ]
+}
