@@ -24,7 +24,7 @@ Design and test gates: [`docs/vcu-yaris-project.md`](docs/vcu-yaris-project.md).
 - [ ] (new) Read the resolver offset in HDS with its units, as a cross-check.
 - [ ] (new) Read the car's PCM and CVT versions.
 - [x] VCU board v0.2: circuit, layout and pin map ([`boards/vcu`](boards/vcu)). Untested.
-- [ ] (new) VCU board, before ordering: the meter checks listed in [`boards/vcu`](boards/vcu/README.md#before-ordering). On the car: F-CAN ohms at the OBD socket with the MCM unplugged.
+- [ ] (new) VCU board: [checks on the car](boards/vcu/README.md#check-on-the-car) (F-CAN ohms, Honda relays 1 and 2).
 - [x] VCU firmware that doesn't need the key-on capture, PC-tested ([`firmware/vcu`](firmware/vcu)).
 - [ ] (new) VCU firmware: key-on exchange and F-CAN frames, after the key-on capture.
 - [ ] (new) Desk test on 12 V: VCU, BMS and inverter board.

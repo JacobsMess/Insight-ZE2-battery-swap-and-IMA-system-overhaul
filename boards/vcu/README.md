@@ -15,8 +15,8 @@ car is in [section 11 of the design](../../docs/vcu-yaris-project.md#11-vcu-hard
 
 ## Header pins
 
-There are no spare terminals for these plugs, so **every pin used has a wire in the stock plug** [from the 2010-11 ZE2 wiring manual tables, and seen in
-photos of the donor plugs except B14, B20 and B21]. `build.py check` enforces it.
+There are no spare terminals for these plugs, so **every pin used has a wire in the stock plug** [from the 2010-11 ZE2 wiring manual tables, and checked on the
+donor plugs for B and C]. `build.py check` enforces it.
 
 | Socket | Use | Wired pins left over |
 |---|---|---|
@@ -76,15 +76,20 @@ Firmware must:
 
 ## Before ordering
 
-1. **Header pin numbers.** Done for socket A: A4 goes to the donor MCM's ground plane, and A8/A9 and A30/A31 go to its two CAN circuits. B and C follow the
-   same order, and the wires and gaps in the donor plugs match it.
-2. **F-CAN termination.** Doesn't hold up the order. The donor MCM reads 120 ohm from A30 to A31, but it's from a CR-Z, so the jumper ships closed and can be
-   cut. Check on the car with the battery disconnected and the MCM unplugged: OBD pin 6 to 14 at about 120 ohm means leave it closed, about 60 means cut it.
-3. **Header fit.** Holes are 1.3 mm. Measure the diagonal of a header pin.
-4. **Coil currents.** The coil supply switch and fuse are sized for 3 A in total, and each sense resistor for about 1.5 A. Measure both coils' resistance.
-5. **Donor plugs.** Look for wires at B14, B20 and B21. The photos don't show them clearly.
-6. **Honda relays 1 and 2.** Confirm on the car what each one powers.
-7. **Placement preview.** Check rotations in JLC's viewer. LCSC stock changes daily.
+Check part rotations and stock in JLC's viewer when uploading. The rest is settled:
+
+| Check | Result |
+|---|---|
+| Header pin numbers | A4 goes to the donor MCM's ground plane, A8/A9 and A30/A31 to its two CAN circuits. B and C follow the same order |
+| Header fit | Pins are 0.6 mm corner to corner. Holes stay at 1.3 mm: hole positions are only print-checked to about 0.2 mm, and a 1.0 mm hole could stop the 108 pins going in. Solder fills the gap |
+| Coils | main+ 22.8 ohm (0.54 A at 12 V), precharge about 56 ohm (0.2 A). Under 0.8 A on a 3 A supply, and 0.25 V and 0.10 V at the current sense |
+| Donor plugs | every B and C pin used has a wire |
+
+## Check on the car
+
+1. **F-CAN termination.** The donor MCM is from a CR-Z, so its 120 ohm on A30 to A31 may not match the Insight's. The jumper ships closed and can be cut.
+   With the battery disconnected and the MCM unplugged, OBD pin 6 to 14 at about 120 ohm means leave it closed, about 60 means cut it.
+2. **Honda relays 1 and 2.** Confirm what each one powers. Both drives are the same, so a swap is a firmware change.
 
 Never plug the car's own B connector (resolver) into this board. Sockets B and C take new looms made from the donor's plugs.
 
