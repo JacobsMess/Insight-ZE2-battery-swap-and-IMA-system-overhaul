@@ -1,0 +1,58 @@
+VERSION ""
+
+NS_ :
+
+BS_:
+
+BU_: PACK MCM
+
+BO_ 928 PACK_FAST: 8 PACK
+ SG_ PackVoltage : 7|16@0+ (0.01,0) [0|655.34] "V" MCM
+ SG_ PackCurrent : 23|16@0- (0.1,0) [-3276.7|3276.7] "A" MCM
+ SG_ PackSOC : 39|16@0+ (0.01,0) [0|100] "%" MCM
+ SG_ ContactorState : 55|4@0+ (1,0) [0|15] "" MCM
+ SG_ Counter : 51|4@0+ (1,0) [0|15] "" MCM
+ SG_ CRC : 63|8@0+ (1,0) [0|255] "" MCM
+
+BO_ 929 PACK_LIMITS: 8 PACK
+ SG_ DischargeLimit : 7|16@0+ (10,0) [0|655340] "W" MCM
+ SG_ ChargeLimit : 23|16@0+ (10,0) [0|655340] "W" MCM
+ SG_ DischargeAllowed : 32|1@0+ (1,0) [0|1] "" MCM
+ SG_ ChargeAllowed : 33|1@0+ (1,0) [0|1] "" MCM
+ SG_ ZeroTorqueRequest : 34|1@0+ (1,0) [0|1] "" MCM
+ SG_ OpenRequest : 35|1@0+ (1,0) [0|1] "" MCM
+ SG_ InterlockClosed : 36|1@0+ (1,0) [0|1] "" MCM
+ SG_ InsulationOK : 37|1@0+ (1,0) [0|1] "" MCM
+ SG_ InsulationMonitored : 38|1@0+ (1,0) [0|1] "" MCM
+ SG_ CurrentValid : 39|1@0+ (1,0) [0|1] "" MCM
+ SG_ FaultCellHigh : 40|1@0+ (1,0) [0|1] "" MCM
+ SG_ FaultCellLow : 41|1@0+ (1,0) [0|1] "" MCM
+ SG_ FaultHot : 42|1@0+ (1,0) [0|1] "" MCM
+ SG_ FaultCold : 43|1@0+ (1,0) [0|1] "" MCM
+ SG_ FaultOverCurrent : 44|1@0+ (1,0) [0|1] "" MCM
+ SG_ FaultBMSInternal : 45|1@0+ (1,0) [0|1] "" MCM
+ SG_ FaultBMSLost : 46|1@0+ (1,0) [0|1] "" MCM
+ SG_ FaultContactorWelded : 47|1@0+ (1,0) [0|1] "" MCM
+ SG_ Counter : 51|4@0+ (1,0) [0|15] "" MCM
+ SG_ CRC : 63|8@0+ (1,0) [0|255] "" MCM
+
+BO_ 930 PACK_CELLS: 8 PACK
+ SG_ CellMin : 7|16@0+ (1,0) [0|65534] "mV" MCM
+ SG_ CellMax : 23|16@0+ (1,0) [0|65534] "mV" MCM
+ SG_ TempMin : 39|8@0+ (1,-40) [-40|214] "degC" MCM
+ SG_ TempMax : 47|8@0+ (1,-40) [-40|214] "degC" MCM
+ SG_ Counter : 51|4@0+ (1,0) [0|15] "" MCM
+ SG_ CRC : 63|8@0+ (1,0) [0|255] "" MCM
+
+BO_ 931 PACK_ID: 8 PACK
+ SG_ MessageVersion : 7|8@0+ (1,0) [0|255] "" MCM
+ SG_ SeriesCells : 15|8@0+ (1,0) [0|255] "" MCM
+ SG_ Capacity : 23|16@0+ (0.01,0) [0|655.34] "Ah" MCM
+ SG_ Health : 39|8@0+ (1,0) [0|100] "%" MCM
+ SG_ PackType : 47|8@0+ (1,0) [0|255] "" MCM
+ SG_ Counter : 51|4@0+ (1,0) [0|15] "" MCM
+ SG_ CRC : 63|8@0+ (1,0) [0|255] "" MCM
+
+CM_ "Standard pack message set for docs/tuned-mcm-design.md. Design only, never sent on a car. CRC-8 SAE J1850 over the ID (2 bytes, high first) and bytes 0-6.";
+VAL_ 928 ContactorState 0 "starting" 1 "open" 2 "precharging" 3 "closed" 4 "opening" 5 "fault" 15 "not monitored" ;
+VAL_ 931 PackType 1 "generic 34S" 2 "Captur 68S" 3 "Captur 34S2P" ;

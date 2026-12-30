@@ -51,6 +51,7 @@ predate this choice.
 | [`docs/handover-2026-12-28.md`](docs/handover-2026-12-28.md) | Handover: current state, corrected facts and next steps |
 | [`firmware/inverter`](firmware/inverter) | Patch for the OpenInverter firmware: signed current command with counter, CRC and timeout. PC-tested only |
 | [`firmware/vcu`](firmware/vcu) | VCU firmware, apart from the key-on exchange. PC-tested only |
+| [`docs/tuned-mcm-design.md`](docs/tuned-mcm-design.md) | Design for keeping Honda's MCM with a 34S or 68S pack: standard pack CAN messages, stock and proposed values, fault behaviour. Nothing tested |
 | [`docs/oi-motor-parameters.md`](docs/oi-motor-parameters.md) | OpenInverter motor settings from Honda's firmware, and how to find the resolver offset |
 | [`TODO.md`](TODO.md) | the running list of captures, decode work and build steps |
 
