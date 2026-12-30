@@ -13,6 +13,8 @@ int main(int argc, char **argv)
 {
     double hours = argc > 1 ? atof(argv[1]) : 1;
     uint32_t seed = argc > 2 ? (uint32_t)atoi(argv[2]) : 1;
+    plant_mpi = argc > 3;       // third argument: mpi or nimh
+    plant_nimh = argc > 3 && argv[3][0] == 'n';
     rng = seed * 2654435761u | 1;
     now = 1000;
     plant_reset(3 + (int)(seed % 3), seed & 1, 6500);
@@ -39,8 +41,21 @@ int main(int argc, char **argv)
             P.temp_c = f == 19 ? 62 : f == 20 ? 46 : 22; P.cell_v = f == 21 ? 4.25f : f == 22 ? 2.95f : cell; P.dcdc_dead = f == 23;
             P.soc_real = (float)rnd(100);
             P.ign = ign;
+#ifdef BOARD_DUAL
+            P.drop_mpi = f == 24 && ms / 60000 % 3 == 0; P.drop_dcdc = f == 24 && ms / 60000 % 3 == 1; P.mpi_short = f == 25 && ms / 60000 % 3 == 0;
+            P.mpi_hot = f == 25 && ms / 60000 % 3 == 1;
+            if (plant_nimh) {
+                P.cell_v = f == 21 ? 1.72f : f == 22 ? 0.95f : 1.18f + (float)rnd(24) * 0.01f;
+                for (int i = 0; i < 3; i++) P.batt_c[i] = P.temp_c + (float)rnd(3);
+                P.drop_blocks = f == 3 || f == 4;
+                for (int i = 0; i < 7; i++) P.weak_v[i] = 0;
+                P.weak_v[rnd(7)] = f == 25 && ms / 60000 % 3 == 2 ? -(float)rnd(8) : 0;
+                P.no_sensor_5v = f == 24 && ms / 60000 % 3 == 2; P.fine_wrong = f == 25 && ms / 60000 % 3 == 0;
+                if (f == 23) P.batt_c[rnd(3)] = rnd(2) ? 140 : -273;
+            }
+#endif
             t_change = now;
-            faults += f < 24;
+            faults += f < (plant_mpi ? 26 : 24);
             next = (uint32_t)ms + (rnd(3) ? 50 + rnd(3000) : 20000 + rnd(40000));
         }
         step();
@@ -73,6 +88,28 @@ int main(int argc, char **argv)
         MUST(!V.out.dcdc || V.ct.state == CT_CLOSED || now % 10 != 8);
         // the DC-DC's output jumps if its supply goes before its enable does
         if (V.out.dcdc) t_dcdc = now;
+#ifdef BOARD_DUAL
+        // the gates never run with main+ told to open, with an MPI fault, or in Yaris mode, and only one inverter has power
+        MUST(!V.out.gates || (plant_mpi && V.out.coil[COIL_P] && !fault_on(&V.faults, F_MPI_FAULT)));
+        MUST(!(V.out.inverter_12v && V.out.mini_12v));
+        if (plant_nimh) {
+            MUST(V.lim.discharge_w <= 9500 && V.lim.charge_w <= 8700 && (V.nimh.soc > 22 || V.lim.discharge_w == 0) && (V.nimh.soc < 80 || V.lim.charge_w == 0));
+            MUST(!V.out.bms_12v);
+            // above 3,000 rpm main+ is told to open only for these, or if closing it just failed. The half-second unload may see a rev
+            static bool was;
+            static float rpm;
+            if (V.ct.state != CT_UNLOAD && was) rpm = V.ct.state == CT_FALL ? rpm : V.rpm;
+            if (V.ct.state == CT_UNLOAD && V.ct.t0 == now) rpm = V.rpm;
+            bool main_p = V.out.coil[COIL_P];
+            if (was && !main_p && rpm >= 3000 && V.ct.state != CT_FAULT)
+                MUST(fault_on(&V.faults, F_CRASH) || fault_on(&V.faults, F_INTERLOCK) || fault_on(&V.faults, F_CONTACTOR) || fault_on(&V.faults, F_CELL_HIGH) ||
+                     fault_on(&V.faults, F_PACK_HOT) || V.over_open);
+            was = main_p;
+            if (now % 10 == 8 && (P.no_sensor_5v || P.drop_blocks) && now - t_change > 600) MUST(V.tq.cmd_nm == 0);
+        }
+        if (plant_mpi && on && now - on_since > 100) MUST(now - P.t_dcdc_cmd <= 60);
+        if (!plant_mpi)
+#endif
         MUST(V.out.inverter_12v || t_dcdc == 0 || now - t_dcdc >= 10);
         if (bad > 20) break;
     }

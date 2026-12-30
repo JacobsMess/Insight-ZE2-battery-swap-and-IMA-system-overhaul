@@ -6,7 +6,17 @@
 typedef enum { L_OK, L_WARN, L_LIMP, L_ZERO, L_OPEN } level_t;
 
 // name, level, latched until key-off. Limp faults that aren't latched clear after LIMP_CLEAR_MS.
+#ifdef BOARD_DUAL
+#define DUAL_FAULTS(X) \
+    X(DCDC_LINK,        L_WARN, false)  /* Honda DC-DC silent, not hearing the VCU, or reporting a fault */ \
+    X(MPI_LOST,         L_ZERO, false) \
+    X(MPI_FAULT,        L_ZERO, true)   /* short circuit or internal fault: gates off */ \
+    X(MINI_BUS_V,       L_ZERO, false)  /* the OI mini reads a different bus voltage from the one it was given */
+#else
+#define DUAL_FAULTS(X)
+#endif
 #define FAULT_LIST(X) \
+    DUAL_FAULTS(X) \
     X(BMS_SLOW,         L_WARN, false)  /* one BMS value late */ \
     X(DCDC_LOW,         L_WARN, false)  /* 12 V hasn't risen with the DC-DC on */ \
     X(DCDC_SENSOR,      L_WARN, false) \

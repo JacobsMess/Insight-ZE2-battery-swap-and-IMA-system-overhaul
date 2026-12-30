@@ -24,6 +24,9 @@ typedef struct {
     bool bms_limits_ok;               // 900E and 900F fresh
     int stage;
     bool allowed;                     // contactors closed, inverter running, nothing at zero-torque level
+#ifdef BOARD_DUAL
+    bool final;                       // the pack limits already include temperature and cell voltage
+#endif
     bool regen_ok;                    // no locked wheel
 } limits_in_t;
 

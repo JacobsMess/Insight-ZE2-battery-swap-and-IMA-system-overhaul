@@ -9,10 +9,13 @@ uint8_t honda_checksum(uint32_t id, const uint8_t *d, uint8_t len)
 }
 
 // ------------------------------------------------------------------ receive
-enum { C_115, C_17D, C_13D, C_158, C_17C, C_1D0 };
+enum { C_115, C_17D, C_13D, C_158, C_17C, C_1D0, C_24F };
 static const struct { uint32_t id; uint8_t bus, len; bool counter; } RX[] = {
     [C_115] = {0x115, BUS_IMA, 8, true}, [C_17D] = {0x17D, BUS_IMA, 8, true}, [C_13D] = {0x13D, BUS_IMA, 8, true},
     [C_158] = {0x158, BUS_F, 8, true},   [C_17C] = {0x17C, BUS_F, 8, true},   [C_1D0] = {0x1D0, BUS_F, 8, false},
+#ifdef BOARD_DUAL
+    [C_24F] = {0x24F, BUS_IMA, 3, true},
+#endif
 };
 #define SEEN 0x80
 
@@ -53,6 +56,13 @@ bool honda_rx(honda_rx_t *h, const can_t *f)
         h->brake = d[4] & 1;
         stamp(&h->t_f_engine, f->ms);
         break;
+#ifdef BOARD_DUAL
+    case C_24F:
+        h->dcdc_v = d[0] * 0.1f;
+        h->dcdc_run = d[1] >> 6 & 1;
+        stamp(&h->t_dcdc, f->ms);
+        break;
+#endif
     case C_1D0: {   // four 15-bit values, most significant bit first
         uint64_t v = 0;
         for (int i = 0; i < 8; i++) v = v << 8 | d[i];
@@ -117,6 +127,9 @@ bool honda_tx(const honda_tx_t *t, uint32_t ms, uint8_t ctr[7], can_t *out)
         d[4] = 0x40;
         d[5] = 0x03;    // R11: any other state can make the CVT ignore the reported torque
         d[6] = 0x07;
+#ifdef BOARD_DUAL
+        d[6] |= t->dcdc_off ? 0x10 : 0;
+#endif
         break;
     case 0x231:
         d[0] = 0x30;

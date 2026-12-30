@@ -7,7 +7,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifdef BOARD_DUAL
+#include "pins_dual.h"
+#else
 #include "pins.h"
+#endif
 #include "../src/config.h"
 #include "../src/stream.h"
 #include "../src/vcu.h"
@@ -39,6 +43,12 @@ static uint32_t pwm(const TIM_TypeDef *t, float low) { return (uint32_t)(low * (
 
 static void write_outputs(const vcu_out_t *o)
 {
+#ifdef BOARD_DUAL
+    put(PIN_GATES, o->gates);      // before the coils: the gates must stop first
+    put(PIN_MINI_12V, o->mini_12v);
+    TIM15->CCR2 = (uint32_t)(o->mini_udc * MINI_PWM_STEPS);
+    TIM4->CCR1 = (uint32_t)(o->mini_tmphs * MINI_PWM_STEPS);
+#endif
     // the enable latch only follows PIN_ENABLE at the next kick, so the coil drives are what act at once
     put(PIN_COIL_P, o->coil[COIL_P]);
     put(PIN_COIL_PRE, o->coil[COIL_PRE]);
@@ -62,12 +72,27 @@ static void pins_init(void)
     RCC->APB1ENR1 |= RCC_APB1ENR1_TIM3EN;
     RCC->APB2ENR |= RCC_APB2ENR_TIM1EN | RCC_APB2ENR_TIM17EN;
     (void)RCC->APB2ENR;
+#ifdef BOARD_DUAL
+    RCC->APB1ENR1 |= RCC_APB1ENR1_TIM4EN | RCC_APB1ENR1_PWREN;
+    RCC->APB2ENR |= RCC_APB2ENR_TIM15EN;
+    (void)RCC->APB2ENR;
+    PWR->CR3 |= PWR_CR3_UCPD_DBDIS;      // PB4 and PB6 have USB-C pull-downs until this is set
+#endif
     write_outputs(&OFF);
     const pin_t outs[] = {PIN_COIL_P, PIN_COIL_PRE, PIN_ENABLE, PIN_INV_12V, PIN_BMS_12V, PIN_DCDC,
-                          PIN_RELAY1, PIN_RELAY2, PIN_HOLD, PIN_LED, PIN_OUT1, PIN_OUT2};
+                          PIN_RELAY1, PIN_RELAY2, PIN_HOLD, PIN_LED,
+#ifdef BOARD_DUAL
+                          PIN_GATES, PIN_MINI_12V};
+#else
+                          PIN_OUT1, PIN_OUT2};
+#endif
     for (unsigned i = 0; i < sizeof outs / sizeof outs[0]; i++) output(outs[i], false);
     output(PIN_KICK, true);
-    const pin_t ins[] = {PIN_IG1, PIN_INTERLOCK, PIN_CRASH, PIN_BRAKE};
+    const pin_t ins[] = {PIN_IG1, PIN_INTERLOCK, PIN_CRASH,
+#ifndef BOARD_DUAL
+                         PIN_BRAKE,
+#endif
+    };
     for (unsigned i = 0; i < sizeof ins / sizeof ins[0]; i++) input(ins[i]);
 }
 
@@ -114,6 +139,18 @@ static void pwm_init(void)
     alternate(PIN_PUMP_PWM, 2);
     alternate(PIN_FAN_PWM, 1);
     alternate(PIN_VLO_PWM, 6);
+#ifdef BOARD_DUAL
+    TIM15->ARR = TIM4->ARR = MINI_PWM_STEPS - 1;
+    TIM15->CCMR1 = 6u << TIM_CCMR1_OC2M_Pos | TIM_CCMR1_OC2PE;
+    TIM4->CCMR1 = 6u << TIM_CCMR1_OC1M_Pos | TIM_CCMR1_OC1PE;
+    TIM15->CCER = TIM_CCER_CC2E;
+    TIM4->CCER = TIM_CCER_CC1E;
+    TIM15->BDTR = TIM_BDTR_MOE;
+    TIM15->EGR = TIM4->EGR = TIM_EGR_UG;
+    TIM15->CR1 = TIM4->CR1 = TIM_CR1_CEN | TIM_CR1_ARPE;
+    alternate(PIN_UDC_PWM, 1);
+    alternate(PIN_TMPHS_PWM, 2);
+#endif
 }
 
 // Any crash: reset at once. Pins float, so the coil drives go off without waiting for the watchdogs
@@ -295,13 +332,19 @@ static void read_inputs(vcu_in_t *in)
     if (crash) crash_opened = false;
     in->interlock_ok = get(PIN_INTERLOCK) && !interlock;
     in->crash_ok = get(PIN_CRASH) && !crash;
+#ifndef BOARD_DUAL
     in->brake = get(PIN_BRAKE);
+#endif
     in->v12 = adc_mv(A_V12) * 0.001f / DIVIDER_12V + V12_DROP_V;
     in->coil_supply_v = adc_mv(A_COIL_SUPPLY) * 0.001f / DIVIDER_12V;
     in->coil_a[COIL_P] = adc_mv(A_COIL_P) / COIL_MV_PER_A;
     in->coil_a[COIL_PRE] = adc_mv(A_COIL_PRE) / COIL_MV_PER_A;
     in->dcdc_mv = adc_mv(A_DCDC);
     in->coolant_c = fmaxf(ntc_c(adc_mv(A_COOLANT_1)), ntc_c(adc_mv(A_COOLANT_2)));
+#ifdef BOARD_DUAL
+    in->nimh = (nimh_in_t){.normal_mv = adc_mv(A_BATT_NORMAL), .fine_mv = in->dcdc_mv,
+                           .temp_c = {ntc_c(adc_mv(A_COOLANT_1)), ntc_c(adc_mv(A_BATT_T2)), ntc_c(adc_mv(A_COOLANT_2))}};
+#endif
     uint32_t sent = t_ima_sent;
     in->ima_tx_age_ms = ms - sent;
 }
@@ -382,6 +425,9 @@ static void log_step(uint32_t now)
     if (now - t_header >= 10000 || !t_header) {        // repeated, because Wi-Fi may connect at any time
         t_header = now;
         uart_write(VCU_LOG_HEADER, (int)strlen(VCU_LOG_HEADER));
+#ifdef BOARD_DUAL
+        uart_write(VCU_DUAL_HEADER, (int)strlen(VCU_DUAL_HEADER));
+#endif
         uart_write(buf, snprintf(buf, sizeof buf, "L,%lu,can_lost=%lu,stream_lost=%lu\n", (unsigned long)now, (unsigned long)ring_lost, (unsigned long)tx_lost));
     }
     if (vcu.faults.n_log - faults_out > 32) faults_out = vcu.faults.n_log - 32;
@@ -393,8 +439,83 @@ static void log_step(uint32_t now)
         t_line = now;
         int n = vcu_log_line(&vcu, buf, sizeof buf, now);
         uart_write(buf, n < (int)sizeof buf ? n : (int)sizeof buf - 1);
+#ifdef BOARD_DUAL
+        n = vcu_dual_line(&vcu, buf, sizeof buf, now);
+        if (n < (int)sizeof buf) uart_write(buf, n);
+#endif
     }
 }
+
+#ifdef BOARD_DUAL
+// ------------------------------------------------------------------ Honda DC-DC, MPI and block monitor. 8 data bits, even parity
+static USART_TypeDef *const LINK[LINK_COUNT] = {[LINK_DCDC] = USART2, [LINK_MPI] = USART1, [LINK_BLOCKS] = UART5};
+static struct { volatile uint8_t b[64]; volatile uint32_t in; uint32_t out; } link_rx[LINK_COUNT];
+static uint8_t dcdc_out[DCDC_LEN];
+static volatile uint8_t dcdc_at = DCDC_LEN;
+
+static void link_irq(link_t l)
+{
+    USART_TypeDef *u = LINK[l];
+    uint32_t s = u->ISR;
+    u->ICR = USART_ICR_PECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_ORECF;
+    if (s & USART_ISR_RXNE_RXFNE) {
+        uint8_t byte = (uint8_t)u->RDR;
+        // a damaged byte is dropped, which leaves its frame short: the next first byte starts again
+        if (!(s & (USART_ISR_PE | USART_ISR_FE | USART_ISR_NE)) && link_rx[l].in - link_rx[l].out < 64) {
+            link_rx[l].b[link_rx[l].in % 64] = byte;
+            __DMB();
+            link_rx[l].in++;
+        }
+    }
+    if (u->CR1 & USART_CR1_TXEIE_TXFNFIE && s & USART_ISR_TXE_TXFNF) {
+        u->TDR = dcdc_out[dcdc_at++];
+        if (dcdc_at >= DCDC_LEN) u->CR1 &= ~USART_CR1_TXEIE_TXFNFIE;
+    }
+}
+void USART1_IRQHandler(void) { link_irq(LINK_MPI); }
+void USART2_IRQHandler(void) { link_irq(LINK_DCDC); }
+void UART5_IRQHandler(void) { link_irq(LINK_BLOCKS); }
+
+static void links_init(void)
+{
+    static const uint32_t BAUD[LINK_COUNT] = {[LINK_DCDC] = DCDC_BAUD, [LINK_MPI] = MPI_BAUD, [LINK_BLOCKS] = BLOCKS_BAUD};
+    static const IRQn_Type IRQ[LINK_COUNT] = {[LINK_DCDC] = USART2_IRQn, [LINK_MPI] = USART1_IRQn, [LINK_BLOCKS] = UART5_IRQn};
+    RCC->APB1ENR1 |= RCC_APB1ENR1_USART2EN | RCC_APB1ENR1_UART5EN;
+    RCC->APB2ENR |= RCC_APB2ENR_USART1EN;
+    (void)RCC->APB2ENR;
+    for (int l = 0; l < LINK_COUNT; l++) {
+        LINK[l]->BRR = (CLOCK_HZ + BAUD[l] / 2) / BAUD[l];
+        if (l != LINK_BLOCKS) LINK[l]->CR2 = USART_CR2_RXINV | (l == LINK_DCDC ? USART_CR2_TXINV : 0);
+        LINK[l]->CR1 = USART_CR1_M0 | USART_CR1_PCE | USART_CR1_RE | USART_CR1_RXNEIE_RXFNEIE | USART_CR1_UE | (l == LINK_DCDC ? USART_CR1_TE : 0);
+        NVIC_SetPriority(IRQ[l], 6);
+        NVIC_EnableIRQ(IRQ[l]);
+    }
+    alternate(PIN_DCDC_TX, 7);
+    alternate(PIN_DCDC_RX, 7);
+    alternate(PIN_MPI_RX, 7);
+    alternate(PIN_BLOCKS_RX, 5);
+}
+
+static void links_step(uint32_t now)
+{
+    for (int l = 0; l < LINK_COUNT; l++)
+        while (link_rx[l].out != link_rx[l].in) {
+            uint8_t byte = link_rx[l].b[link_rx[l].out % 64];
+            __DMB();
+            link_rx[l].out++;
+            vcu_serial(&vcu, (link_t)l, byte, now);
+        }
+}
+
+static void dcdc_send(const uint8_t *frame)      // 12.7 ms on the wire, every 50 ms
+{
+    if (dcdc_at < DCDC_LEN) return;
+    memcpy(dcdc_out, frame, DCDC_LEN);
+    dcdc_at = 0;
+    __DMB();
+    USART2->CR1 |= USART_CR1_TXEIE_TXFNFIE;
+}
+#endif
 
 // ------------------------------------------------------------------ watchdogs
 static void iwdg_init(void)
@@ -425,6 +546,9 @@ int main(void)
     pwm_init();
     adc_init();
     uart_init();
+#ifdef BOARD_DUAL
+    links_init();
+#endif
     vcu_init(&vcu, PARAM_FLASH, cause & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF | RCC_CSR_SFTRSTF), 0);
     can_all_init();
     NVIC_SetPriorityGrouping(0);
@@ -445,12 +569,18 @@ int main(void)
         if (now != t_poll) { t_poll = now; vcu_poll_bms(&vcu, now); }
         if (now - t_control < CONTROL_MS) continue;
         t_control = now;
+#ifdef BOARD_DUAL
+        links_step(now);
+#endif
         vcu_in_t in;
         read_inputs(&in);
         vcu_control(&vcu, &in, now);          // checks the interlock and coil supply before the kick below
         bool drop = enabled && !vcu.out.master_enable;
         enabled = vcu.out.master_enable;
         write_outputs(&vcu.out);
+#ifdef BOARD_DUAL
+        if (vcu.out.dcdc_send) dcdc_send(vcu.out.dcdc_frame);
+#endif
         // kick when control, fault check and the transmit interrupt have all run, and always to clock a drop into the latch
         if (vcu.tx_runs != tx_runs || drop) kick();
         tx_runs = vcu.tx_runs;

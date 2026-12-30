@@ -38,8 +38,8 @@ static int parse(link_t *l, link_ev_t *ev)
         *ev = LINK_FRAME;
         return (int)(12 + n);
     }
-    // text: "D,...\n", "F,...\n" or "L,...\n"
-    if (b[0] != 'D' && b[0] != 'F' && b[0] != 'L') return -1;
+    // text: "D,...\n", "F,...\n", "L,...\n" or "M,...\n"
+    if (b[0] != 'D' && b[0] != 'F' && b[0] != 'L' && b[0] != 'M') return -1;
     if (l->len > 1 && b[1] != ',') return -1;
     uint8_t last = b[l->len - 1];
     if (last == '\n') {

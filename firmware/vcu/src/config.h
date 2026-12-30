@@ -47,8 +47,13 @@
 #define CELL_FAULT_MS         200     // two readings
 #define COIL_SETTLE_MS        60
 #define COIL_OFF_MAX_A        0.08f
+#ifndef BOARD_DUAL
 #define COIL_MAIN_P_A         0.30f, 0.90f    // 22.8 ohm [V], 10-15 V and temperature
 #define COIL_PRECHARGE_A      0.10f, 0.40f    // about 56 ohm [V]
+#else                                 // the high-side switches' sense varies a lot between parts: "coil present" only
+#define COIL_MAIN_P_A         0.15f, 1.40f
+#define COIL_PRECHARGE_A      0.05f, 0.80f
+#endif
 
 // ---- Pack (13.3). All start values until the cell limits are confirmed
 #define CELL_DIS_FULL_V       3.40f
@@ -115,3 +120,60 @@
 #define SOC_COMMISSIONING     36.0f
 #define SOC_SLEW_PCT_S        0.1f
 #define IDLE_CHARGE_MAX_SOC   60.0f
+
+// ---- Dual-mode board: Honda's MPI and DC-DC
+#define T_MPI_MS              500     // Honda's own limit: no MPI frame, zero torque
+#define T_MPI_BUS_MS          200     // bus voltage newer than this for the contactor checks. Start: the repeat rate is unknown
+#define MPI_FAULT_FRAMES      31      // Honda's count for P1437
+#define MPI_FAULT_CLEAR_MS    25000
+#define MPI_OVERHEAT_C        150.0f  // reported as the temperature while the MPI says it's overheating
+#define T_DCDC_LINK_MS        2000
+#define DCDC_SEND_MS          50
+#define T_24F_MS              200     // the PCM's DC-DC request. Start
+#define DCDC_DEFAULT_V        13.9f   // Honda's value when 0x24F is lost
+#define DCDC_MIN_V            12.0f   // the PCM's tables cover 12.0 to 14.6
+#define DCDC_MAX_V            14.6f
+#define MINI_BUS_AGREE        0.05f   // the OI mini must read back the bus voltage it was given
+#define MINI_BUS_BAD_MS       1000
+#define T_BLOCKS_MS           1000    // the monitor sends about 8 times a second
+
+// ---- Dual-mode board: Honda's NiMH pack. Values with an address are from the stock battery ECU, 1K101-RBJ-J060
+#define NIMH_BLOCKS           7       // 0x14631
+#define NIMH_CELLS            12.0f   // per block, 0x14647
+#define T_BLOCKS_NIMH_MS      400     // three frames of the block monitor
+#define NIMH_GAP_V            2.0f    // a tap-to-tap reading under this isn't a block. Start
+#define NIMH_BLOCK_VALID_MIN_V 6.0f   // outside these a tap is off or the service switch is out. Start
+#define NIMH_BLOCK_VALID_MAX_V 24.0f
+#define NIMH_CELL_OPEN_MIN_V  (10.0f / 12)   // open the contactors: the lowest and highest block voltages in Honda's tables
+#define NIMH_CELL_OPEN_MAX_V  (20.0f / 12)
+#define NIMH_PACK_MIN_V       84.0f   // 0x12268
+#define NIMH_PACK_MAX_V       134.4f  // 0x12270
+#define NIMH_PACK_FADE_V      4.0f    // Start
+#define NIMH_FADE_V           0.5f    // per block. Start
+#define NIMH_IMBALANCE_MS     100     // 0x10440
+#define NIMH_IMBALANCE_CLEAR_V 0.3f   // Start
+#define NIMH_TEMP_VALID_MIN_C -35.0f
+#define NIMH_TEMP_VALID_MAX_C 85.0f
+#define NIMH_TEMP_START_C     55.0f   // Honda's charge limit reaches zero here
+#define NIMH_TEMP_OPEN_C      65.0f   // Start. Power is already zero at 60; Honda sets its fault at 75
+#define NIMH_FAN_OFFSET_C     15.0f   // the pack's fan runs from 30 C, full at 15 under the coolant figure. Start
+#define NIMH_ZERO_MV          1667.0f // 2.5 V x 0.667
+#define NIMH_ZERO_TOL_MV      100.0f  // Start
+#define NIMH_ZERO_SAMPLES     50
+#define NIMH_IDLE_MS          1000
+#define NIMH_NORMAL_MV_PER_A  6.667f  // 10 mV/A at the sensor: gain at 0x14934 with a 12-bit, 5 V converter (inferred)
+#define NIMH_FINE_MV_PER_A    33.33f  // 50 mV/A, 0x14930
+#define NIMH_FINE_MAX_A       35.0f   // 0x1496C
+#define NIMH_MAX_A            230.0f
+#define NIMH_RANGE_MISMATCH_A 10.0f   // 0x1505C
+#define NIMH_CAPACITY_AS      11700.0f // 0x104B4: 100 % = 3.25 Ah
+#define NIMH_CHARGE_EFFICIENCY 0.98f  // 0x128D0
+#define NIMH_WINDOW_MIN       28.0f   // 0x12954: the count stops here until the pack has been seen empty
+#define NIMH_WINDOW_MAX       72.0f   // 0x12952: or full
+#define NIMH_FULL_MARK        75.0f   // 0x12CDE
+#define NIMH_EMPTY_MARK       25.0f   // 0x12CE0
+#define NIMH_MARK_MS          25000   // 0x12C9A
+#define NIMH_DEAD_CHECK_RPM   1300.0f // at more, the motor's own voltage gets too close to the pack's to show a weld
+#define NIMH_OVERCHARGE_W     2000.0f // charging this far past the limit for a second latches zero torque. Start
+#define NIMH_OVERCHARGE_AS    2340.0f // then this much more opens the contactors: 80 to 100 % on Honda's scale. Start
+#define NIMH_OPEN_RPM         3000.0f // with them open the motor makes up to 49 V per 1,000 rpm, and Honda's DC-DC is reported to stop at 155 V

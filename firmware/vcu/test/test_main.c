@@ -13,6 +13,13 @@ static const char *name;
 
 static bool on(fault_t f) { return fault_on(&V.faults, f); }
 static bool any_coil(void) { return V.out.coil[0] || V.out.coil[1]; }
+static bool inverter_powered(void)
+{
+#ifdef BOARD_DUAL
+    if (plant_mpi) return V.out.mini_12v;
+#endif
+    return V.out.inverter_12v;
+}
 static float max_limit(void) { return (int16_t)be16(P.last[0x141].d) * 0.02f; }
 
 static void frame(const char *hex, uint8_t *d) { for (int i = 0; hex[2 * i]; i++) { unsigned x; sscanf(hex + 2 * i, "%2x", &x); d[i] = (uint8_t)x; } }
@@ -149,7 +156,7 @@ static void t_normal_drive(void)
     NEAR(sent_torque(), -30, 3);
     CHECK(P.last[0x179].d[5] == 3);
     NEAR(be16(P.last[0x111].d), 1500, 1);
-    NEAR(be16(P.last[0x111].d + 2) * 0.01f, P.bus_v / 2, 1);
+    NEAR(be16(P.last[0x111].d + 2) * (V.par.report_half_volts ? 0.01f : 0.005f), P.bus_v / 2, 1);
     NEAR(be16(P.last[0x231].d + 2) * 0.01f, 36, 0.01f);
     CHECK(P.bad_checksum == 0 && P.bad_cmd == 0 && P.sent_f_can == 0);
     P.request_nm = 0; P.kph = 0; P.rpm = 0; P.ign = false;
@@ -265,7 +272,7 @@ static void t_opening_order(void)
         step();
         if (!t_dcdc && !V.out.dcdc) t_dcdc = now;
         if (!t_main && !V.out.coil[COIL_P]) t_main = now;
-        if (!t_12v && !V.out.inverter_12v) t_12v = now;
+        if (!t_12v && !inverter_powered()) t_12v = now;
     }
     CHECK(t_dcdc && t_dcdc <= t_main && t_main < t_12v && !on(F_WELD_SUSPECTED));
 }
@@ -553,8 +560,14 @@ static void t_log(void)
     CHECK(V.faults.n_log > 0 && vcu_fault_line(&V.faults.log[(V.faults.n_log - 1) % 32], b, sizeof b) < 250);
 }
 
+#ifdef BOARD_DUAL
+#include "test_dual.h"
+#endif
+
 int main(int argc, char **argv)
 {
+    if (argc > 1 && !strcmp(argv[1], "nimh")) { plant_nimh = plant_mpi = true; argc--; argv++; }
+    if (argc > 1 && !strcmp(argv[1], "mpi")) { plant_mpi = true; argc--; argv++; }
 #define T(n) {#n, t_##n}
     static const struct { const char *name; void (*f)(void); } ALL[] = {
         T(honda), T(captur), T(inverter_frame), T(motor), T(normal_drive), T(engine_first), T(rev_during_precharge), T(restart_with_engine_turning), T(watchdog_reset),
@@ -562,10 +575,21 @@ int main(int argc, char **argv)
         T(no_inverter), T(interlock_open), T(interlock_glitch), T(crash), T(opening_order), T(lose_request), T(inverter_link_lost),
         T(inverter_frozen), T(inverter_trip_at_speed), T(trip_cell_high_at_speed), T(charge_refused), T(start_blocked_at_speed), T(start_retries),
         T(settle_time), T(shutdown_at_speed), T(ima_tx_lost), T(no_cell_data), T(cvt_lost), T(mismatch), T(wheel_lock), T(modes),
-        T(control_stall), T(limits), T(burst), T(rpm_cap), T(pack_hot), T(slew), T(soc), T(params), T(clock_wrap), T(log)};
+        T(control_stall), T(limits), T(burst), T(rpm_cap), T(pack_hot), T(slew), T(soc), T(params), T(clock_wrap), T(log),
+#ifdef BOARD_DUAL
+        T(serial_frames), T(blocks), T(dual_params), T(dual_line), T(mode_outputs), T(mini_volts), T(dcdc_link), T(mpi_silent), T(mpi_short), T(mpi_hot),
+        T(gates_before_contactors), T(mini_calibration), T(nimh_start), T(nimh_current), T(nimh_limits), T(nimh_soc), T(nimh_sensors_lost), T(nimh_blocks), T(nimh_voltage),
+        T(nimh_imbalance), T(nimh_overcharge), T(nimh_overcharge_blind), T(nimh_open_rpm), T(nimh_hot), T(nimh_rev), T(nimh_params),
+#endif
+    };
     int n = 0;
     for (unsigned i = 0; i < sizeof ALL / sizeof ALL[0]; i++) {
         if (argc > 1 && strcmp(argv[1], ALL[i].name)) continue;
+#ifdef BOARD_DUAL
+        // these set the Captur's own cell voltages, limits or faults; the nimh_ tests cover the same ground for the stock pack
+        if (plant_nimh && strstr(" engine_first rev_during_precharge cooling no_bms inverter_trip_at_speed trip_cell_high_at_speed charge_refused "
+                                 "no_cell_data pack_hot blocks gates_before_contactors ", ALL[i].name)) continue;
+#endif
         name = ALL[i].name;
         now = 1000;
         ALL[i].f();
