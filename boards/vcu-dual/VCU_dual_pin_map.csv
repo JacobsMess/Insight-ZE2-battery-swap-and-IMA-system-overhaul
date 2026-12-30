@@ -1,0 +1,160 @@
+where,pin,net,function,x_mm,y_mm
+STM32G474RBT3,PA11,IMA_RXD,IMA-CAN receive,,
+STM32G474RBT3,PA12,IMA_TXD,IMA-CAN transmit,,
+STM32G474RBT3,PB12,FCAN_RXD,F-CAN receive,,
+STM32G474RBT3,PB13,FCAN_TXD,F-CAN transmit,,
+STM32G474RBT3,PA8,PCAN_RXD,private CAN receive,,
+STM32G474RBT3,PA15,PCAN_TXD,private CAN transmit,,
+STM32G474RBT3,PC7,MAINP_EN,"main+ coil, high side",,
+STM32G474RBT3,PC8,PRE_EN,"precharge coil, high side",,
+STM32G474RBT3,PA4,KICK,watchdog kick; its rising edge also clocks the master-enable latch,,
+STM32G474RBT3,PA5,MASTER_REQ,master-enable request (latch data),,
+STM32G474RBT3,PC9,INV_EN,inverter 12 V,,
+STM32G474RBT3,PC10,BMS_EN,Captur BMS 12 V,,
+STM32G474RBT3,PC4,DCDC_REQ,DC-DC enable (IGCT),,
+STM32G474RBT3,PC11,RLY1_EN,Honda relay 1 (IGHLD),,
+STM32G474RBT3,PC12,RLY2_EN,"Honda relay 2 (IGHLD2): MPI 12 V and IPU fan, or pump and fan",,
+STM32G474RBT3,PC6,PUMP_PWM,coolant pump speed PWM,,
+STM32G474RBT3,PB9,FAN_PWM,fan speed PWM,,
+STM32G474RBT3,PA9,VLO_PWM,"Yaris DC-DC voltage setting (VLO), about 20 Hz",,
+STM32G474RBT3,PB7,LED,on-board LED,,
+STM32G474RBT3,PC13,IG1_SNS,"ignition IG1, high = on",,
+STM32G474RBT3,PA7,IGA_SNS,"IGA, high = on",,
+STM32G474RBT3,PA6,ILK_SNS,"interlock loop, high = closed",,
+STM32G474RBT3,PA0,SAFE_SNS,"crash switch and emergency stop, high = closed",,
+STM32G474RBT3,PC5,COIL_SNS,coil supply after the master switch,,
+STM32G474RBT3,PC0,MAINP_I,main+ coil current,,
+STM32G474RBT3,PC1,PRE_I,precharge coil current,,
+STM32G474RBT3,PB1,V12_SNS,12 V supply,,
+STM32G474RBT3,PB2,HALL_ADC,"battery current, fine range, or DC-DC output current",,
+STM32G474RBT3,PA1,TIN_ADC,"battery temperature 1, or coolant inlet",,
+STM32G474RBT3,PB0,TOUT_ADC,"battery temperature 3, or coolant outlet",,
+STM32G474RBT3,PB10,LOG_TX,UART to the ESP32,,
+STM32G474RBT3,PB11,LOG_RX,UART from the ESP32,,
+STM32G474RBT3,PA2,DBG_TX,debug UART out,,
+STM32G474RBT3,PA3,DBG_RX,debug UART in,,
+STM32G474RBT3,PA13,SWDIO,SWD,,
+STM32G474RBT3,PA14,SWCLK,SWD,,
+STM32G474RBT3,PB8,BOOT0,BOOT0,,
+STM32G474RBT3,PG10,NRST,reset,,
+STM32G474RBT3,PF0,HSE_IN,8 MHz crystal,,
+STM32G474RBT3,PF1,HSE_OUT,8 MHz crystal,,
+STM32G474RBT3,PB14,HOLD,supply self-hold (PD2 on v0.2),,
+STM32G474RBT3,PC14,MINI_EN,OI mini 12 V,,
+STM32G474RBT3,PB5,GATE_EN,MPI gate buffer enable,,
+STM32G474RBT3,PB15,UDC_PWM,"bus voltage for the OI mini, filtered PWM",,
+STM32G474RBT3,PB6,TMPHS_PWM,"MPI temperature for the OI mini, filtered PWM",,
+STM32G474RBT3,PB3,SCI_TX,"Honda DC-DC serial out, inverted by the driver",,
+STM32G474RBT3,PB4,SCI_RX,"Honda DC-DC serial in, inverted by the receiver",,
+STM32G474RBT3,PA10,IPUA_RX,"MPI serial in, inverted by the receiver",,
+STM32G474RBT3,PD2,BMON_RX,"stock pack block voltages, through the opto-coupler",,
+STM32G474RBT3,PC2,ISOC_ADC,"battery current, normal range",,
+STM32G474RBT3,PC3,TB2_ADC,battery temperature 2,,
+header,A1,IGA,IGA wake,141.3,20.1
+header,A2,VBU,permanent 12 V,138.197,20.1
+header,A3,IG1,ignition,135.094,20.1
+header,A4,GND,power ground,131.991,20.1
+header,A5,INV12,NEW: inverter board 12 V,128.887,20.1
+header,A6,RLY2,"relay 2 coil, low side",125.784,20.1
+header,A7,RLY1,"relay 1 coil, low side",122.681,20.1
+header,A8,IMA_H,IMA-CAN H,117.203,20.1
+header,A9,IMA_L,IMA-CAN L,114.1,20.1
+header,A10,,"not connected, no wire in the stock plug",141.1,15.7
+header,A11,GND,NEW: inverter ground,138.6,15.7
+header,A12,ILK_RET,NEW: interlock loop return,136.1,15.7
+header,A13,,"not connected, no wire in the stock plug",133.6,15.7
+header,A14,,"not connected, no wire in the stock plug",131.1,15.7
+header,A15,ILK_OUT,NEW: interlock loop out,128.6,15.7
+header,A16,DCDC_EN,"NEW: Yaris DC-DC enable (IGCT), inverter board CONN4 pin 2",126.1,15.7
+header,A17,VLO,"NEW: Yaris DC-DC voltage setting (VLO), inverter board CONN10 pin 5",123.6,15.7
+header,A18,BMS12,NEW: Captur pin 1,121.1,15.7
+header,A19,SAFE_OUT,NEW: 12 V to crash switch and emergency stop,118.6,15.7
+header,A20,PCAN_H,NEW: private CAN H,116.1,15.7
+header,A21,PCAN_L,NEW: private CAN L,113.6,15.7
+header,A22,SAFE_RET,NEW: return from crash switch and emergency stop,141.1,12.1
+header,A23,GND,NEW: Captur pin 6,138.6,12.1
+header,A24,GND,NEW: spare ground,136.1,12.1
+header,A25,SCIDM,Honda DC-DC serial in,131.1,12.1
+header,A26,SCIMD,Honda DC-DC serial out,128.6,12.1
+header,A27,PUMP,"NEW: coolant pump speed PWM, pulls low",123.6,12.1
+header,A28,FAN,"fan speed PWM, pulls low",121.1,12.1
+header,A29,,"not connected, no wire in the stock plug",118.6,12.1
+header,A30,FCAN_H,F-CAN H,116.1,12.1
+header,A31,FCAN_L,F-CAN L,113.6,12.1
+header,B1,RES_R1,resolver R1,108.0,20.1
+header,B2,RES_R2,resolver R2,105.202,20.1
+header,B3,,"not connected, no wire in the stock plug",102.14,20.1
+header,B4,,"not connected, no wire in the stock plug",99.078,20.1
+header,B5,ISOC,"battery current, normal range",96.016,20.1
+header,B6,PRE_HS,"precharge coil +, 12 V side",90.798,20.1
+header,B7,,"free, wired in the stock plug",88.2,20.1
+header,B8,ENC_S1,resolver S1,107.8,15.7
+header,B9,RES_BIAS,resolver S3,105.3,15.7
+header,B10,GND,battery current sensor ground,102.8,15.7
+header,B11,,"not connected, no wire in the stock plug",100.3,15.7
+header,B12,HALL,"battery current, fine range, or DC-DC current sensor",97.8,15.7
+header,B13,T_TB2,battery temperature 2,95.3,15.7
+header,B14,MAINP_HS,"main+ coil +, 12 V side",92.8,15.7
+header,B15,GND,contactor coil ground,90.3,15.7
+header,B16,,"not connected, no wire in the stock plug",87.8,15.7
+header,B17,ENC_S2,resolver S2,107.8,12.1
+header,B18,RES_BIAS,resolver S4,105.3,12.1
+header,B19,GND,temperature sensor ground,102.8,12.1
+header,B20,T_IN,"battery temperature 1, or coolant inlet NTC",97.8,12.1
+header,B21,T_OUT,"battery temperature 3, or coolant outlet NTC",95.3,12.1
+header,B22,,"not connected, no wire in the stock plug",92.8,12.1
+header,B23,,"not connected, no wire in the stock plug",90.3,12.1
+header,B24,+5V_SENS,battery current sensor 5 V,87.8,12.1
+header,C1,VSENS_U,U current sensor 5 V,81.5,20.1
+header,C2,IUPH,U current,78.742,20.1
+header,C3,GND,U current sensor ground,73.691,20.1
+header,C4,,"not connected, no wire in the stock plug",71.218,20.1
+header,C5,,"not connected, no wire in the stock plug",68.746,20.1
+header,C6,MPI_WH,"gate, W high",66.273,20.1
+header,C7,MPI_VH,"gate, V high",63.8,20.1
+header,C8,VSENS_V,V current sensor 5 V,81.3,15.7
+header,C9,IVPH,V current,78.8,15.7
+header,C10,,"not connected, no wire in the stock plug",76.3,15.7
+header,C11,GND,V current sensor ground,73.8,15.7
+header,C12,,"not connected, no wire in the stock plug",71.3,15.7
+header,C13,,"not connected, no wire in the stock plug",68.8,15.7
+header,C14,MPI_WL,"gate, W low",66.3,15.7
+header,C15,MPI_UL,"gate, U low",63.8,15.7
+header,C16,VSENS_W,W current sensor 5 V,81.3,12.1
+header,C17,,"free, wired in the stock plug",78.8,12.1
+header,C18,,"not connected, no wire in the stock plug",76.3,12.1
+header,C19,GND,W current sensor ground,73.8,12.1
+header,C20,IPUA,MPI serial,71.3,12.1
+header,C21,MPI_VL,"gate, V low",66.3,12.1
+header,C22,MPI_UH,"gate, U high",63.8,12.1
+header,E1,BT3,pack tap VHB3,39.0,20.1
+header,E2,BT4,"pack tap VHB4, monitor reference",35.918,20.1
+header,E3,,"not connected, no wire in the stock plug",32.837,20.1
+header,E4,,"not connected, no wire in the stock plug",29.755,20.1
+header,E5,,"not connected, no wire in the stock plug",26.674,20.1
+header,E6,,"not connected, no wire in the stock plug",23.592,20.1
+header,E7,,"not connected, no wire in the stock plug",20.511,20.1
+header,E8,BT7,pack tap VHB7,14.882,20.1
+header,E9,BT8,pack tap VHB8,11.8,20.1
+header,E10,BT1,pack tap VHB1,38.8,15.7
+header,E11,BT2,pack tap VHB2,36.3,15.7
+header,E12,,"not connected, no wire in the stock plug",33.8,15.7
+header,E13,,"not connected, no wire in the stock plug",31.3,15.7
+header,E14,,"not connected, no wire in the stock plug",28.8,15.7
+header,E15,,"not connected, no wire in the stock plug",26.3,15.7
+header,E16,,"not connected, no wire in the stock plug",23.8,15.7
+header,E17,,"not connected, no wire in the stock plug",21.3,15.7
+header,E18,BT5,pack tap VHB5,18.8,15.7
+header,E19,BT6,pack tap VHB6,16.3,15.7
+header,E20,,"not connected, no wire in the stock plug",13.8,15.7
+header,E21,,"not connected, no wire in the stock plug",11.3,15.7
+header,E22,BT0,pack tap VHB0,38.8,12.1
+header,E23,,"not connected, no wire in the stock plug",36.3,12.1
+header,E24,,"not connected, no wire in the stock plug",33.8,12.1
+header,E25,,"not connected, no wire in the stock plug",28.8,12.1
+header,E26,,"not connected, no wire in the stock plug",26.3,12.1
+header,E27,,"not connected, no wire in the stock plug",21.3,12.1
+header,E28,,"not connected, no wire in the stock plug",18.8,12.1
+header,E29,,"not connected, no wire in the stock plug",16.3,12.1
+header,E30,,"not connected, no wire in the stock plug",13.8,12.1
+header,E31,,"not connected, no wire in the stock plug",11.3,12.1

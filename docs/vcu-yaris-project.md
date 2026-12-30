@@ -93,7 +93,7 @@ flowchart LR
   DASH[Dash, VSA, body] <-->|F-CAN 500k| VCU
   VCU[VCU<br/>STM32G474] <-->|Private CAN 500k| BMS[Captur BMS]
   VCU <-->|Private CAN 500k| OI[OpenInverter board<br/>in Yaris inverter]
-  VCU -->|coils| CT[Main+, precharge,<br/>added main-]
+  VCU -->|coils| CT[Main+, precharge]
   VCU -->|enable| DCDC[Yaris DC-DC]
   PACK[Captur pack 68S] ==> CT ==> FUSE[HV fuse] ==> INV[Yaris inverter MG2]
   INV ==>|3 phase| MOT[Honda IMA motor]
@@ -109,7 +109,7 @@ between two modules.
 | Engine, CVT, PCM, dash | MCM (BECM and DMCM) | VCU |
 | IMA motor and resolver | MPI power stage | Yaris inverter with small board |
 | 12 V battery | NiMH pack, junction board | Captur pack and BMS |
-| Phase cables, if rated and long enough [?] | Honda DC-DC | HV fuse, main- contactor, HV cable |
+| Phase cables, if rated and long enough [?] | Honda DC-DC | HV fuse, HV cable |
 | MCM connector A and B wiring | IPU fan | Liquid cooling loop for the inverter |
 
 ---
@@ -126,8 +126,9 @@ between two modules.
 
 1. **Remove** the NiMH pack, junction board, MPI and Honda DC-DC as an assembly. Keep the donor parts and connectors.
 2. **Fit the Captur pack** in its original 68S arrangement with its own service plug and interlocks.
-3. **Add a main- contactor.** The Captur pack switches the positive side only; its negative is hard-wired [V]. A second contactor
-   gives a full disconnect and a backup if main+ welds.
+3. **Main- contactor: optional.** The Captur pack switches the positive side only; its negative is hard-wired [V]. A second contactor would be a
+   backup if main+ welds. There's no convenient place for one and neither original car has one there [owner], so none is planned. A welded main+ still
+   shows up in section 13.2 step 2. VCU spare output 1 can drive one later.
 4. **Add a DC fuse** next to the pack, rated for at least 450 V DC. 30 kW is about 119–130 A while the cell limits allow it, so expect a
    175 A class fuse. The pack's own fuse is 225 A, 500 V (reported by the owner). Size the new one to protect the cable too.
 5. **No extra HV sensor is needed.** Battery-side voltage and current come from the Captur BMS, and inverter-side voltage from the
@@ -139,7 +140,7 @@ between two modules.
 
 ### 3.2 Hard-wired safety chain
 
-Two loops, both able to drop all three contactors without software:
+Two loops, both able to drop both contactors without software:
 
 | Loop | Carries | If it opens |
 |---|---|---|
@@ -268,6 +269,8 @@ insulation test still comes first.
    Prius Gen3]. **Confirm the same parts and values on the Yaris board first.**
 4. **Take the DC-DC enable (IGCT) away from the board's jumper and give it to the VCU.** The converter otherwise starts during
    precharge and can stop it finishing. This is a known fault, first reported on a Yaris inverter.
+   The VCU also sets the converter's output voltage through its VLO input, and the converter's sense wire goes straight to the 12 V battery. Pins and
+   settings are in the [board README](../boards/vcu/README.md#header-pins).
 5. Wire the motor's resolver and temperature sensor to the board.
 6. Set the software voltage trip (`udclim`) above the pack maximum (about 300 V) and a low phase-current limit for first tests. Also lower
    `udcsw` and `udcmin`: at their defaults of 330 and 450 V, a 250 V pack can't start the inverter or give assist [V].
@@ -418,21 +421,22 @@ HV readings arrive over CAN from the BMS and the inverter.
 | Block | Design |
 |---|---|
 | Processor | STM32G474RB, 8 MHz crystal, SWD header |
-| CAN | 3 × TJA1051T/3 with ESD protection, each with 120 ohm on a solder jumper: fitted on IMA-CAN and the private bus, open on F-CAN. **F-CAN is held silent by hardware until a second jumper is closed** |
+| CAN | 3 × TJA1051T/3 with ESD protection, each with 120 ohm on a solder jumper: fitted on all three. **F-CAN is held silent by hardware until a second jumper is closed** |
 | Supply | permanent 12 V, PTC fuse, reverse diode, SMBJ24A, TPS54360 to 5 V, 3.3 V LDO. IG1 or IGA wakes it, then the processor holds it on |
-| Contactor drivers | three low-side switches with clamps and current sensing |
+| Contactor drivers | main+ and precharge: low-side switches with clamps and current sensing |
 | Master enable | flip-flop clocked by the watchdog kick (TPS3431, 200 ms). A missed kick or an open interlock clears it (section 3.2) |
-| High-side outputs | inverter 12 V, BMS 12 V, DC-DC enable |
-| Low-side outputs | Honda relays 1 and 2 (A7, A6), pump PWM, fault lamp, buzzer |
-| Digital inputs | IG1, IGA, interlock, crash and emergency stop, brake switch. High means on or healthy, so a broken wire reads as a fault |
-| Analogue | 12 V, coil supply, three coil currents, inlet and outlet coolant, one spare thermistor, DC-DC output current (isolated Hall sensor on the 12 V output cable) |
-| Logging | UART to an ESP32 module. Transmit-only from the STM32 while the key is on |
+| High-side outputs | inverter 12 V (about 2 A, on its own fuses), BMS 12 V, DC-DC enable |
+| Low-side outputs | Honda relays 1 and 2 (A7, A6), pump speed, fan speed, DC-DC voltage setting, two spares (one with current sense) |
+| Digital inputs | IG1, IGA, interlock, crash and emergency stop, brake switch, two spares. High means on or healthy, so a broken wire reads as a fault |
+| Analogue | 12 V, coil supply, two coil currents, inlet and outlet coolant, one spare thermistor, DC-DC output current (isolated Hall sensor on the 12 V output cable) |
+| Wi-Fi and logging | plug-in ESP32-DevKitC V4 on a UART, to stream all three CAN buses. Transmit-only from the STM32 while the key is on |
+| Warnings | on the car's dash over F-CAN (section 12.3). No separate lamp or buzzer |
 
 The motor temperature sensor goes to the inverter board, which reports it on CAN.
 
-**F-CAN termination is open until measured.** The donor MCM has two 62 ohm resistors on both of its CAN pairs, so the stock MCM probably
-terminates F-CAN [I]. Measure A30 to A31 on the unplugged MCM: about 124 ohm means close the VCU's F-CAN 120 ohm jumper. If so, unplugging the MCM
-for T0 also removes one end's termination from F-CAN. Fit 120 ohm across A30 and A31 for that test.
+**The VCU terminates both car buses, by cuttable jumpers.** The donor MCM reads 120 ohm across A8–A9 and across A30–A31 [V, measured unpowered]. It's from
+a CR-Z, so the Insight's own MCM is assumed to match [I]. Check before T0, battery disconnected and MCM unplugged: OBD pin 6 to 14 at about 120 ohm means the
+MCM was an end of F-CAN, so keep the jumper closed and fit 120 ohm across the pair for T0. About 60 ohm means cut it.
 
 ### 11.2 Pin map
 
@@ -442,31 +446,35 @@ Checked against the STM32G474RE pin functions in KiCad's library by `build.py ch
 |---|---|---|---|---|
 | PA11 / PA12 | IMA-CAN RX / TX (FDCAN1) | | PC7 | main+ drive |
 | PB12 / PB13 | F-CAN RX / TX (FDCAN2) | | PC8 | precharge drive |
-| PA8 / PA15 | private CAN RX / TX (FDCAN3) | | PB5 | main- drive |
-| PC9 | inverter 12 V | | PC0 / PC1 / PC2 | main+ / precharge / main- coil current |
+| PA8 / PA15 | private CAN RX / TX (FDCAN3) | | PB5 | spare output 1 |
+| PC9 | inverter 12 V | | PC0 / PC1 / PC2 | main+ coil / precharge coil / spare output 1 current |
 | PC10 | BMS 12 V | | PC5 | coil supply voltage |
 | PC4 | DC-DC enable | | PA4 | watchdog kick, also clocks the latch |
 | PC11 / PC12 | Honda relay 1 (A7) / relay 2 (A6) | | PA5 | master enable request |
-| PC6 | pump PWM (A28) | | PA6 | interlock sense |
-| PB3 / PB9 | fault lamp / buzzer | | PA0 | crash and emergency-stop sense |
+| PC6 | pump speed PWM (A26) | | PA6 | interlock sense |
+| PB9 | fan speed PWM (A28) | | PA0 | crash and emergency-stop sense |
 | PC13 / PA7 | IG1 / IGA sense | | PB14 | brake switch |
 | PD2 | supply self-hold | | PB1 | 12 V measurement |
 | PA1 / PB0 | coolant inlet / outlet temperature | | PB2 | DC-DC output current |
-| PB10 / PB11 | ESP32 logger UART | | PC3 | spare thermistor |
+| PB10 / PB11 | ESP32 UART | | PC3 | spare thermistor |
 | PA2 / PA3 | debug UART | | PB7 | on-board LED |
+| PA9 | DC-DC voltage setting (VLO) | | PB3 | spare output 2 |
+| PB15 / PB6 | spare inputs 1 / 2 | | | |
 
 ### 11.3 Connections to the car
 
 | MCM socket | Use |
 |---|---|
-| A | The car's own plug: 12 V (A2), ground (A4), IG1 (A3), IGA (A1), IMA-CAN (A8, A9), F-CAN (A30, A31), relay coils (A6, A7), pump PWM (A28) [V, from the wiring manual] |
-| B | New loom on the donor's plug: Captur pack, main- contactor, interlock loop, crash and emergency-stop loop |
-| C | New loom on the donor's plug: inverter board, DC-DC enable, lamp, buzzer, brake switch, coolant sensors, DC-DC current sensor |
-| E | Not used |
+| A | The car's own plug: 12 V (A2), ground (A4), IG1 (A3), IGA (A1), IMA-CAN (A8, A9), F-CAN (A30, A31), relay coils (A6, A7), fan speed (A28), pump speed (A26) [V, from the wiring manual] |
+| B | New loom on the donor's plug: Captur pack, crash and emergency-stop loop, inverter CAN, coolant sensors, DC-DC current sensor |
+| C | New loom on the donor's plug: inverter board supply, DC-DC enable and voltage setting, interlock loop, brake switch |
+| E | Not used. Its pads go to an empty header, and the space behind it is kept clear for a future board |
+
+There are no spare terminals for these plugs, so every pin used already has a wire in the stock plug [from the wiring manual tables].
 
 **Never plug the car's own B connector into the VCU.** It carries the resolver, which goes to the inverter, and the VCU has 12 V on that socket.
 
-Relay 2 fed Honda's IPU fan [V, from the wiring manual], so it's the natural supply for the coolant pump or fan. What relay 1 powers must be
+Relay 2 fed Honda's IPU fan [V, from the wiring manual], so it powers both the coolant pump and the radiator fan. The MCM switches only the relay's coil; the fan's supply doesn't pass through it. What relay 1 powers must be
 confirmed on the car before the VCU switches it [I].
 
 ---
@@ -526,9 +534,18 @@ Reject any frame with a bad checksum, a repeated counter or the wrong length.
 | Read | `0x13A` | pedal position (candidate) |
 | Read | `0x1AA` | brake pressure (candidate) |
 | Read | `0x320` | ECON state as reported by the PCM: B2 bit 5 = on, bit 4 = off [V]. The button itself is `0x221` B2 bit 7 [V]. Optional input for a gentler torque limit. Changing the PCM's own maps needs a PCM patch |
-| Send, after capture | `0x143` | 4 bytes, 10 ms, data 00 00 00 [V content] |
-| Send, after capture | `0x166` | 4 bytes, 10 ms, B0 = 10, B1–2 sustained discharge limit in W [V in the J060 battery ECU] |
+| Send, after capture | `0x143` | 4 bytes, 10 ms, data 00 00 00 [V content]. B3 bit 6 = fault, passed on by the PCM (see below) |
+| Send, after capture | `0x166` | 4 bytes, 10 ms, B0 = 10, B1–2 sustained discharge limit in W [V in the J060 battery ECU]. B0 bits 7 and 6 are warnings (see below) |
 | **Never send** | `0x1CF` | hybrid gauge and battery bars. The PCM sends it [V], so a second sender would clash |
+
+**Dash warnings.** The VCU reports its faults the way the stock MCM does:
+
+| Bit | Behaviour in the firmware | Dash light |
+|---|---|---|
+| `0x166` B0 bit 7 | on with the key, off after the engine starts, on again for a fault in either MCM processor [V, 1K101-RBJ-J060 `0x52EB4`; the motor ECU's share arrives as `0x143` B3 bit 7, `0x54E4C`] | IMA light [I] |
+| `0x166` B0 bit 6, `0x143` B3 bit 6 | a stored fault asks for a warning light [V, J060 `0x58EB8`, 1K001-RBJ-J040 `0x4F740`]; the PCM combines both and sends the result in `0x17C` [V, 37805-RBJ-3150 `0x92276`] | check engine [I] |
+
+The bit for the 12 V charging light isn't identified. If the VCU stops, the PCM should turn the IMA light on when the messages time out [I].
 
 **One capture settles this:** with the MCM unplugged and the key on, any message that disappears came from the MCM.
 Diagnostics (`0x18DA03F1`, `0x18DA04F1`) can be added later; without them HDS shows the IMA as not responding.
@@ -594,16 +611,15 @@ IMA-CAN messages run in **every** state from WAKE onwards, with zero torque and 
 2. Bus below **20 V + 0.055 V per rpm**, using engine rpm from `0x17D`. If not, a contactor may be welded: stop. At 800 rpm the limit is 64 V,
    against 33–39 V made by the motor [I, confirm in T2]. Above 2,500 rpm, or without a fresh `0x17D`, wait instead.
    The bus takes time to bleed down, so only call it a weld after 15 s above the limit with the engine below 2,500 rpm [starting value].
-3. Close main-. The bus must stay below the same limit. This proves main+ isn't welded.
-4. Close precharge. The bus must reach 95 % of pack voltage within 3 s and rise along the expected curve.
+3. Close precharge. The bus must reach 95 % of pack voltage within 3 s and rise along the expected curve.
    If the bus goes above 105 % of the pack, open everything and start again. Revving the engine can lift it there, about 30 V above the pack at
    5,700–6,000 rpm [I, PC model], and main+ must not close onto that difference.
-5. Close main+ only if the pack reading is under 200 ms old, wait 100 ms, open precharge.
-6. The bus must hold within 2 % of the pack for 300 ms.
-7. Enable the DC-DC. Allow the inverter to run once 12 V has risen.
+4. Close main+ only if the pack reading is under 200 ms old, wait 100 ms, open precharge.
+5. The bus must hold within 2 % of the pack for 300 ms.
+6. Enable the DC-DC. Allow the inverter to run once 12 V has risen.
 
 Opening is the reverse: torque to zero, inverter off, DC-DC off, wait for inverter current near zero (500 ms maximum), open main+, check the bus
-falls, open main-. "Falls" and "bus discharged" mean below the limit in step 2, so with the engine turning the bus stays live.
+falls. "Falls" and "bus discharged" mean below the limit in step 2, so with the engine turning the bus stays live.
 After key-off, `0x17D` stops with the PCM: once it has been silent for 5 s, use 0 rpm [starting value].
 
 ### 13.3 Torque limits, every 10 ms
@@ -707,7 +723,7 @@ the true value before moving off.
 | Service | logging, parameters, fault history |
 
 - `captur.c`, `contactors.c`, `safety.c` and `ignition.c` already exist in [`boards/mcm-spoof/firmware`](../boards/mcm-spoof/firmware) with
-  PC-based tests. They've never run on hardware. Port them, change the pack from 34S to 68S, and add the main- contactor.
+  PC-based tests. They've never run on hardware. Port them, and change the pack from 34S to 68S.
 - **Timing:** a 1 ms tick; IMA-CAN transmit in a timer interrupt at the highest CAN priority; control every 10 ms; BMS every 20 ms.
 - The watchdog is kicked only when the control loop, IMA-CAN transmit and fault check have all run.
 - No dynamic memory. Every received value carries an age, and stale means invalid.

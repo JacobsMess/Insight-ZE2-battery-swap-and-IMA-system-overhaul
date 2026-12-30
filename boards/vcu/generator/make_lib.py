@@ -11,6 +11,9 @@ LIB = HERE / 'lib'
 GEOM = HERE.parents[1] / 'mcm-replacement' / 'mechanical' / 'mcm_geometry.csv'
 DRILL, PAD = 1.3, 1.9    # generous: hole positions were print-checked to about 0.2 mm
 
+# ESP32-DevKitC V4, left row from the antenna end. Only this row is wired, so the board fits either row spacing
+ESP_NAMES = {7: 'L7_IO32', 8: 'L8_IO33', 14: 'L14_GND', 19: 'L19_5V'}
+
 ROWS = list(csv.DictReader(open(GEOM)))
 
 
@@ -68,7 +71,10 @@ def main():
            symbol('TPS3431', 'U', 'Package_SON:VSON-8-1EP_3x3mm_P0.65mm_EP1.65x2.4mm',
                   [('CWD', 2, 'passive'), ('EN', 3, 'input'), ('SET1', 5, 'input'), ('WDI', 6, 'input')],
                   [('~{WDO}', 7, 'open_collector'), ('ENOUT', 8, 'open_collector')], [('VDD', 1, 'power_in')],
-                  [('GND', 4, 'power_in'), ('EP', 9, 'power_in')]), ')']
+                  [('GND', 4, 'power_in'), ('EP', 9, 'power_in')]),
+           symbol('ESP32_DEVKITC_SOCKET', 'J', 'VCU:ESP32_DevKitC_Socket',
+                  [(ESP_NAMES.get(n, f'L{n}'), n, 'passive') for n in range(1, 20)],
+                  [(f'R{n - 19}' if n < 39 else f'S{n - 38}', n, 'passive') for n in range(20, 58)]), ')']
     LIB.mkdir(exist_ok=True)
     (LIB / 'VCU.kicad_sym').write_text('\n'.join(sym) + '\n')
 
@@ -92,6 +98,21 @@ def main():
     for r in features('screw'):
         fp.append(f'  (pad "" np_thru_hole circle (at {r["x"]} {r["y"]}) (size 4 4) (drill 4) (layers "*.Cu" "*.Mask"))')
     (pretty / 'Honda_MCM_Header_108.kicad_mod').write_text('\n'.join(fp) + '\n)\n')
+    fp = ['(footprint "ESP32_DevKitC_Socket" (version 20221018) (generator pcbnew) (layer "F.Cu")',
+          '  (descr "Female headers for a 38-pin ESP32-DevKitC V4. The right-hand row has holes at 22.86 and 25.4 mm: fit the one that matches")',
+          '  (attr through_hole exclude_from_pos_files)',
+          '  (fp_text reference "REF**" (at 11.4 20) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))',
+          '  (fp_text value "ESP32-DevKitC V4" (at 11.4 23) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))',
+          '  (fp_text user "ESP32-DevKitC V4" (at 11.4 26) (layer "F.SilkS") (effects (font (size 1.2 1.2) (thickness 0.2))))',
+          '  (fp_text user "ANTENNA" (at 11.4 2.5) (layer "F.SilkS") (effects (font (size 1.2 1.2) (thickness 0.2))))',
+          '  (fp_text user "USB" (at 11.4 45) (layer "F.SilkS") (effects (font (size 1.2 1.2) (thickness 0.2))))',
+          *(f'  (fp_rect (start {a} {b}) (end {c} {d}) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))'
+            for a, b, c, d in ((-1.3, -1.3, 1.3, 47), (21.5, -1.3, 26.8, 47)))]     # low parts may sit between the rows
+    for row, x in enumerate((0, 22.86, 25.4)):
+        for n in range(19):
+            fp.append(f'  (pad "{row * 19 + n + 1}" thru_hole {"rect" if row == n == 0 else "circle"} (at {x} {n * 2.54:.2f}) '
+                      '(size 1.7 1.7) (drill 1) (layers "*.Cu" "*.Mask"))')
+    (pretty / 'ESP32_DevKitC_Socket.kicad_mod').write_text('\n'.join(fp) + '\n)\n')
     (pretty / 'MountingHole_4mm.kicad_mod').write_text(
         '(footprint "MountingHole_4mm" (version 20221018) (generator pcbnew) (layer "F.Cu")\n'
         '  (attr exclude_from_pos_files exclude_from_bom)\n'

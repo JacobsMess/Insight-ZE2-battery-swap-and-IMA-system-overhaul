@@ -85,6 +85,14 @@
       },
       {
         "netclass": "Supply",
+        "pattern": "INV12"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "INV_F"
+      },
+      {
+        "netclass": "Supply",
         "pattern": "SAFE_F"
       },
       {
@@ -98,6 +106,10 @@
       {
         "netclass": "Supply",
         "pattern": "V12"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "V12_INV"
       },
       {
         "netclass": "Supply",
@@ -125,19 +137,7 @@
       },
       {
         "netclass": "Power",
-        "pattern": "DRV12"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "INV12"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "MAINN_LS"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "MAINN_S"
+        "pattern": "ESP_5V"
       },
       {
         "netclass": "Power",
@@ -146,6 +146,18 @@
       {
         "netclass": "Power",
         "pattern": "MAINP_S"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "OUT1"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "OUT1_S"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "OUT2"
       },
       {
         "netclass": "Power",
