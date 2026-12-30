@@ -41,12 +41,12 @@ US dollars before shipping and VAT, for 5 bare boards with 2 assembled. Same bas
 | | v0.2 | This board |
 |---|---|---|
 | Assembled parts a board | 227 | 325 |
-| Parts, 2 boards | 24 | 28 |
+| Parts, 2 boards | 24 | 30 |
 | Setup and stencil | 10 | 10 |
 | Extended part types, up to | 23: 71 | 26: 80 |
 | Solder joints | 2 | 3 |
 | Bare boards | about 40 [I] | about 40 [I] |
-| **Total** | **about 147** | **about 161**, plus about 6 for the isolated converter and sockets |
+| **Total** | **about 147** | **about 163**, plus about 6 for the isolated converter and sockets |
 
 This board also runs the Yaris inverter, so it can stand in for v0.2. Its firmware isn't written.
 
