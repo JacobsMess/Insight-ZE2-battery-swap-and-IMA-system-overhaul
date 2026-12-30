@@ -106,7 +106,7 @@ Calibrate before any high voltage:
 | What | How |
 |---|---|
 | C20 baud rate | Measure one bit. 96 us is 10,417 baud, 48 us means changing `MPI_BAUD` to 20833 |
-| C20 scale | `--mpi-v-scale`: a meter across the bus divided by `mpi_dV`. 1 for a stock MPI, about 1.38 with 33 k across its 13 k |
+| C20 scale | `--mpi-v-scale`: metered bus volts x 10, divided by `mpi_dV`. 1 for a stock MPI, about 1.38 with 33 k across its 13 k |
 | Mini bus voltage | Start with `udcgain` 10.2, `udcofs` 0. Adjust until `mini_dV` matches `bus_dV` at two voltages |
 | Mini temperature | `snshs` 4. Adjust `--mini-tmp-zero` and `--mini-tmp-per-c` until `tmphs` matches `mpi_C` |
 | Block monitor | `--tap-open`: `raw0` to `raw8` with plug E out. `--tap-gain`: metered volts from E2 to the tap, divided by (raw - tap-open x 0.9836) |
