@@ -131,7 +131,7 @@ Scripts are in scripts/mcm2:
 ## 5. Cranking and DC-DC
 
 - 0x115 mode 0x21 appears rarely in the log (crank). The DMCM crank handling beyond the 4608 selector is unresolved (I/L).
-- **DC-DC (L).** The SCIMD/SCIDM link was still not positively identified. The J550 terms 0x804690/0x804692, subtracted from the motor allowance, are the best candidate for the DC-DC/auxiliary load share.
+- **DC-DC.** The serial link is identified: [dcdc-mpi-serial-links.md](dcdc-mpi-serial-links.md). (L) The J550 terms 0x804690/0x804692, subtracted from the motor allowance, are the best candidate for the DC-DC/auxiliary load share.
 
 ## 6. Validation (can1.pkl, 690 s)
 
@@ -173,5 +173,5 @@ Residual outliers are transients, explained by the input lag and the LPF (V).
 - (resolved) J550 0x261 logic: see §3.
 - What triggers 0x80570b.
 - BECM SOC integration and voltage resets.
-- DC-DC link identification.
+- (resolved) DC-DC link: see [dcdc-mpi-serial-links.md](dcdc-mpi-serial-links.md).
 - The meaning of gp+4608.

@@ -220,11 +220,7 @@ The M32176 SIO block registers are: CON +0, MOD +1 (8E1 = 0x26), RCNT +6, BAUR +
 - CPU-driven (TX 0x800123, RX 0x800125). The handler at 0x46f00 toggles a MOD bit at runtime.
 - Purpose unknown; possibly a diagnostic K-line (L).
 
-**SIO3:**
-- 0x800140, MOD 0x26, BAUR 119.
-- 12-byte DMA frames: RX 0x8042c6, TX 0x8042a9.
-- Decoded at 0x41420: temperature = b×10−400 (0.1 °C), value×20, and flag bits.
-- Likely the battery fan or the DC-DC/junction-board unit (L).
+**SIO3:** the DC-DC converter link, 10,417 baud. See [dcdc-mpi-serial-links.md](dcdc-mpi-serial-links.md).
 
 **CAN:** both BECM CAN modules use CONF 0x9bc0 (16 TQ).
 
@@ -236,11 +232,11 @@ The M32176 SIO block registers are: CON +0, MOD +1 (8E1 = 0x26), RCNT +6, BAUR +
 
 The voltage comes from the HV-side measurement stream on UARTC0 (3c), not from an on-chip ADC.
 
-- raw = 11-bit value (b1<<3)+(b2>>4).
+- raw = 10-bit value (b1<<3)+(b2>>4); both bytes are 7-bit.
 - V_Q8 (gp+5352) = raw × K >> 16 + offset. The multiply-and-shift helper is at 0x704ec.
   - K @0x1ba30 = 0x410000, i.e. 65.0.
   - Offset @0x1ba3c = 2560, i.e. 10 V.
-  - So **V = raw × 0.254 + 10**, with full scale about 530 V.
+  - So **V = raw × 0.254 + 10**, with full scale about 270 V.
 - 1/V is stored at gp+5348: 0x40000000/(V_Q8/4) when V > 10 V (@0x1ba38).
 - gp+4920 holds V in 0.05 V units. In 0x111, bytes 2–3 = gp+4920 × 5, giving 0.01 V.
 
@@ -281,7 +277,7 @@ The tables are 2-D maps with the descriptor signature `10 02 06 66 …` followed
 
 ### 3d. Temperature derates and resolver (M/L)
 
-- Frames 0xE6 and 0xF8 on UARTC0 carry a 10-bit temperature, (b3<<1 + b4>>6)×10 − 500 in 0.1 °C. It is stored at gp+5342 and gp+5344 (probably the inverter heatsink or motor) (H for the decode).
+- Frames 0xE6 and 0xF8 on UARTC0 carry an 8-bit temperature, (b3<<1 + b4>>6)×10 − 500 in 0.1 °C. It is stored at gp+5342 and gp+5344 (probably the inverter heatsink or motor) (H for the decode).
 - The derate tables use the Q12 gain maps listed above (M).
 - Resolver: not identified (L).
 
@@ -293,7 +289,7 @@ The tables are 2-D maps with the descriptor signature `10 02 06 66 …` followed
   - Handled at 0x2a71c and copied by 0x4cdbc.
 - Frame: header ≥ 0x80, then 4 data bytes (7-bit), then the checksum.
 - The decoder at 0x56d1c switches on the type byte: 0x80, 0x87, 0x99, 0x9E, 0xAA, 0xCB, 0xCC, 0xE6, 0xF8, 0xFF.
-- Every frame carries the 11-bit DC-link voltage and 2 status bits (b2 bits 1 and 0, stored at gp+5328 and gp+5326; likely fault flags).
+- Every frame carries the 10-bit DC-link voltage and 2 status bits (b2 bits 1 and 0, stored at gp+5328 and gp+5326; likely fault flags).
 
 ### 3f. UARTC2 (0xFFFFFA20)
 
@@ -302,13 +298,9 @@ The tables are 2-D maps with the descriptor signature `10 02 06 66 …` followed
 
 ---
 
-## 4. DC-DC SCIMD/SCIDM (not positively identified; L)
+## 4. DC-DC SCIMD/SCIDM (V)
 
-All three DMCM UARTs are accounted for (the HV measurement stream, the BECM link and the monitor port), so the DMCM does **not** appear to run SCIMD/SCIDM directly.
-
-- On the current evidence, the DC-DC link is either part of UARTC0's stream or handled by the BECM's SIO3: 12-byte frames, MOD 0x26 (8E1), BAUR 119, carrying a temperature (b×10−400) and status bits. In the ZE2 the DC-DC sits in the IPU next to the BECM.
-- Treat both as hypotheses until a wire capture confirms them.
-- If it is a Honda framing like the others: MSB-set header, 7-bit data, and a (0x100−Σ)&0x7F checksum, 8E1.
+It's the BECM's SIO3. See [dcdc-mpi-serial-links.md](dcdc-mpi-serial-links.md) for both this link and the MPI's.
 
 ---
 

@@ -132,9 +132,9 @@ BO_ 561 IMA_SOC: 7 IMA_B
  SG_ Counter : 53|2@0+ (1,0) [0|3] "" PCM
  SG_ Checksum : 51|4@0+ (1,0) [0|15] "" PCM
 
-BO_ 591 PCM_Unk24F: 3 PCM
- SG_ Unk_D1 : 7|8@0+ (1,0) [0|255] "" IMA_B
- SG_ Const_D2 : 15|8@0+ (1,0) [0|255] "" IMA_B
+BO_ 591 PCM_DcdcRequest: 3 PCM
+ SG_ DcdcTargetVoltage : 7|8@0+ (0.1,0) [0|25.5] "V" IMA_B
+ SG_ DcdcRun : 14|1@0+ (1,0) [0|1] "" IMA_B
  SG_ Counter : 21|2@0+ (1,0) [0|3] "" IMA_B
  SG_ Checksum : 19|4@0+ (1,0) [0|15] "" IMA_B
 
