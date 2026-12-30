@@ -7,6 +7,7 @@ The proposed power maps are model estimates (motor_model.py), not measurements. 
 """
 import re
 import struct
+import sys
 
 import numpy as np
 
@@ -78,6 +79,31 @@ def check():
           f"({len(used)} IDs) and among our own IDs.\n")
 
 
+def becm_space():
+    """Spare RAM and program space in BECM J060, and who calls the SOC code the patch would replace."""
+    sys.path.insert(0, str(m.REPO / "analysis/firmware-j-series/scripts/mcm"))
+    import m32rdis
+    r = m.honda_rwd.load(FW / STOCK["BECM"][0])
+    img = r.image[0x10000 - r.start:]
+    lo, hi = 0x808814, 0x808D70                 # between the two areas the RAM test covers
+    soc_lo, soc_hi = 0x2BBBC, 0x2FDC8
+    code = m32rdis.disasm(img, 0x16000, 0x5F2B4)
+    calls = []
+    for (pc, _, _, _, info), note in zip(code, m32rdis.annotate(img, code)):
+        a = re.match(r"[=@](0x[0-9a-f]+)", note)
+        a = int(a[1], 16) if a else 0
+        assert not (lo < a < hi or soc_lo <= a < soc_hi), f"{pc:#x} uses {a:#x}"
+        if soc_lo <= info.get("call", info.get("br", 0)) < soc_hi and not soc_lo <= pc < soc_hi:
+            calls.append(pc)
+    for o in range(0, len(img) - 3, 4):         # no pointer tables into either area
+        v = struct.unpack_from(">I", img, o)[0]
+        assert not (lo < v < hi or soc_lo <= v < soc_hi), f"pointer at {o + 0x10000:#x}"
+    blank = img[0x5F2B4 - 0x10000:0x5FFFC - 0x10000]
+    assert set(blank) == {0xFF} and calls == [0x300DC, 0x3020C, 0x30210]
+    print(f"BECM J060: {hi - lo} bytes of RAM unused at {lo:#x}, {len(blank)} blank program bytes at 0x5f2b4, "
+          f"{soc_hi - soc_lo} bytes of SOC code entered only from {', '.join(map(hex, calls))}\n")
+
+
 def assist_map(volts, rpms, cap_w, margin=0.9, amps_rms=180):
     row = []
     for r in rpms:
@@ -104,6 +130,7 @@ def shaft_from_battery(p_batt, rpm):
 
 def main():
     check()
+    becm_space()
     print("Example frames")
     for i, body in EXAMPLES.items():
         print(f"  {i:03X}  {frame(i, body).hex(' ').upper()}")

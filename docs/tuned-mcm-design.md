@@ -26,7 +26,7 @@ Option 1: keep Honda's MCM, inverter (MPI), motor and wiring. Change the limits 
 | PCM change | Optional | Needed for more than about 13 kW |
 | Assist at the shaft | Stock, about 10 kW; 12 kW optional [I] | About 24 kW near full, 15 kW from 240 V resting [I] |
 | Regen | Stock limits at first | Stock limits at first |
-| Main blockers | Free space in the BECM, sensor range | All of those, plus MPI trip, capacitor and IGBT ratings |
+| Main blockers | Car's ECU versions, sensor range | Those, plus MPI trip, capacitor and IGBT ratings |
 
 **Build 34S first.** It proves the translator, the BECM patch and the fault behaviour with the inverter inside its stock voltage range. The 68S build then changes limits, not the method.
 
@@ -141,8 +141,24 @@ The pack over-voltage limit is a backstop. The cell limits in section 5 act firs
 | Torque relay | `0x50B80` | Same relay, with a clamp added |
 
 - **Torque clamp.** The DMCM ignores `0x179`, and in drive it is the PCM that obeys it [V]. The BECM relays the PCM's `0x115` torque request to the DMCM [V], so it can cut that request itself. This is the backstop if the PCM does not reduce torque in time.
-- **Code space.** Only 3,400 bytes at `0x5F2B4` are blank [V]. About 16 KB of SOC correction code at `0x2BBBC` to `0x2FDC8` could be reused once nothing calls it [I]. Free RAM is [?]. If neither is enough, move the tapers into the translator.
+- **Memory.** The patch should fit in J060. See the next table.
 - **16-bit limits.** Power words stop at 32,767 W, so clamp at 32,000. Voltage words of 0.01 V stop at 327.67 V, so clamp at 327 V.
+
+**Spare memory in the BECM, J060**
+
+| Memory | Spare | Evidence |
+|---|---:|---|
+| RAM | 1,372 bytes, `0x808814` to `0x808D6F` | No code or pointer refers to it, and Honda's own RAM test skips exactly this block [V] |
+| Program, blank | 3,400 bytes, `0x5F2B4` to `0x5FFFB` | All `FF` [V] |
+| Program, reusable | 16,908 bytes, `0x2BBBC` to `0x2FDC7` | The old SOC code. Only three calls enter it, at `0x300DC`, `0x3020C` and `0x30210`, and no pointers [V] |
+| Stack | 2,048 bytes, `0x809800` to `0x809FFF` | Deepest normal path about 420 bytes, deepest interrupt about 240 [I]. Leave it alone |
+
+- **What the patch needs:** about 200 bytes of RAM and 3 to 6 KB of program [I, estimate until it is written]. The blank space alone may be too small, so plan to reuse the SOC code.
+- The patch must clear its own RAM at start-up, because Honda's start-up skips that block. Honda's RAM test does not cover it either, so check the patch's values for corruption.
+- Other code still reads the SOC results, so the patch must keep writing them.
+- Two 4 KB areas (`0x805947` and `0x806957`) look empty but are diagnostic message buffers. Do not use them.
+- The start-up program below `0x10000` is not in Honda's update files, so its RAM use is [?]. It should not matter once the main program runs.
+- **This is for J060 only.** J550 has just 820 blank bytes and a different RAM layout, so repeat the check on the version in the car.
 
 ### 4.2 Motor side (DMCM, J040)
 
@@ -300,7 +316,7 @@ Precharge has the same problem: revving during it lifts the inverter voltage. Do
 | # | Measure or trace | Needed for | How |
 |---|---|---|---|
 | 1 | Exact MCM, PCM and CVT versions in the car | Both | Read by diagnostics |
-| 2 | Free BECM RAM, and all callers of the SOC code | Both | Firmware work, no car |
+| 2 | Repeat the spare memory check if the car's BECM is not J060 | Both | Firmware work, no car |
 | 3 | Honda current sensor full-scale range | Both | Known current through the sensor |
 | 4 | BMS current sign and scale under load | Both | Compare with a clamp meter |
 | 5 | Contactor outputs: polarity and current | Both | Spare MCM or donor loom |
@@ -318,10 +334,10 @@ Precharge has the same problem: revving during it lifts the inverter voltage. Do
 
 1. Translator on the bench, sending these frames from a recorded or live BMS. Check with the DBC.
 2. Translator in the unmodified car, checking for bus errors and fault codes. Honda's ECUs should ignore the frames.
-3. Firmware tracing: items 2 and 11.
+3. Firmware tracing: item 11, and item 2 if the BECM is not J060.
 4. BECM patch written and tested on a PC against recorded frames, including every row of the lost-data table.
 5. Bench test on the spare MCM, with no high voltage. It came from a CR-Z, so check its version first.
 6. 34S car at 25 % limits, then up in steps.
 7. 68S only after items 8 to 12 pass.
 
-Stop at step 4 if the BECM has no room for the patch and moving the tapers to the translator does not free enough.
+If the finished patch does not fit at step 4, move the tapers into the translator.
