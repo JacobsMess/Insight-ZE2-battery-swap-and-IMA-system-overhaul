@@ -1,10 +1,10 @@
-// Contactor sequencing: main-, precharge and main+ (design section 13.2). Voltages come from the inverter (bus side)
+// Contactor sequencing: precharge and main+ (design section 13.2). The pack's negative is hard-wired. Voltages come from the inverter (bus side)
 // and the BMS (battery side). Any fault here is latched until key-off.
 #pragma once
 #include "util.h"
 
-typedef enum { CT_OPEN, CT_PROVE_N, CT_PRECHARGE, CT_OVERLAP, CT_VERIFY, CT_CLOSED, CT_UNLOAD, CT_FALL, CT_FAULT } ct_state_t;
-enum { COIL_P, COIL_PRE, COIL_N, COIL_COUNT };
+typedef enum { CT_OPEN, CT_PRECHARGE, CT_OVERLAP, CT_VERIFY, CT_CLOSED, CT_UNLOAD, CT_FALL, CT_FAULT } ct_state_t;
+enum { COIL_P, COIL_PRE, COIL_COUNT };
 
 typedef struct {
     bool close;                      // close, or stay closed
@@ -22,6 +22,7 @@ typedef struct {
     uint32_t t0;
     bool coil[COIL_COUNT];
     uint32_t coil_t0[COIL_COUNT];    // when each coil last changed
+    uint32_t t_on;                   // when the first coil went on, and so the coil supply
     float start_v;                   // bus voltage at the start of VERIFY or FALL
     bool weld_suspected;
     const char *why;

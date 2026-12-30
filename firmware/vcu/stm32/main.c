@@ -1,12 +1,15 @@
 // STM32G474 drivers and main loop. Registers only, no HAL and no heap. Compiled, never run on hardware.
 //   SysTick, 1 ms:       IMA-CAN transmit
 //   CAN interrupts:      received frames into a ring
-//   main loop:           receive, BMS polling every 1 ms, control every 10 ms, watchdogs, logging
+//   main loop:           receive, BMS polling every 1 ms, control every 10 ms, watchdogs
+//   UART by DMA:         every CAN frame and the text log, to the Wi-Fi module
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "pins.h"
 #include "../src/config.h"
+#include "../src/stream.h"
 #include "../src/vcu.h"
 
 #define CLOCK_HZ     80000000u
@@ -32,20 +35,23 @@ static void alternate(pin_t p, uint32_t af)
     mode(p, 2);
 }
 
+static uint32_t pwm(const TIM_TypeDef *t, float low) { return (uint32_t)(low * (float)(t->ARR + 1)); }
+
 static void write_outputs(const vcu_out_t *o)
 {
     // the enable latch only follows PIN_ENABLE at the next kick, so the coil drives are what act at once
     put(PIN_COIL_P, o->coil[COIL_P]);
     put(PIN_COIL_PRE, o->coil[COIL_PRE]);
-    put(PIN_COIL_N, o->coil[COIL_N]);
     put(PIN_ENABLE, o->master_enable);
     put(PIN_INV_12V, o->inverter_12v);
     put(PIN_BMS_12V, o->bms_12v);
     put(PIN_DCDC, o->dcdc);
-    put(PIN_RELAY2, o->pump || o->fan);
+    put(PIN_RELAY2, o->cooling);
+    bool powered = o->cooling;     // no signal into an unpowered pump or fan
+    TIM3->CCR1 = pwm(TIM3, !powered ? 0 : PUMP_LOW_IS_FAST ? o->pump : 1 - o->pump);
+    TIM17->CCR1 = pwm(TIM17, !powered ? 0 : FAN_LOW_IS_FAST ? o->fan : 1 - o->fan);
+    TIM1->CCR2 = pwm(TIM1, o->vlo_low);
     put(PIN_HOLD, o->hold);
-    put(PIN_LAMP, o->lamp);
-    put(PIN_BUZZER, o->buzzer);
 }
 
 static void pins_init(void)
@@ -53,9 +59,12 @@ static void pins_init(void)
     static const vcu_out_t OFF;
     RCC->AHB2ENR |= RCC_AHB2ENR_GPIOAEN | RCC_AHB2ENR_GPIOBEN | RCC_AHB2ENR_GPIOCEN | RCC_AHB2ENR_GPIODEN | RCC_AHB2ENR_ADC12EN;
     (void)RCC->AHB2ENR;
+    RCC->APB1ENR1 |= RCC_APB1ENR1_TIM3EN;
+    RCC->APB2ENR |= RCC_APB2ENR_TIM1EN | RCC_APB2ENR_TIM17EN;
+    (void)RCC->APB2ENR;
     write_outputs(&OFF);
-    const pin_t outs[] = {PIN_COIL_P, PIN_COIL_PRE, PIN_COIL_N, PIN_ENABLE, PIN_INV_12V, PIN_BMS_12V, PIN_DCDC,
-                          PIN_RELAY1, PIN_RELAY2, PIN_HOLD, PIN_LAMP, PIN_BUZZER, PIN_LED};
+    const pin_t outs[] = {PIN_COIL_P, PIN_COIL_PRE, PIN_ENABLE, PIN_INV_12V, PIN_BMS_12V, PIN_DCDC,
+                          PIN_RELAY1, PIN_RELAY2, PIN_HOLD, PIN_LED, PIN_OUT1, PIN_OUT2};
     for (unsigned i = 0; i < sizeof outs / sizeof outs[0]; i++) output(outs[i], false);
     output(PIN_KICK, true);
     const pin_t ins[] = {PIN_IG1, PIN_INTERLOCK, PIN_CRASH, PIN_BRAKE};
@@ -88,6 +97,25 @@ static void clock_init(void)
     RCC->CCIPR = (RCC->CCIPR & ~RCC_CCIPR_FDCANSEL) | RCC_CCIPR_FDCANSEL_0;
 }
 
+// Speed signals and the DC-DC voltage setting. Runs from the 80 MHz clock, 1 us steps
+static void pwm_init(void)
+{
+    static const struct { TIM_TypeDef *t; float hz; } T[] = {{TIM3, PUMP_PWM_HZ}, {TIM17, FAN_PWM_HZ}, {TIM1, VLO_PWM_HZ}};
+    for (unsigned i = 0; i < sizeof T / sizeof T[0]; i++) {
+        TIM_TypeDef *t = T[i].t;
+        t->PSC = CLOCK_HZ / 1000000 - 1;
+        t->ARR = (uint32_t)(1e6f / T[i].hz) - 1;       // 16 bits: 16 Hz or more
+        t->CCMR1 = 6u << TIM_CCMR1_OC1M_Pos | TIM_CCMR1_OC1PE | 6u << TIM_CCMR1_OC2M_Pos | TIM_CCMR1_OC2PE;
+        t->EGR = TIM_EGR_UG;
+        t->CCER = t == TIM1 ? TIM_CCER_CC2E : TIM_CCER_CC1E;
+        if (t != TIM3) t->BDTR = TIM_BDTR_MOE;
+        t->CR1 = TIM_CR1_CEN | TIM_CR1_ARPE;
+    }
+    alternate(PIN_PUMP_PWM, 2);
+    alternate(PIN_FAN_PWM, 1);
+    alternate(PIN_VLO_PWM, 6);
+}
+
 // Any crash: reset at once. Pins float, so the coil drives go off without waiting for the watchdogs
 void NMI_Handler(void) { NVIC_SystemReset(); }
 void HardFault_Handler(void) { NVIC_SystemReset(); }
@@ -103,7 +131,7 @@ static FDCAN_GlobalTypeDef *const CAN[BUS_COUNT] = {[BUS_IMA] = FDCAN1, [BUS_F] 
 
 #define RING 128      // power of 2
 static can_t ring[RING];
-static volatile uint32_t ring_in, ring_out, ring_lost;     // ring_lost is for the debugger
+static volatile uint32_t ring_in, ring_out, ring_lost;
 static volatile uint32_t t_ima_sent;
 static uint32_t t_tx_idle[BUS_COUNT];      // each used only in the context that sends on that bus
 
@@ -162,6 +190,8 @@ void FDCAN1_IT0_IRQHandler(void) { can_rx_irq(BUS_IMA); }
 void FDCAN2_IT0_IRQHandler(void) { can_rx_irq(BUS_F); }
 void FDCAN3_IT0_IRQHandler(void) { can_rx_irq(BUS_PRIV); }
 
+static void stream(const can_t *f);
+
 // IMA-CAN is sent from SysTick and the private bus from the main loop, so no bus has two callers
 bool can_send(const can_t *f)
 {
@@ -179,6 +209,9 @@ bool can_send(const can_t *f)
     e[3] = w[1];
     __DMB();
     c->TXBAR = 1u << i;
+    can_t sent = *f;
+    sent.ms = ms;
+    stream(&sent);
     return true;
 }
 
@@ -267,55 +300,94 @@ static void read_inputs(vcu_in_t *in)
     in->coil_supply_v = adc_mv(A_COIL_SUPPLY) * 0.001f / DIVIDER_12V;
     in->coil_a[COIL_P] = adc_mv(A_COIL_P) / COIL_MV_PER_A;
     in->coil_a[COIL_PRE] = adc_mv(A_COIL_PRE) / COIL_MV_PER_A;
-    in->coil_a[COIL_N] = adc_mv(A_COIL_N) / COIL_MV_PER_A;
     in->dcdc_mv = adc_mv(A_DCDC);
     in->coolant_c = fmaxf(ntc_c(adc_mv(A_COOLANT_1)), ntc_c(adc_mv(A_COOLANT_2)));
     uint32_t sent = t_ima_sent;
     in->ima_tx_age_ms = ms - sent;
 }
 
-// ------------------------------------------------------------------ logger UART. A full buffer drops the line, never waits
-#define TXBUF 2048    // power of 2
+// ------------------------------------------------------------------ link to the Wi-Fi module: transmit only, by DMA.
+// Written from the main loop and from SysTick. When the buffer is full the whole line or frame is dropped, never waited for
+#define TXBUF 8192    // power of 2. 41 ms at 2 Mbaud
 static uint8_t txbuf[TXBUF];
-static volatile uint32_t tx_in, tx_out;
+static volatile uint32_t tx_in, tx_out, tx_lost;
+static uint32_t dma_len;
 
 static void uart_init(void)
 {
     RCC->APB1ENR1 |= RCC_APB1ENR1_USART3EN;
-    (void)RCC->APB1ENR1;
+    RCC->AHB1ENR |= RCC_AHB1ENR_DMA1EN | RCC_AHB1ENR_DMAMUX1EN;
+    (void)RCC->AHB1ENR;
     alternate(PIN_LOG_TX, 7);
     USART3->BRR = (CLOCK_HZ + LOG_BAUD / 2) / LOG_BAUD;
+    USART3->CR3 = USART_CR3_DMAT;
     USART3->CR1 = USART_CR1_TE | USART_CR1_UE;
-    NVIC_SetPriority(USART3_IRQn, 8);
-    NVIC_EnableIRQ(USART3_IRQn);
+    DMAMUX1_Channel0->CCR = 29;                       // USART3_TX
+    DMA1_Channel1->CPAR = (uint32_t)&USART3->TDR;
+    NVIC_SetPriority(DMA1_Channel1_IRQn, 8);
+    NVIC_EnableIRQ(DMA1_Channel1_IRQn);
 }
 
-void USART3_IRQHandler(void)
+static void dma_next(void)         // interrupts off
 {
-    if (!(USART3->ISR & USART_ISR_TXE)) return;
-    if (tx_out != tx_in) USART3->TDR = txbuf[tx_out++ % TXBUF];
-    else USART3->CR1 &= ~USART_CR1_TXEIE;
+    if (dma_len || tx_in == tx_out) return;
+    uint32_t at = tx_out % TXBUF, n = tx_in - tx_out;
+    dma_len = n < TXBUF - at ? n : TXBUF - at;
+    DMA1_Channel1->CCR = 0;
+    DMA1_Channel1->CMAR = (uint32_t)&txbuf[at];
+    DMA1_Channel1->CNDTR = dma_len;
+    __DMB();
+    DMA1_Channel1->CCR = DMA_CCR_MINC | DMA_CCR_DIR | DMA_CCR_TCIE | DMA_CCR_EN;
 }
 
-static void uart_write(const char *s, int n)
+void DMA1_Channel1_IRQHandler(void)
 {
-    if (n <= 0 || (uint32_t)n > TXBUF - (tx_in - tx_out)) return;
-    uint32_t p = tx_in;
-    for (int i = 0; i < n; i++) txbuf[p++ % TXBUF] = (uint8_t)s[i];
-    tx_in = p;
-    __disable_irq();              // the interrupt also changes CR1
-    USART3->CR1 |= USART_CR1_TXEIE;
-    __enable_irq();
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    DMA1->IFCR = DMA_IFCR_CGIF1;
+    tx_out += dma_len;
+    dma_len = 0;
+    dma_next();
+    __set_PRIMASK(mask);
+}
+
+static bool uart_write(const void *data, int n)
+{
+    if (n <= 0) return true;
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    bool room = (uint32_t)n <= TXBUF - (tx_in - tx_out);
+    if (room) {
+        uint32_t at = tx_in % TXBUF, first = TXBUF - at;
+        if (first > (uint32_t)n) first = (uint32_t)n;
+        memcpy(&txbuf[at], data, first);
+        memcpy(txbuf, (const uint8_t *)data + first, (uint32_t)n - first);
+        tx_in += (uint32_t)n;
+        dma_next();
+    } else tx_lost++;
+    __set_PRIMASK(mask);
+    return room;
+}
+
+static void stream(const can_t *f)
+{
+    uint8_t b[GVRET_MAX];
+    uart_write(b, gvret_frame(f, b));
 }
 
 static void log_step(uint32_t now)
 {
-    static uint32_t t_line, faults_out;
+    static uint32_t t_line, t_header, faults_out;
     static char buf[256];         // longest line is under 200
+    if (now - t_header >= 10000 || !t_header) {        // repeated, because Wi-Fi may connect at any time
+        t_header = now;
+        uart_write(VCU_LOG_HEADER, (int)strlen(VCU_LOG_HEADER));
+        uart_write(buf, snprintf(buf, sizeof buf, "L,%lu,can_lost=%lu,stream_lost=%lu\n", (unsigned long)now, (unsigned long)ring_lost, (unsigned long)tx_lost));
+    }
     if (vcu.faults.n_log - faults_out > 32) faults_out = vcu.faults.n_log - 32;
     if (faults_out != vcu.faults.n_log) {
         int n = vcu_fault_line(&vcu.faults.log[faults_out % 32], buf, sizeof buf);
-        if (n < (int)sizeof buf && (uint32_t)n <= TXBUF - (tx_in - tx_out)) { uart_write(buf, n); faults_out++; }
+        if (n < (int)sizeof buf && uart_write(buf, n)) faults_out++;
     }
     if (now - t_line >= LOG_MS) {
         t_line = now;
@@ -350,6 +422,7 @@ int main(void)
     pins_init();
     iwdg_init();                  // covers the start-up code too
     clock_init();
+    pwm_init();
     adc_init();
     uart_init();
     vcu_init(&vcu, PARAM_FLASH, cause & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF | RCC_CSR_SFTRSTF), 0);
@@ -357,7 +430,6 @@ int main(void)
     NVIC_SetPriorityGrouping(0);
     SysTick_Config(CLOCK_HZ / 1000);
     NVIC_SetPriority(SysTick_IRQn, 4);        // below CAN receive, whose FIFOs hold only 3 frames
-    uart_write(VCU_LOG_HEADER, (int)strlen(VCU_LOG_HEADER));
 
     uint32_t t_poll = 0, t_control = 0, tx_runs = 0;
     bool enabled = false;
@@ -366,6 +438,7 @@ int main(void)
             can_t f = ring[ring_out % RING];
             __DMB();
             ring_out++;
+            stream(&f);
             vcu_rx(&vcu, &f);
         }
         uint32_t now = ms;

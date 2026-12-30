@@ -100,14 +100,14 @@ static void check_faults(vcu_t *v, const vcu_in_t *in, uint32_t now)
 {
     const captur_t *b = &v->bms;
     bool on = v->state != S_OFF;
-    bool hv = v->ct.state != CT_OPEN && v->ct.state != CT_FAULT;       // any contactor commanded on
+    bool hv = v->ct.state != CT_OPEN && v->ct.state != CT_FAULT;       // closing, closed or opening
     bool driving = v->state == S_READY || v->state == S_RUN || v->state == S_LIMP;
     bool amps_ok = fresh(&b->t[B_CURRENT], now, T_CELLS_MS), cells = captur_cells_fresh(b, now, T_CELLS_MS);
 
     set(v, F_RESET, on && v->bad_reset, now);
     set(v, F_CRASH, on && !in->crash_ok, now);
     set(v, F_INTERLOCK, on && (!in->interlock_ok || (hv && fresh(&b->t[B_INTERLOCK], now, T_SLOW_MS) && b->v[B_INTERLOCK] != 2)), now);
-    if (hv && in->coil_supply_v < COIL_SUPPLY_MIN_V && now - v->ct.coil_t0[COIL_N] >= COIL_SETTLE_MS) {
+    if (v->out.master_enable && in->coil_supply_v < COIL_SUPPLY_MIN_V && now - v->ct.t_on >= COIL_SETTLE_MS) {
         v->ct.why = "coil supply lost";
         set(v, F_CONTACTOR, true, now);
     }
@@ -361,7 +361,7 @@ void vcu_control(vcu_t *v, const vcu_in_t *in, uint32_t now)
         .pack_valid = fresh(&v->bms.t[B_PACK_V], now, 1000), 
         .pack_recent = fresh(&v->bms.t[B_PACK_V], now, PACK_RECENT_MS), .bus_v = v->inv.bus_v, .pack_v = v->bms.v[B_PACK_V], .rpm = v->rpm, .rpm_known = rpm_known(v, now),
         .current_low = hypotf(v->inv.id, v->inv.iq) < OPEN_CURRENT_A && (!amps_ok || fabsf(v->bms.v[B_CURRENT]) < OPEN_CURRENT_A),
-        .coil_a = {in->coil_a[0], in->coil_a[1], in->coil_a[2]}}, now);
+        .coil_a = {in->coil_a[0], in->coil_a[1]}}, now);
 
     can_t f;
     bool on = v->state != S_OFF;
@@ -369,16 +369,16 @@ void vcu_control(vcu_t *v, const vcu_in_t *in, uint32_t now)
     publish(v, amps_ok, now);
 
     vcu_out_t *o = &v->out;
-    level_t level = faults_level(&v->faults);
     for (int i = 0; i < COIL_COUNT; i++) o->coil[i] = v->ct.coil[i];
-    o->master_enable = v->ct.coil[COIL_P] || v->ct.coil[COIL_PRE] || v->ct.coil[COIL_N];
+    o->master_enable = v->ct.coil[COIL_P] || v->ct.coil[COIL_PRE];
     o->inverter_12v = o->bms_12v = o->hold = on;
     o->dcdc = closed(v) && (driving || (v->state == S_SHUTDOWN && !shut));
-    o->pump = closed(v);
-    o->fan = on && (in->coolant_c > (o->fan ? 40 : 45) || (oi_fresh(&v->inv, now, 1000) && v->inv.heatsink_c > (o->fan ? 45 : 50)));
-    o->lamp = on && level >= L_LIMP;
-    // the driver must keep the revs down when the inverter has failed (3.3), so that one is audible
-    o->buzzer = on && fault_on(&v->faults, F_INVERTER_TRIPPED) && v->rpm > 3500;
+    o->vlo_low = on ? v->par.vlo_low_pct * 0.01f : 0;
+    float hot = in->coolant_c;
+    if (oi_fresh(&v->inv, now, 1000)) hot = fmaxf(hot, v->inv.heatsink_c - 5);
+    o->fan = on && hot > (o->fan > 0 ? FAN_OFF_C : FAN_ON_C) ? FAN_MIN + (1 - FAN_MIN) * fade(hot, FAN_FULL_C, FAN_ON_C) : 0;
+    o->pump = closed(v) || o->fan > 0 ? 1 : 0;
+    o->cooling = o->pump > 0;
 }
 
 // ------------------------------------------------------------------ log lines. Whole numbers: no heap, no float printing

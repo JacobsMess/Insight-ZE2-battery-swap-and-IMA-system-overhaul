@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../src/stream.h"
 #include "plant.h"
 
 static int fails, checks;
@@ -11,7 +12,7 @@ static const char *name;
 #define NEAR(a, b, tol) do { float a_ = (float)(a), b_ = (float)(b); checks++; if (!(fabsf(a_ - b_) <= (tol))) { fails++; printf("FAIL %s line %d: %s = %g, want %g\n", name, __LINE__, #a, (double)a_, (double)b_); } } while (0)
 
 static bool on(fault_t f) { return fault_on(&V.faults, f); }
-static bool any_coil(void) { return V.out.coil[0] || V.out.coil[1] || V.out.coil[2]; }
+static bool any_coil(void) { return V.out.coil[0] || V.out.coil[1]; }
 static float max_limit(void) { return (int16_t)be16(P.last[0x141].d) * 0.02f; }
 
 static void frame(const char *hex, uint8_t *d) { for (int i = 0; hex[2 * i]; i++) { unsigned x; sscanf(hex + 2 * i, "%2x", &x); d[i] = (uint8_t)x; } }
@@ -139,7 +140,7 @@ static void t_normal_drive(void)
     start(3, true, 3000);
     CHECK(faults_level(&V.faults) == L_OK);
     CHECK(P.close_dv < 15);
-    CHECK(V.out.dcdc && V.out.pump && !V.out.lamp);
+    CHECK(V.out.dcdc && V.out.cooling && V.out.pump == 1 && V.out.fan == 0);
     P.rpm = 1500; P.request_nm = 40;
     run(2500);
     NEAR(motor_nm(P.id, P.iq), 40, 3); NEAR(sent_torque(), 40, 3);
@@ -231,9 +232,8 @@ static void close_fails(fault_t want)
     CHECK(V.state == S_FAULT && on(want) && !any_coil());
     CHECK(!V.out.dcdc && P.n_tx[0x111] > 2000);
 }
-static void t_weld_main_p(void) { plant_reset(3, true, 3000); P.weld_p = true; close_fails(F_CONTACTOR); }
-static void t_weld_precharge(void) { plant_reset(3, true, 3000); P.weld_pre = true; close_fails(F_CONTACTOR); }
-static void t_weld_both(void) { plant_reset(3, true, 3000); P.weld_p = P.weld_n = true; close_fails(F_CHECK_FAILED); }
+static void t_weld_main_p(void) { plant_reset(3, true, 3000); P.weld_p = true; close_fails(F_CHECK_FAILED); }
+static void t_weld_precharge(void) { plant_reset(3, true, 3000); P.weld_pre = true; close_fails(F_CHECK_FAILED); }
 static void t_main_p_open(void) { plant_reset(3, true, 3000); P.p_stuck_open = true; close_fails(F_CONTACTOR); }
 static void t_bus_short(void) { plant_reset(3, true, 3000); P.short_bus = true; close_fails(F_CONTACTOR); }
 static void t_slow_precharge(void) { plant_reset(3, true, 3000); P.precharge_tau = 1500; close_fails(F_CONTACTOR); }
@@ -260,15 +260,43 @@ static void t_opening_order(void)
     start(3, true, 3000);
     P.request_nm = 50; P.rpm = 1500; run(1500);
     P.ign = false; P.rpm = 0; P.request_nm = 0;
-    bool p_first = true, n_last = false;
-    while (V.state != S_OFF) {
+    uint32_t t_dcdc = 0, t_main = 0, t_12v = 0;
+    for (int i = 0; i < 40000 && V.state != S_OFF; i++) {
         step();
-        if (V.out.coil[COIL_P] && !V.out.coil[COIL_N]) p_first = false;
-        if (!V.out.coil[COIL_P] && V.out.coil[COIL_N]) n_last = true;
-        if (V.out.dcdc && V.ct.state != CT_CLOSED && V.ct.state != CT_UNLOAD) p_first = false;
-        if (now > 4000000000u) break;
+        if (!t_dcdc && !V.out.dcdc) t_dcdc = now;
+        if (!t_main && !V.out.coil[COIL_P]) t_main = now;
+        if (!t_12v && !V.out.inverter_12v) t_12v = now;
     }
-    CHECK(p_first && n_last);
+    CHECK(t_dcdc && t_dcdc <= t_main && t_main < t_12v && !on(F_WELD_SUSPECTED));
+}
+static void t_weld_in_use(void)               // welds while driving: found at key-off, and again at the next key-on
+{
+    start(3, true, 3000);
+    P.weld_p = true;
+    P.ign = false; P.rpm = 0;
+    run(10000);
+    CHECK(on(F_WELD_SUSPECTED));
+    CHECK(run_until(S_OFF, 60000));
+    close_fails(F_CHECK_FAILED);
+}
+static void t_cooling(void)
+{
+    start(3, true, 3000);
+    P.coolant_c = 44; run(100); CHECK(V.out.fan == 0);
+    P.coolant_c = 46; run(100); CHECK(V.out.fan >= 0.3f && V.out.fan < 0.4f);
+    P.coolant_c = 60; run(100); NEAR(V.out.fan, 1, 0.001f);
+    P.coolant_c = 41; run(100); NEAR(V.out.fan, 0.3f, 0.001f);
+    P.coolant_c = 39; run(100); CHECK(V.out.fan == 0 && V.out.cooling && V.out.pump == 1);
+    CHECK(V.out.vlo_low == 0);
+}
+static void t_gvret(void)
+{
+    uint8_t b[GVRET_MAX];
+    can_t f = {.id = 0x18DAF1DB, .ext = true, .bus = BUS_PRIV, .len = 3, .d = {1, 2, 3}, .ms = 2};
+    static const uint8_t want[] = {0xF1, 0, 0xD0, 0x07, 0, 0, 0xDB, 0xF1, 0xDA, 0x98, 0x23, 1, 2, 3, 0};
+    CHECK(gvret_frame(&f, b) == sizeof want && !memcmp(b, want, sizeof want));
+    f = (can_t){.id = 0x115, .bus = BUS_IMA, .len = 8};
+    CHECK(gvret_frame(&f, b) == 20 && b[6] == 0x15 && b[7] == 1 && b[10] == 0x18);
 }
 
 // ------------------------------------------------------------------ torque safety
@@ -312,7 +340,7 @@ static void t_inverter_trip_at_speed(void)
     start(3, true, 6500);
     P.rpm = 6000; P.kph = 100; P.request_nm = 20; run(2000);
     P.inv_trip = true; run(100);
-    CHECK(on(F_INVERTER_TRIPPED) && V.ct.state == CT_CLOSED && V.out.lamp && V.out.buzzer);
+    CHECK(on(F_INVERTER_TRIPPED) && V.ct.state == CT_CLOSED);
     CHECK(max_limit() == 0);
     run(1000);
     CHECK(sent_torque() < -3);                    // the drag from the diodes is reported
@@ -530,7 +558,7 @@ int main(int argc, char **argv)
 #define T(n) {#n, t_##n}
     static const struct { const char *name; void (*f)(void); } ALL[] = {
         T(honda), T(captur), T(inverter_frame), T(motor), T(normal_drive), T(engine_first), T(rev_during_precharge), T(restart_with_engine_turning), T(watchdog_reset),
-        T(crank_dip), T(weld_main_p), T(weld_precharge), T(weld_both), T(main_p_open), T(bus_short), T(slow_precharge), T(no_bms),
+        T(crank_dip), T(weld_main_p), T(weld_precharge), T(weld_in_use), T(cooling), T(gvret), T(main_p_open), T(bus_short), T(slow_precharge), T(no_bms),
         T(no_inverter), T(interlock_open), T(interlock_glitch), T(crash), T(opening_order), T(lose_request), T(inverter_link_lost),
         T(inverter_frozen), T(inverter_trip_at_speed), T(trip_cell_high_at_speed), T(charge_refused), T(start_blocked_at_speed), T(start_retries),
         T(settle_time), T(shutdown_at_speed), T(ima_tx_lost), T(no_cell_data), T(cvt_lost), T(mismatch), T(wheel_lock), T(modes),
