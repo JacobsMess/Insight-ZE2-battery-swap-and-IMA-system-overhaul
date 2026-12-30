@@ -22,7 +22,7 @@ The last column says which board it affects: **S** the spoof board, **R** the MC
 |---|---|---|---|---|
 | 1 | MCM PCB outline, mounting holes, connector positions | Scan at 600 dpi with a steel rule in the frame; import into KiCad as a 1:1 reference image and trace it | Outline, holes, connector placement | R |
 | 2 | Header pitch, row spacing, pin diameter, board thickness, height under the lid | Calipers. Pitch = distance across 10 pins / 9. Note pin 1 against the ETM connector views | Real connector footprints; component height under the lid (tallest parts ~8 mm: the 12.5 mm inductor and 47 uF capacitor) | R |
-| 3 | MPI gate inputs (C22, C15, C7, C21, C6, C14) | Diode test from each gate pin to the MPI's 12 V-side ground, both directions | ~1.0-1.3 V one way: optocoupler LED, keep push-pull. Kilohms both ways: logic input. Active high either way, and the MCM's 5 V or 12 V level still has to be traced ([why](ima-inverter-forum-review.md#gate-signals)) | R |
+| 3 | MPI gate inputs (C22, C15, C7, C21, C6, C14) | Diode test from each gate pin to the MPI's 12 V-side ground, both directions | ~1.0-1.3 V one way: optocoupler LED, keep push-pull. Kilohms both ways: logic input. **Read 30 Dec:** 2.13 kOhm to ground at the MPI, and the MCM drives it from a logic buffer through 220 ohm, so push-pull, most likely 5 V ([why](ima-inverter-forum-review.md#gate-signals)) | R |
 | 4 | Contactor coils (main, precharge) | Resistance; diode test for a built-in suppression diode | Coil current (13.5 V / R) against the high-side switch rating | S, R |
 | 5 | IG hold relay coils 1 and 2 | Resistance | Low-side driver sizing (2N7002 fine to ~200 mA) | R |
 | 6 | NFAN (B7) | Continuity: trace it in the donor harness | Whether B7 needs connecting | R |

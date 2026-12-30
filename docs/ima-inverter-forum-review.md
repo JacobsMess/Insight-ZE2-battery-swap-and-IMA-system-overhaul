@@ -1,6 +1,6 @@
 # IMA inverter forum files: what they settle
 
-30 December 2026. Review of J's 11 PDFs, text and photos, checked against Honda's 2012 Insight manual and our firmware work. One reading is from J's own parts: MPI pin 2 to pin 7.
+30 December 2026. Review of J's 11 PDFs, text and photos, checked against Honda's 2012 Insight manual and our firmware work. The only readings from J's own parts are the gate line ones, on the spare CR-Z MPI and MCM.
 
 **Labels:** **H** = Honda manual or firmware. **D** = manufacturer document. **M** = someone measured or drove it. **C** = one person's claim. **I** = our inference.
 
@@ -40,7 +40,8 @@ F1 names Mitsubishi CT300DJG060. The Mitsubishi release (F3) rates it **650 V / 
 
 - **Active high, idle low.** Honda's diagram draws the six MCM outputs as transistors from a supply rail (F1 p9, H). The manual expects about 10 kOhm from each gate pin to ground with the MPI unplugged (P1440 step 24, H), so the MCM holds them low.
 - **Not open-collector with a pull-up.** That would idle high, which would most likely command the gates on (I).
-- **5 V or 12 V is still unknown.** The rail isn't labelled. Six large 2.2 kOhm resistors sit beside the gate pins on the MPI board (F1 p13), as loads to ground. J measured 2.13 kOhm from 12P pin 2 (UH) to pin 7 (ground) on the spare CR-Z MPI, 30 December (M). That fits a source-driven, active-high input. It doesn't show the level: the load is 2.3 mA at 5 V or 5.6 mA at 12 V.
+- **Most likely 5 V push-pull (I).** On the spare MCM, 30 December, J traced C22 through 220 ohm to a 20-pin logic buffer, with clamp diodes to the buffer's supply and to ground (C3, which also reaches A4) (M). The supply reaches no connector pin, so it isn't the 12 V feed directly, and a logic buffer on 12 V is unlikely. The chip marking hasn't been read, so 3.3 V isn't excluded either.
+- **MPI input load.** Six large 2.2 kOhm resistors sit beside the gate pins on the MPI board (F1 p13), as loads to ground. J measured 2.13 kOhm from 12P pin 2 (UH) to pin 7 (ground) on the spare CR-Z MPI, 30 December (M). That fits a source-driven, active-high input. At 5 V the load is about 2.1 mA through the 220 ohm, leaving about 4.5 V at the MPI.
 - **No fault wire.** Short circuit and overheating are only reported on C20.
 - **Dead time:** nothing for this unit. Civic users run 2.5 us (Lebowski) or OpenInverter `deadtime` 160, about 2.7 us at 72 MHz (I).
 
@@ -72,7 +73,7 @@ Mouse's decoded serial link (F8 p2-4) is 50,000 baud and internal to the Civic u
 
 ## Checks this adds, on the donor, unpowered, service plug out
 
-1. **MCM:** trace the C22 gate driver transistor's supply. Continuity to C1 means 5 V. Continuity to a 12 V pin means 12 V.
+1. **Traced, 30 December:** C22 comes from a logic buffer on an internal rail. To confirm 5 V, read the 20-pin chip's marking, or power the MCM from 12 V and measure the buffer's supply pin.
 2. **Done, 30 December.** MPI 12P pin 2 to pin 7: 2.13 kOhm, against about 2.2 expected. The other five gate pins (3, 4, 8, 9, 10) haven't been measured.
 3. **MPI:** if the lid is ever off, photograph the IGBT markings and both sides of the board. That is the way to find the voltage trip.
 
