@@ -174,15 +174,15 @@ def power(d):
            'SW': 'BUCK_SW', 'GND': 'GND', 'GNDPAD': 'GND'}, s)
     d.C('V12', 'GND', '4u7 50V', s, C1206)
     d.C('V12', 'GND', '4u7 50V', s, C1206)
-    d.R('BUCK_RT', 'GND', '243k', s)
-    d.R('BUCK_COMP', 'BUCK_CC', '13k7', s)
+    d.R('BUCK_RT', 'GND', '220k', s)                # about 440 kHz
+    d.R('BUCK_COMP', 'BUCK_CC', '15k', s)
     d.C('BUCK_CC', 'GND', '4n7', s)
     d.C('BUCK_COMP', 'GND', '47p', s)
     d.C('BUCK_BOOT', 'BUCK_SW', '100n', s)
     d.schottky('BUCK_SW', 'GND', 'B360A', 'Diode_SMD:D_SMA', s)
     d.add('L', 'Device:L', 'Inductor_SMD:L_Bourns_SRR1260', '22u', {1: 'BUCK_SW', 2: '+5V'}, s)
-    d.R('+5V', 'BUCK_FB', '53k6', s)
-    d.R('BUCK_FB', 'GND', '10k2', s)
+    d.R('+5V', 'BUCK_FB', '47k', s)                   # 4.93 V, from JLC basic values
+    d.R('BUCK_FB', 'GND', '9k1', s)
     d.C('+5V', 'GND', '22u', s, C1206)
     d.C('+5V', 'GND', '22u', s, C1206)
     d.add('U', 'Regulator_Linear:AMS1117-3.3', None, 'AMS1117-3.3', {'VI': '+5V', 'VO': '+3V3', 'GND': 'GND'}, s)
@@ -215,11 +215,10 @@ def safety(d):
     digital_in(d, 'SAFE_RET', 'SAFE_SNS', s)
     analog_12v(d, 'COIL12', 'COIL_SNS', s)
     # watchdog and latch
-    d.add('U', 'VCU:TPS3431', None, 'TPS3431-Q1', {1: '+3V3', 2: 'WD_CWD', 3: '+3V3', 4: 'GND', 5: '+3V3', 6: 'KICK',
-                                                 7: 'WD_OK', 9: 'GND'}, s, mpn='TPS3431SQDRBRQ1')
-    d.R('WD_CWD', '+3V3', '10k', s)                   # 200 ms (170-230)
+    d.add('U', 'VCU:TPS3820', None, 'TPS3820-33', {1: 'WD_RST', 2: 'GND', 3: '+3V3', 4: 'KICK', 5: '+3V3'}, s,
+          mpn='TPS3820-33DBVR')                       # 200 ms (112-300); also resets below 2.93 V and for 25 ms at power-on
     d.C('+3V3', 'GND', '100n', s)
-    d.R('WD_OK', '+3V3', '100k', s)                   # with 100n: 10 ms power-on clear
+    d.R('WD_RST', 'WD_OK', '10k', s)                  # push-pull output, and the interlock below also pulls WD_OK low
     d.C('WD_OK', 'GND', '100n', s)
     d.add('U', '74xGxx:74LVC1G17', 'Package_TO_SOT_SMD:SOT-353_SC-70-5', '74LVC1G17',
           {2: 'WD_OK', 3: 'GND', 4: 'LATCH_CLR', 5: '+3V3'}, s)
@@ -227,7 +226,7 @@ def safety(d):
     d.add('U', 'VCU:74LVC1G74', None, '74LVC1G74', {1: 'KICK', 2: 'MASTER_REQ', 4: 'GND', 5: 'MASTER_EN', 6: 'LATCH_CLR',
                                                   7: '+3V3', 8: '+3V3'}, s)
     d.C('+3V3', 'GND', '100n', s)
-    d.R('KICK', 'GND', '100k', s)
+    d.R('KICK', 'GND', '1k', s)                       # not weaker: a floating WDI turns the TPS3820 watchdog off
     d.R('MASTER_REQ', 'GND', '100k', s)
     # interlock loop: about 6 mA, low = open = latch cleared
     d.R('V12', 'ILK_OUT', '1k', s, 'Resistor_SMD:R_1206_3216Metric')

@@ -58,12 +58,12 @@ an antenna socket (WROOM-32U) if so.
 ```
 12 V -> 3 A fuse -> crash switch + emergency stop -> master switch -> coils -> low-side drivers -> 0.47 ohm -> ground
                                                           ^
-                    latch: set by the processor, cleared by a missed watchdog kick (200 ms) or an open interlock (6 mA loop)
+                    latch: set by the processor, cleared by a missed watchdog kick (112 to 300 ms), low 3.3 V or an open interlock (6 mA loop)
 ```
 
 Firmware must:
 
-- Kick PA4 faster than every 170 ms, from the main control loop only.
+- Kick PA4 at least every 100 ms, from the main control loop only.
 - Clear PA5 as soon as PA0 (crash or emergency stop) or PA6 (interlock) reads low, and keep it clear until the next key cycle. The latch isn't
   cleared by the crash or emergency-stop loop, so closing that loop again would restore the coil supply.
 - Turn the DC-DC enable off before the inverter's 12 V.
@@ -87,7 +87,29 @@ Firmware must:
 
 ## Before ordering
 
-Check part rotations and stock in JLC's viewer when uploading. The rest is settled:
+**Order from JLC:** upload `vcu_gerbers.zip`, then `BOM_JLC_vcu.csv` and `CPL_JLC_vcu.csv` from [`kicad/fab/`](kicad/fab). 4 layers, 1.6 mm, leaded HASL,
+Economic assembly, top side, 5 boards with 2 assembled. In JLC's viewer, check part rotations and stock.
+
+| Cost, US dollars, before shipping and VAT | 2 assembled + 3 bare |
+|---|---|
+| Parts, 227 a board, $12.20 each | 24 |
+| Setup and stencil | 10 |
+| Up to 23 extended part types at $3.07 ([JLC waives it](https://jlcpcb.com/help/article/PCB-assembly-faqs) for "preferred" ones, shown at checkout) | 71 |
+| Solder joints | 2 |
+| 5 bare boards, 152 x 150 mm, 4 layers | about 40 [I, scaled from other people's quotes] |
+| **Total** | **about 147** |
+
+List prices from LCSC and [JLC's fee list](https://jlcpcb.com/help/article/pcb-assembly-price), December 2026. JLC's own quote decides.
+
+**Fit by hand:** the 108-pin header from the donor MCM, an ESP32-DevKitC V4 (38 pins) on two 1x19 female headers, and 2.54 mm pin headers.
+
+**Changed on 30 December, for stock and cost:**
+
+- The TPS3431 watchdog was out of stock. Now a TPS3820-33 (C130064), 200 ms typical. Same kick, so no firmware change. It also holds the latch clear when 3.3 V is low.
+- The 3 A resettable fuse was down to 45. Now BORN SMD2920-300/33N (C6165175), 30 V.
+- Four regulator resistors are now JLC basic values, which saves $12 an order. The 5 V rail is 4.93 V.
+
+The rest is settled:
 
 | Check | Result |
 |---|---|

@@ -1,5 +1,5 @@
 """Write the project library: the one-piece 108-pin MCM header (symbol and footprint) from the frozen
-measurements, the 4 mm mounting hole, and symbols KiCad 7 lacks (74LVC1G74, TPS3431).
+measurements, the 4 mm mounting hole, and symbols KiCad 7 lacks (74LVC1G74, TPS3820).
 
 Header pin numbers come from the solder-side photos of the donor MCM (README, "Header pin numbers"):
 each socket counts from the row farthest from the board edge, left to right seen from the solder side."""
@@ -68,10 +68,9 @@ def main():
            symbol('74LVC1G74', 'U', 'Package_SO:VSSOP-8_2.3x2mm_P0.5mm',
                   [('CP', 1, 'input'), ('D', 2, 'input'), ('~{CLR}', 6, 'input'), ('~{PRE}', 7, 'input')],
                   [('Q', 5, 'output'), ('~{Q}', 3, 'output')], [('VCC', 8, 'power_in')], [('GND', 4, 'power_in')]),
-           symbol('TPS3431', 'U', 'Package_SON:VSON-8-1EP_3x3mm_P0.65mm_EP1.65x2.4mm',
-                  [('CWD', 2, 'passive'), ('EN', 3, 'input'), ('SET1', 5, 'input'), ('WDI', 6, 'input')],
-                  [('~{WDO}', 7, 'open_collector'), ('ENOUT', 8, 'open_collector')], [('VDD', 1, 'power_in')],
-                  [('GND', 4, 'power_in'), ('EP', 9, 'power_in')]),
+           symbol('TPS3820', 'U', 'Package_TO_SOT_SMD:SOT-23-5',
+                  [('~{MR}', 3, 'input'), ('WDI', 4, 'input')], [('~{RESET}', 1, 'output')], [('VDD', 5, 'power_in')],
+                  [('GND', 2, 'power_in')]),
            symbol('ESP32_DEVKITC_SOCKET', 'J', 'VCU:ESP32_DevKitC_Socket',
                   [(ESP_NAMES.get(n, f'L{n}'), n, 'passive') for n in range(1, 20)],
                   [(f'R{n - 19}' if n < 39 else f'S{n - 38}', n, 'passive') for n in range(20, 58)]), ')']

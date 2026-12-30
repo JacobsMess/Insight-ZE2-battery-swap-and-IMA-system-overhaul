@@ -1,7 +1,7 @@
 (kicad_sch
   (version 20230121)
   (generator eeschema)
-  (uuid "5dd465c8-4937-42ed-9dc0-a36ddc70da20")
+  (uuid "e7b21864-3f73-4363-8068-ee270b426b13")
   (paper "A2")
   (title_block
     (title "CAN transceivers")
@@ -812,21 +812,21 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "c06704d3-556f-4fef-ad46-9481f0cf6c31"))
+      (uuid "4132ad7e-adce-4bbc-9b1a-a5980d0086d9"))
     (pin "2"
-      (uuid "75462ea3-df92-4b26-bf9e-1fc70026a1e1"))
+      (uuid "da25d433-5f00-498b-945b-d773a87d9dac"))
     (pin "3"
-      (uuid "7d6f7e95-83cb-4bbb-b287-25eff05d4027"))
+      (uuid "f1c4a3b5-df86-4a28-b7b9-13aca335a3f0"))
     (pin "4"
-      (uuid "7807510f-114a-4c51-a551-8f5c24d40e60"))
+      (uuid "bce11c09-4bc1-41a3-8268-98bdabe78a97"))
     (pin "5"
-      (uuid "41b9e2ac-5c07-4c7e-b19e-9aee40ba061b"))
+      (uuid "65ae66ae-8676-4105-b76d-0880340e636c"))
     (pin "6"
-      (uuid "be994768-9335-4085-b9b1-eb187fca704a"))
+      (uuid "359a0fc0-c6a9-491d-83dc-b4e6da0f7524"))
     (pin "7"
-      (uuid "a35e0f31-f719-4924-8780-5b63cce7f9c5"))
+      (uuid "daefa864-5b3c-403e-bfe9-463aeb006ae5"))
     (pin "8"
-      (uuid "6eed5c11-3010-4a46-ac37-a388a68c5cd1"))
+      (uuid "fa748c08-14c3-4bf2-a73c-da3a36280430"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -840,7 +840,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "6de4e919-234c-4584-b17d-e58c7e65074c")
+    (uuid "539a07cb-d9c4-4889-a79f-dd6e4a3046f4")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 35.56 43.18 0)
       (effects
@@ -855,7 +855,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "e6d4841e-80b7-482d-bfaf-e958ee5fdc0a")
+    (uuid "890fa118-489c-4706-8ea6-3b5b9b934da5")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 48.26 58.42 0)
       (effects
@@ -870,7 +870,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "a2dfb681-fb14-4af5-acb2-7e6b706362ec")
+    (uuid "92d3beda-02d4-412a-99fc-43c5997a2889")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 48.26 38.1 0)
       (effects
@@ -885,7 +885,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "300d968c-8aad-4dfc-b3bf-9f46af2d4e9e")
+    (uuid "be3d290a-69f6-4a8d-bf0c-d47e1f0d269f")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 35.56 45.72 0)
       (effects
@@ -900,7 +900,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "8d7dfe1e-d06b-44cc-b34c-d0a61066dd7c")
+    (uuid "c2ecb9fd-ea4b-4401-861c-62b04524213c")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 35.56 50.8 0)
       (effects
@@ -915,7 +915,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "483335ae-db44-4ae4-9bc7-7d71bacf2914")
+    (uuid "a192421b-465f-40c0-a6bc-3d26085a70ba")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 60.96 50.8 0)
       (effects
@@ -930,7 +930,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "992c2989-2ada-4af2-afcf-a4433a82d42a")
+    (uuid "e94fae8a-a1fc-421a-97e4-e829db7dfafd")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 60.96 45.72 0)
       (effects
@@ -945,7 +945,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "d4295b2e-fcbe-4937-84fb-101f12d9bb06")
+    (uuid "53e32cf7-d2dc-430d-911e-9fe7ba769e77")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 35.56 53.34 0)
       (effects
@@ -989,9 +989,9 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "60ecd8a3-918c-4551-822d-1d45991390c1"))
+      (uuid "de14f09b-d221-4c54-8a5d-4bf06a5e6540"))
     (pin "2"
-      (uuid "ef78ad67-deab-4bd5-8703-0f4ba40c2a94"))
+      (uuid "ae664e6f-2c15-4d5e-a407-4044e5314c3b"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -1005,7 +1005,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "4e5a7b99-4289-42ba-9944-68b282893e6a")
+    (uuid "fdfacae9-2165-487a-bc05-f7e2a967c89d")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 88.9 36.83 0)
       (effects
@@ -1020,7 +1020,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "97d46c14-2306-4c72-9a6a-4acaf4850f63")
+    (uuid "423c9187-64f8-4676-9ccf-634e1d617117")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 88.9 44.45 0)
       (effects
@@ -1064,9 +1064,9 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "361f4f43-c134-42b1-87e6-92e55cf0385a"))
+      (uuid "cdcd07cc-8be5-4ae2-9292-6dcdfe32ff45"))
     (pin "2"
-      (uuid "cc9e55c0-14ba-4a71-b2f4-438ead8c1564"))
+      (uuid "173bd86f-ca33-4ddf-bdf7-edd05bb54664"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -1080,7 +1080,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "a28264a4-5e67-4b50-80cb-02bc72f3abf4")
+    (uuid "6838a027-d5d5-46b5-acb8-10c5ea374b85")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 111.76 39.37 0)
       (effects
@@ -1095,7 +1095,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "c08a1a39-0a98-4ed4-8626-d19d85204078")
+    (uuid "899da5a7-46f8-4fd2-8833-05195caee065")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 111.76 46.99 0)
       (effects
@@ -1139,11 +1139,11 @@
           (size 1.27 1.27))
         hide))
     (pin "3"
-      (uuid "65334df7-3ffd-4631-8fb6-cf64f658aaeb"))
+      (uuid "45f50667-5a56-4915-9935-2868af252ec5"))
     (pin "1"
-      (uuid "c3ce2595-ae95-4571-9daa-87f282590d7e"))
+      (uuid "3db15a4c-34cb-4c2a-820d-5704b53d9616"))
     (pin "2"
-      (uuid "173487ef-3385-469e-ac50-46fe576d2d21"))
+      (uuid "4264fb34-f7c8-432b-8575-cadea098a63d"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -1157,7 +1157,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "a7961222-2515-400b-bcc0-6e50856101aa")
+    (uuid "594af6ae-1599-4c59-bddf-64165f3e6ed1")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 139.7 50.8 0)
       (effects
@@ -1172,7 +1172,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "da998fb8-f653-41dd-b18e-fabf9d3a344f")
+    (uuid "bf31b1ee-59eb-4ffb-a82c-b6d1f1a45d56")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 137.16 40.64 0)
       (effects
@@ -1187,7 +1187,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "63b89d1b-e429-4241-bd37-37e28f98dc8d")
+    (uuid "d4739941-3e39-4ece-bf5e-589ef951cf4b")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 142.24 40.64 0)
       (effects
@@ -1231,9 +1231,9 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "4714f4fd-5004-426b-a909-757c1cbb5ce4"))
+      (uuid "3877b31d-29b2-4d48-8211-46ceb69bab7c"))
     (pin "2"
-      (uuid "4550a57d-39b2-4d68-ad9d-726ba1708fbd"))
+      (uuid "9e28a82e-c57b-4a88-ae65-f023b81e8a2c"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -1247,7 +1247,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "6b769c03-f089-4a6a-922e-b710aba85121")
+    (uuid "96eaeead-a6e3-42cb-8464-694dab66fa78")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 166.37 35.56 0)
       (effects
@@ -1262,7 +1262,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "13fd3d09-07d6-4077-aaf5-14c5fd0ab922")
+    (uuid "76122674-16d6-4363-b564-7992ddd45c57")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 173.99 35.56 0)
       (effects
@@ -1276,8 +1276,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "a6a36ad9-93ab-436a-b905-9d2f4d1f5a6a")
-    (property "Reference" "R67"
+    (uuid "bea85d14-1906-4687-9fe2-ecffdbd4c4bd")
+    (property "Reference" "R66"
       (at 200.66 35.56 0)
       (effects
         (font
@@ -1306,13 +1306,13 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "8eac7dae-08fd-47df-9220-8cf9bcaafa7d"))
+      (uuid "2164e626-0cc1-4a00-bf68-8decb2ebc884"))
     (pin "2"
-      (uuid "e055ede6-abf3-4ef7-9948-c285414e6c67"))
+      (uuid "8c840b0e-7850-4250-a269-cebdb40baa1b"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
-          (reference "R67")
+          (reference "R66")
           (unit 1)))))
   (global_label "IMA_TA"
     (shape passive)
@@ -1322,7 +1322,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "81532980-a62b-4023-b6b6-58f689e93c15")
+    (uuid "91bcffdc-b4dd-49cb-a1b7-511c1d4135d0")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 200.66 39.37 0)
       (effects
@@ -1337,7 +1337,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "be25833f-69d7-4513-b3e8-9bdcc98c9f48")
+    (uuid "fe793ba4-dd90-4853-a6a6-1c0c2e35c8e9")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 200.66 46.99 0)
       (effects
@@ -1351,8 +1351,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "5b40fe5b-f900-4f61-aee2-d33de8868ba1")
-    (property "Reference" "R68"
+    (uuid "a6a36ad9-93ab-436a-b905-9d2f4d1f5a6a")
+    (property "Reference" "R67"
       (at 223.52 35.56 0)
       (effects
         (font
@@ -1381,13 +1381,13 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "b56663a9-d865-41d8-80a2-3c925c590b70"))
+      (uuid "7823e54f-ede1-4b0d-9789-c0b44190fa70"))
     (pin "2"
-      (uuid "a8886dea-5096-4b06-a07f-4e93734b3e6c"))
+      (uuid "7f3d599d-24a6-46db-abed-a870448ea2f3"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
-          (reference "R68")
+          (reference "R67")
           (unit 1)))))
   (global_label "IMA_TM"
     (shape passive)
@@ -1397,7 +1397,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "c5ed9b00-35d6-4d24-a39b-26bf79564048")
+    (uuid "52fe5f22-0d79-4780-a025-6f32ff7a9c98")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 223.52 39.37 0)
       (effects
@@ -1412,7 +1412,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "07c7a8d6-2740-43f2-a12d-d99f6bbcdacf")
+    (uuid "07ac9466-d624-4fbf-99fa-6e916e872a5b")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 223.52 46.99 0)
       (effects
@@ -1456,9 +1456,9 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "216d62f0-ef28-4414-b91b-b44d9df73d35"))
+      (uuid "2ce46488-d826-487f-a433-3a87cffbfaab"))
     (pin "2"
-      (uuid "e9dba348-4fba-4627-9fb0-e5c517caa0a1"))
+      (uuid "76d87f71-cf13-45af-96c8-e2e0abc9b750"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -1472,7 +1472,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "f0a10dc1-3c56-4baf-b4f6-1b2ca4c0c2d3")
+    (uuid "9c43d367-e003-4337-8e59-14b5f9e71bf3")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 246.38 39.37 0)
       (effects
@@ -1487,7 +1487,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "dac8a864-22d6-4188-882d-894386b564df")
+    (uuid "305615ce-3d5f-4075-9ced-ed4b6194d104")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 246.38 46.99 0)
       (effects
@@ -1531,21 +1531,21 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "17151149-566c-4a3b-a858-bbd132321979"))
+      (uuid "d2198366-2af8-4276-b7fc-3c232f11e0a9"))
     (pin "2"
-      (uuid "c6d808f1-ba88-428b-85c1-959c9776b30c"))
+      (uuid "3c3026ea-d7c3-4bc0-8757-7eafc1e291d8"))
     (pin "3"
-      (uuid "750ba596-9a60-4e74-add2-411c757d99cb"))
+      (uuid "53ae4efa-75f8-45ce-a731-c062bd267d05"))
     (pin "4"
-      (uuid "95a68aea-e4c1-4e32-a3e7-7fe5f37a3ed2"))
+      (uuid "bfd89d30-7a87-4ac3-8c47-bea25c59690c"))
     (pin "5"
-      (uuid "473a46a5-9d12-42b9-8657-ecfc0923f9f4"))
+      (uuid "c7a76ac6-9c0f-4f76-ab57-342377e51d36"))
     (pin "6"
-      (uuid "607de45e-8e03-46cc-9c8b-2b9832998240"))
+      (uuid "ef5eb94e-22a5-4714-b9ab-3f1fb94e7007"))
     (pin "7"
-      (uuid "b3ac7ca1-d0ec-4b72-a6ce-c27ee85bc4fe"))
+      (uuid "26df6c24-4fc1-4ef3-a87b-e870c2a8f920"))
     (pin "8"
-      (uuid "2bb5e699-3dc2-4b8f-8683-f0889f374802"))
+      (uuid "df306c4f-0f61-475b-96b6-c51aad88ce8e"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -1559,7 +1559,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "caa599dc-aaa5-4d11-b6d6-68e6df9f8e08")
+    (uuid "ece1ba35-e7c8-4e61-9ff8-ba3c3837c46e")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 274.32 43.18 0)
       (effects
@@ -1574,7 +1574,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "6b42e86d-9fa1-4986-9c1b-b27da315fe9f")
+    (uuid "b26f1f8b-7bc6-4fa0-b725-ebcf82ee615c")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 287.02 58.42 0)
       (effects
@@ -1589,7 +1589,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "47a5bdec-d9c4-46d2-8cd0-195956c62251")
+    (uuid "9aaf3f80-1576-4fe5-acbe-ddcef397b5d2")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 287.02 38.1 0)
       (effects
@@ -1604,7 +1604,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "6c8c7675-8a8d-459e-b98c-684f3de19680")
+    (uuid "3817e640-8b8f-4040-803b-81fa43210e51")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 274.32 45.72 0)
       (effects
@@ -1619,7 +1619,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "03771fc8-bc92-4c28-8308-01f5b50abcb5")
+    (uuid "d78ca4ea-dc71-418c-a3d1-d76b85e25aa6")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 274.32 50.8 0)
       (effects
@@ -1634,7 +1634,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "b71dc41c-0ff3-4aab-aea8-f8b40afb1e25")
+    (uuid "a9c3bcb6-6b68-40f5-9397-cf7ee7646c5d")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 299.72 50.8 0)
       (effects
@@ -1649,7 +1649,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "3a6a4382-9c8d-4576-bc88-eda110541b08")
+    (uuid "447d6aa7-e59d-4488-9683-e9f14dba6867")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 299.72 45.72 0)
       (effects
@@ -1664,7 +1664,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "eb2fbb7e-b38a-4b0f-8bee-5557268ff9ec")
+    (uuid "cba24b9e-4fa8-4082-96a4-d2b620b7f6bd")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 274.32 53.34 0)
       (effects
@@ -1708,9 +1708,9 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "2ce55d0a-d6b5-4e58-9d3d-639a56915d1d"))
+      (uuid "2feda372-4fd9-4405-8bb7-efb5cfcccdfb"))
     (pin "2"
-      (uuid "60a3d0fa-84cf-4048-9cbf-d016bc94eddf"))
+      (uuid "fe99b69e-8ce9-488c-a215-1bf6e3c48533"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -1724,7 +1724,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "1b783024-eea1-4e87-9afc-e73b9c2bcfc8")
+    (uuid "160aff74-4707-40f6-923f-8c8b8b8c528e")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 327.66 36.83 0)
       (effects
@@ -1739,7 +1739,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "d3ed39ce-678c-41e7-81a3-b976be11261d")
+    (uuid "31f3db1a-e42a-42e3-a18d-39e75dea35fb")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 327.66 44.45 0)
       (effects
@@ -1783,9 +1783,9 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "3514e2a4-ac29-4be2-ab03-e6ad6c0a6fe6"))
+      (uuid "6f294874-3c54-489f-8cb9-379d84d89cb5"))
     (pin "2"
-      (uuid "bb28f03c-d1da-4aef-a063-45d98afdf5b3"))
+      (uuid "74c256d3-7123-4d3a-9241-095a115cc8f5"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -1799,7 +1799,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "7fc1c119-72bd-48c3-804b-c744a2c3e76b")
+    (uuid "aaf0ab16-5b0b-4915-a6fe-6f9b43702395")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 350.52 39.37 0)
       (effects
@@ -1814,7 +1814,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "f4c8e249-cd7e-4eb7-bb7d-5a4518087f5f")
+    (uuid "18ec8948-6ac7-4c73-aead-6707daef53ca")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 350.52 46.99 0)
       (effects
@@ -1858,11 +1858,11 @@
           (size 1.27 1.27))
         hide))
     (pin "3"
-      (uuid "7451d2fc-6f36-48d3-8b1f-4387d2f036fc"))
+      (uuid "936d251f-8b97-40cd-b848-d4e91674a46e"))
     (pin "1"
-      (uuid "c7ab26e7-2fcc-43d1-963d-466249a360b2"))
+      (uuid "7ff2209b-e287-49b4-a0c9-70aa2f657be9"))
     (pin "2"
-      (uuid "f2a16e14-df56-48dc-8ca1-3eae9da86f07"))
+      (uuid "3eaad895-0ceb-4c7e-a1e8-13fbf5f5bb1d"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -1876,7 +1876,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "88916a53-0af5-46a5-ac67-b4e6fecc66db")
+    (uuid "da6b6f77-d85a-4ec4-a515-7ec3c18d72ae")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 378.46 50.8 0)
       (effects
@@ -1891,7 +1891,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "e187e839-ab7a-4a60-85de-f364ff811392")
+    (uuid "099e3fbd-a912-4b5f-a90e-eca7b5b61527")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 375.92 40.64 0)
       (effects
@@ -1906,7 +1906,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "3130bbed-9032-47a6-9cd7-174acf6a6e3b")
+    (uuid "9612f13b-fa48-4dcf-bf3f-05811103df08")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 381.0 40.64 0)
       (effects
@@ -1920,8 +1920,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "213ba453-2710-49cb-8cb9-7f44ef4f9f5b")
-    (property "Reference" "R69"
+    (uuid "5b40fe5b-f900-4f61-aee2-d33de8868ba1")
+    (property "Reference" "R68"
       (at 403.86 35.56 0)
       (effects
         (font
@@ -1950,13 +1950,13 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "3fcfa884-5167-4c90-8113-79f8606aca68"))
+      (uuid "9eb8be9d-fb0c-459b-bf7a-24e9bc3b0692"))
     (pin "2"
-      (uuid "b072f01f-41fa-4050-86d3-40ed1f7112ce"))
+      (uuid "f1112dc6-1408-4c70-9b96-8cdf47ddb4dd"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
-          (reference "R69")
+          (reference "R68")
           (unit 1)))))
   (global_label "FCAN_S"
     (shape passive)
@@ -1966,7 +1966,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "ff66f3a8-431a-4072-894e-c1b52685da35")
+    (uuid "9953d87e-900c-4ff0-8af8-efb930dbbda6")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 403.86 39.37 0)
       (effects
@@ -1981,7 +1981,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "9abcf3c3-7dd4-4f10-b045-2c129311e500")
+    (uuid "3d9a895f-ec8e-456d-9d76-02784aa0e040")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 403.86 46.99 0)
       (effects
@@ -2025,9 +2025,9 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "4a8f7a73-c63c-4d83-97a3-42ce9b4b974a"))
+      (uuid "305f03de-a21f-44f2-a104-44bc92a45d0c"))
     (pin "2"
-      (uuid "4e9ec81c-2bcf-4fb6-b1d3-6c76a8c248f5"))
+      (uuid "01e54a8a-30dc-4117-8bc9-02c5316ceaca"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -2041,7 +2041,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "e9b1a39e-7e09-41ed-a3dc-59696facfcff")
+    (uuid "0c8fe351-38f6-4a9d-913c-83116596aa07")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 430.53 35.56 0)
       (effects
@@ -2056,7 +2056,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "11db9a57-3df4-4fc4-8409-ba47f8fea5e7")
+    (uuid "816d938e-55dd-4d1d-9b7b-217457a5a129")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 438.15 35.56 0)
       (effects
@@ -2100,9 +2100,9 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "e3a9594e-3cda-4b03-a54c-6b4409e48e74"))
+      (uuid "c01c1ab2-6aac-45cf-990e-f90f826d87e4"))
     (pin "2"
-      (uuid "a098e2b0-1dd5-422b-8f75-3372c63a5287"))
+      (uuid "a84eedd5-2e5a-4374-bf59-9cf42efb2806"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -2116,7 +2116,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "be57bccf-0c99-4331-8aa7-e7990c8de379")
+    (uuid "dc46c842-178f-4d42-932b-daba990db045")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 463.55 35.56 0)
       (effects
@@ -2131,7 +2131,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "c8ae1666-41ff-4481-b15a-d954b44a9111")
+    (uuid "16e08c3e-cf18-46aa-a42d-8d8e7000f280")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 471.17 35.56 0)
       (effects
@@ -2145,8 +2145,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "d42ba980-52b6-4b53-bfe0-ba24a37787fc")
-    (property "Reference" "R70"
+    (uuid "213ba453-2710-49cb-8cb9-7f44ef4f9f5b")
+    (property "Reference" "R69"
       (at 500.38 38.1 0)
       (effects
         (font
@@ -2175,13 +2175,13 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "d30ef637-be6e-46d9-b66a-c0bd3342f21d"))
+      (uuid "2649ee59-7fe0-46a4-934c-3c926c412eb5"))
     (pin "2"
-      (uuid "50d77888-13e4-45d0-9f29-f4ec726f2da9"))
+      (uuid "b349ba5c-0674-4697-9504-cac1b4ee8274"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
-          (reference "R70")
+          (reference "R69")
           (unit 1)))))
   (global_label "FCAN_TA"
     (shape passive)
@@ -2191,7 +2191,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "8e0ee9d3-9946-4881-99b8-b3094780b709")
+    (uuid "606c2361-dee7-4ae3-a48d-e672356ccad8")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 500.38 41.91 0)
       (effects
@@ -2206,7 +2206,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "0cd6714a-5b2d-43b8-af8c-89098bab6588")
+    (uuid "389bfd6b-7672-4069-adba-a5094a8d0314")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 500.38 49.53 0)
       (effects
@@ -2220,8 +2220,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "240b7a0c-bb20-4266-b4a7-d161326560fa")
-    (property "Reference" "R71"
+    (uuid "d42ba980-52b6-4b53-bfe0-ba24a37787fc")
+    (property "Reference" "R70"
       (at 520.7 38.1 0)
       (effects
         (font
@@ -2250,13 +2250,13 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "73b189c2-85d0-4d7c-a6ed-b2b8a34f53b3"))
+      (uuid "3a45a99a-ed5e-478d-8280-2844f89558be"))
     (pin "2"
-      (uuid "e6ae9324-18f6-4437-a376-7f97ead4315d"))
+      (uuid "c7143d06-00bb-4819-ac81-10abf64b3452"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
-          (reference "R71")
+          (reference "R70")
           (unit 1)))))
   (global_label "FCAN_TM"
     (shape passive)
@@ -2266,7 +2266,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "e45b5942-e97e-4db0-a03f-27cf7dc634b1")
+    (uuid "ffe73d98-a614-46a2-9a42-5b3247d5af26")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 520.7 41.91 0)
       (effects
@@ -2281,7 +2281,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "61be793e-b56e-4ba4-9844-7634f219dd5f")
+    (uuid "b1f9f7ff-deec-42c7-9f0e-b5089ddf8fb1")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 520.7 49.53 0)
       (effects
@@ -2325,9 +2325,9 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "ba0f9eef-cc55-432f-8b13-191bc754c742"))
+      (uuid "c290fcf4-85a8-4ff1-9b28-8a5aba0f8ff3"))
     (pin "2"
-      (uuid "8053a0d7-2750-4f41-aede-edd1ca74fba8"))
+      (uuid "14d10198-7daa-455a-a119-19e9fc3d9f36"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -2341,7 +2341,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "5e1a10d5-bf1e-4c81-810a-c39f96c2e19d")
+    (uuid "bab6d08b-b797-4de9-ba66-567f2ac5b924")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 33.02 87.63 0)
       (effects
@@ -2356,7 +2356,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "32faf390-128d-4677-826f-80a66e5a71fe")
+    (uuid "316706c9-b9d8-4b7f-b1fa-940b849b8707")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 33.02 95.25 0)
       (effects
@@ -2400,21 +2400,21 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "a9ee40e3-fd99-4630-acc7-1e651ad0d783"))
+      (uuid "61632247-1c68-49ee-b05c-2e1ba916ad87"))
     (pin "2"
-      (uuid "9ef32eea-47f7-443c-a3ea-a452d94b412f"))
+      (uuid "96474cc4-82c1-448f-8a3d-a96e55e7f790"))
     (pin "3"
-      (uuid "bba9006a-fc3e-4f3f-8d99-80d8dad48a44"))
+      (uuid "b4e8d2f2-80b0-4ef8-bd79-22b6a19a4dc8"))
     (pin "4"
-      (uuid "e8873761-e619-4899-a9cf-b608bb6915d6"))
+      (uuid "81b82955-da31-47c3-b55c-85ae30b7d88f"))
     (pin "5"
-      (uuid "8ba28675-3b60-460b-bef2-7602b4a64220"))
+      (uuid "813277ed-154d-4ccf-a866-2505f3a4e004"))
     (pin "6"
-      (uuid "14efa891-9277-4dfb-a6d8-3925ed046790"))
+      (uuid "ba0ae63c-58ba-4077-9e0f-17cb6e0b6066"))
     (pin "7"
-      (uuid "228e1f21-6ce7-419f-b4dd-4c8768fedd85"))
+      (uuid "09ce153f-e21f-4279-adb4-3b86074f7213"))
     (pin "8"
-      (uuid "ede3144a-e0c7-4cca-a8ef-824e5da2c6c0"))
+      (uuid "106feb3b-b531-449b-aaf6-83d7f916f45b"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -2428,7 +2428,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "afc5d6c7-faa8-4ddc-82c2-3c3c8f6dd4c4")
+    (uuid "b80d0d7d-9e4d-480c-ad45-7f8f3754bb14")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 60.96 88.9 0)
       (effects
@@ -2443,7 +2443,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "17b386aa-ff40-40fd-bc0c-e1cf12c377f0")
+    (uuid "660a9d4b-7e44-433e-96f9-a2ddab20dcb1")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 73.66 104.14 0)
       (effects
@@ -2458,7 +2458,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "cd4b9d01-37bd-400a-bc6b-4e1f1c6f1c59")
+    (uuid "1c30bf42-ac11-4c00-a75d-dbdb087f77ec")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 73.66 83.82 0)
       (effects
@@ -2473,7 +2473,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "4afb7e1d-8b8b-4433-87b6-4b4080bf8bfd")
+    (uuid "cf01f6e0-1c79-495c-8457-6889f778e34b")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 60.96 91.44 0)
       (effects
@@ -2488,7 +2488,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "d167d9bb-d507-4587-b204-b4a9ab7f78b2")
+    (uuid "e71bcab5-e30d-4dc0-88e8-b5f67e8d1e27")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 60.96 96.52 0)
       (effects
@@ -2503,7 +2503,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "47871ca2-b068-47b7-84e5-1061da57c2fc")
+    (uuid "89134b94-74e9-4782-aa2b-595dc3a95f0f")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 86.36 96.52 0)
       (effects
@@ -2518,7 +2518,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "7b1b9660-e231-437b-ac3b-68ba7923f4be")
+    (uuid "fa70df70-0755-41a7-a692-b8d589624a89")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 86.36 91.44 0)
       (effects
@@ -2533,7 +2533,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "27b1b6fe-f85f-466d-a139-a3c9f163ffbe")
+    (uuid "b984b3b0-ffa2-459c-841d-e675e9941ab8")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 60.96 99.06 0)
       (effects
@@ -2577,9 +2577,9 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "d2198d5f-77e5-4df6-954c-7f1d6dc3ea7b"))
+      (uuid "d6f2b753-06a9-494a-ba09-f930e2d03733"))
     (pin "2"
-      (uuid "c1d56bd6-aa4f-4d19-9e05-3eb3a845144f"))
+      (uuid "eb143bdd-d193-4e19-be03-da8b115d9d18"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -2593,7 +2593,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "5f790134-56a8-460d-abb8-e926ac7f1220")
+    (uuid "b37e4274-32ab-4c6b-b3d0-b50aed561263")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 114.3 85.09 0)
       (effects
@@ -2608,7 +2608,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "e2d00657-a5f3-4742-add4-620c66f9e127")
+    (uuid "3b2bbbdb-a89c-4643-bed7-62d0bcec9d18")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 114.3 92.71 0)
       (effects
@@ -2652,9 +2652,9 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "518f8973-0dfe-4d66-8cda-30cb8d77a0bc"))
+      (uuid "54509d0e-a6b2-4d7e-a051-054f7028fa26"))
     (pin "2"
-      (uuid "6ae0f01a-04dd-4d65-ac0d-70bec117f174"))
+      (uuid "416ffd8f-c567-4564-96ab-1b439adc8d03"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -2668,7 +2668,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "d1f86010-bc56-4d59-a157-0aed770aa0c2")
+    (uuid "e27a99d9-7306-4877-8bd3-da03886a2510")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 137.16 85.09 0)
       (effects
@@ -2683,7 +2683,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "58e0eb73-16e4-4408-b5e9-a3f92db8326b")
+    (uuid "93995190-14ff-4092-a061-672527bf0b42")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 137.16 92.71 0)
       (effects
@@ -2727,11 +2727,11 @@
           (size 1.27 1.27))
         hide))
     (pin "3"
-      (uuid "bb1af17e-54cb-4d00-b49f-c1b503c97cc3"))
+      (uuid "1abad6e8-ca8b-4be9-bbc3-1e6c4b15d10c"))
     (pin "1"
-      (uuid "e80611d2-28a3-49bd-8d79-ba8fb43b400a"))
+      (uuid "85069930-2b54-44f7-a0a5-e3eacb094494"))
     (pin "2"
-      (uuid "f2b01b2f-eaee-4acf-93f4-462e43719672"))
+      (uuid "00349b03-50bf-4f19-a061-0540a260a7c4"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -2745,7 +2745,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "1261be1e-0f9d-4ecb-839c-188eebf22fcf")
+    (uuid "3766d3db-fe2a-4650-9e8f-8d5df15c8079")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 165.1 96.52 0)
       (effects
@@ -2760,7 +2760,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "036eb0cc-2c53-4694-99e5-28a423e98e20")
+    (uuid "618bf3f1-46a9-48a5-b846-b3749820e32a")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 162.56 86.36 0)
       (effects
@@ -2775,7 +2775,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "a82a66a6-9fbb-4dd7-b96c-69032e616870")
+    (uuid "fa0e0d0d-af35-4da0-8372-c0ea3f62c8e0")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 167.64 86.36 0)
       (effects
@@ -2819,9 +2819,9 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "2b6adcb3-2053-4be8-963e-901938535761"))
+      (uuid "bbf1abce-c9da-4b06-929c-527ccc6f8442"))
     (pin "2"
-      (uuid "81a57f3c-69c3-4545-8e4b-51ff3f84aef8"))
+      (uuid "61f8b7b7-5d9a-40ff-bcde-bef27210ace3"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -2835,7 +2835,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "c21e85e5-0243-49da-bb1f-14d758f411ce")
+    (uuid "c5a66790-59bc-49f4-acc4-148e0d0cfe13")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 194.31 83.82 0)
       (effects
@@ -2850,7 +2850,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "723e5a3c-c2fe-4fd1-9dc2-2f89d4af8f73")
+    (uuid "2c8505c5-0892-4ddd-b3ff-a800c65952b6")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 201.93 83.82 0)
       (effects
@@ -2864,8 +2864,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "43022cf6-505b-48a9-8c6c-694d8020d0e5")
-    (property "Reference" "R72"
+    (uuid "240b7a0c-bb20-4266-b4a7-d161326560fa")
+    (property "Reference" "R71"
       (at 228.6 83.82 0)
       (effects
         (font
@@ -2894,13 +2894,13 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "2ae24723-3364-493b-83ca-70630401e385"))
+      (uuid "355b50b8-4745-4705-ab9a-f516cecc30b0"))
     (pin "2"
-      (uuid "b5e3a2b9-0254-479e-ae82-f3fbe3db86a4"))
+      (uuid "c114242d-a6a8-4b6a-82af-b4db622cd6bb"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
-          (reference "R72")
+          (reference "R71")
           (unit 1)))))
   (global_label "PCAN_TA"
     (shape passive)
@@ -2910,7 +2910,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "c16fd0f5-85ae-4878-add3-51983cf2bc07")
+    (uuid "87b785c8-49b7-4c23-874b-bbf34c1b9cc9")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 228.6 87.63 0)
       (effects
@@ -2925,7 +2925,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "28cbdb4c-e458-466c-b7d6-e914be5d3ae9")
+    (uuid "486bfcea-1752-4446-8f11-5bd78ba1a7a1")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 228.6 95.25 0)
       (effects
@@ -2939,8 +2939,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "d03c2f4b-d9b1-4ec5-8fef-3c81ad79c5a2")
-    (property "Reference" "R73"
+    (uuid "43022cf6-505b-48a9-8c6c-694d8020d0e5")
+    (property "Reference" "R72"
       (at 251.46 83.82 0)
       (effects
         (font
@@ -2969,13 +2969,13 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "0b64e617-3a82-4d39-b5a9-947e9f697383"))
+      (uuid "7c4985c2-fc0d-49e4-9088-a8698fa5e82e"))
     (pin "2"
-      (uuid "57e14721-08f0-4bf5-b4e8-54bd590baebe"))
+      (uuid "c210dfdc-8d06-42b3-a37a-7ab26e927b95"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
-          (reference "R73")
+          (reference "R72")
           (unit 1)))))
   (global_label "PCAN_TM"
     (shape passive)
@@ -2985,7 +2985,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "a549717e-2ae8-4335-8100-316cb85990a1")
+    (uuid "dcd5e13d-a215-41b4-a685-81789c047eac")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 251.46 87.63 0)
       (effects
@@ -3000,7 +3000,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "b3feed8f-85ba-409d-a025-ed3015a88ca4")
+    (uuid "9c2b5826-15c1-442e-9702-1f943a5db3ca")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 251.46 95.25 0)
       (effects
@@ -3044,9 +3044,9 @@
           (size 1.27 1.27))
         hide))
     (pin "1"
-      (uuid "14394b6b-0c8c-465d-a54d-9c33791454e0"))
+      (uuid "1c4f9431-9c01-4dbd-96bd-7460b09877a4"))
     (pin "2"
-      (uuid "afb1a10b-be5c-4121-b9d8-b7f3b11f6bd4"))
+      (uuid "465a6517-e076-485a-aa86-5588d94e797e"))
     (instances
       (project "vcu"
         (path "/a4c4b1e1-4fac-402e-9347-e8bf92bc96d1/9e57b0d6-b3b1-4d2e-aef8-772372163ea9"
@@ -3060,7 +3060,7 @@
       (font
         (size 1.27 1.27))
       (justify left))
-    (uuid "e1b5011c-aa5b-4db3-b304-a359f495bdce")
+    (uuid "3940d632-77ca-42c5-a0d5-a5325cfa671f")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 274.32 87.63 0)
       (effects
@@ -3075,7 +3075,7 @@
       (font
         (size 1.27 1.27))
       (justify right))
-    (uuid "17e8ec62-f8d8-4693-a97d-63562c58186b")
+    (uuid "1d887fc6-5d5f-429a-ae90-8214232d5ab5")
     (property "Intersheetrefs" "${INTERSHEET_REFS}"
       (at 274.32 95.25 0)
       (effects
