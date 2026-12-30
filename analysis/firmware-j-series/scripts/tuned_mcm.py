@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Checks and tables for docs/tuned-mcm-design.md. Reads the committed stock files; writes nothing.
+"""Checks and tables for docs/tuned-mcm-design.md. Reads the committed stock files.
 
-    python3 tuned_mcm.py            # check stock values, IDs and frames, then print the proposed tables
+    python3 tuned_mcm.py                     # check stock values, IDs and frames, then print the proposed tables
+    python3 tuned_mcm.py --write             # also write the 68S value files for the motor ECU and the PCM
+    python3 tuned_mcm.py --write --ratio 1.37    # with the MPI sense ratio measured on the bench
 
 The proposed power maps are model estimates (motor_model.py), not measurements. Needs numpy.
 """
+import argparse
+import json
 import re
 import struct
 import sys
@@ -128,7 +132,76 @@ def shaft_from_battery(p_batt, rpm):
     return int(np.interp(p_batt, total, shaft))
 
 
+def read(name, addr, fmt):
+    path, order, _ = STOCK[name]
+    r = m.honda_rwd.load(FW / path)
+    return list(struct.unpack_from(order + fmt, r.image, addr - r.start))
+
+
+def dmcm_68s(scale):
+    """Motor ECU J040 values for the 68S pack. No new code: every change is a number Honda already reads."""
+    volts = [180, 200, 220, 240, 260, 280]
+    rpms = [int(x) for x in m.MAP_RPM]
+    power = [w for v in volts for w in (lambda row: row + row[-1:] * 2)(assist_map(v, rpms, 24000))]
+    angle_rpm = read("DMCM", 0x18CAC, "16h")
+    limit = [min(4779, round(angle_needed(24000, max(a, 1000)) * 1.15 / 10) * 10) for a in angle_rpm] * 6
+    lo, hi = 185, 205
+    new = [("assist power map, volts x 20", 0x1890C, "6h", [v * 20 for v in volts]),
+           ("assist power map, W, 6 volts x 16 rpm", 0x18924, "96h", power),
+           ("upper voltage angle limit, volts x 20", 0x18B10, "6h", [v * 20 for v in volts]),
+           ("upper voltage angle limit, 4096 = 90 deg", 0x18B2A, "96h", limit),
+           ("undervoltage fade start, end, slope", 0x1A03C, "3i", [hi * 256, lo * 256, 2**20 // (hi - lo)]),
+           ("inverter voltage gain", 0x1A330, "i", [round(4259840 * scale)]),
+           ("inverter voltage lowest valid, offset", 0x1A338, "2i", [round(2560 * scale)] * 2)]
+    return [{"name": n, "addr": f"0x{a:X}", "type": "s16" if f[-1] == "h" else "s32", "old": read("DMCM", a, f), "new": v}
+            for n, a, f, v in new]
+
+
+def pcm_68s():
+    """Engine ECU 3150 values for the 68S pack, in the form tools/pcm-flash/patch_rwd.py reads."""
+    new = [("battery discharge clamp, W", 0x18338, "h", [28000]),
+           ("efficiency map battery power axis, last two points, W", 0x17E48 + 76, "2h", [20000, 28000]),
+           ("assist power by rpm, W", 0x1822C, "8h", [5200, 9250, 14100, 24000, 24000, 24000, 24000, 0])]
+    rpm = read("PCM", 0x1701A, "15h")
+    top = read("PCM", 0x17998 + 37 * 30, "15h")          # Honda's 14 kW row at the highest voltage
+    rows, last = [], top
+    for p in (20000, 28000):                             # the model's growth from Honda's own figures, at most 93 %
+        last = [max(b, min(p * 93 // 100, round(t * shaft_from_battery(p, a) / shaft_from_battery(14000, a)))) for t, a, b in zip(top, rpm, last)]
+        rows += last
+    new += [(f"efficiency map {i}, 20 and 28 kW rows, shaft W", a + 38 * 30, "30h", rows)
+            for i, a in enumerate((0x17038, 0x174E8, 0x17998), 1)]
+    return [{"name": n, "addr": f"0x{a:X}", "old": read("PCM", a, f), "new": v} for n, a, f, v in new]
+
+
+def dump(path, head, patches):
+    body = ",\n".join("  " + json.dumps(p) for p in patches)
+    text = json.dumps(head, indent=1)[:-2] + ',\n "patches": [\n' + body + "\n ]\n}\n"
+    json.loads(text)
+    path.write_text(text)
+    print(f"wrote {path.relative_to(m.REPO)}")
+
+
+def write(scale):
+    dump(m.REPO / "firmware/tuned-mcm/dmcm-68s.json",
+         {"description": "Motor ECU values for the 68S Captur pack on an MPI with 33k across its 13k sense resistor. "
+                         "Model figures, never run. A list of values, not a loadable file.",
+          "version": "1K001-RBJ-J040", "sense_ratio": round(scale, 4),
+          "open": ["measure the sense ratio, then run tuned_mcm.py --write --ratio X",
+                   "the second, start-up copy of the voltage scale (0x3FF4238, 40, 44) is not traced, so it is not in this list",
+                   "log the voltage angle at each power step"]}, dmcm_68s(scale))
+    dump(m.REPO / "tools/pcm-flash/patches/captur-68s.json",
+         {"description": "68S Captur pack on the MPI only. Needs the tuned MCM, which must report the higher limits in "
+                         "0x141, 0x169 and 0x179. Raises battery discharge to 28 kW and assist to 24 kW. Regen, the 100 Nm "
+                         "cap and the EV tables stay stock. The 20 and 28 kW efficiency rows are model figures: replace "
+                         "them with logged data.",
+          "base_ids": ["37805-RBJ-3150", "37805-RBJ-3160"]}, pcm_68s())
+
+
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--write", action="store_true")
+    ap.add_argument("--ratio", type=float, default=SCALE)
+    opt = ap.parse_args()
     check()
     becm_space()
     print("Example frames")
@@ -164,6 +237,10 @@ def main():
     print("  battery " + "".join(f"{a:7}" for a in axis))
     for p in (14000, 20000, 28000):
         print(f"  {p:7} " + "".join(f"{shaft_from_battery(p, a):7}" for a in axis))
+
+    if opt.write:
+        print()
+        write(opt.ratio)
 
 
 if __name__ == "__main__":

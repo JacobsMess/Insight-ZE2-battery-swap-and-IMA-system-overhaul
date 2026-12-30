@@ -12,7 +12,7 @@ Option 1: keep Honda's MCM, inverter (MPI), motor and wiring. Change the limits 
 | **[I]** | Inferred or calculated |
 | **[?]** | Unknown, must be measured or traced |
 
-"Stock" values are [V]. "Proposed" values are [I] starting points. Addresses are for BECM `1K101-RBJ-J060`, DMCM `1K001-RBJ-J040` and PCM `37805-RBJ-3150`. **Read the versions in the car first**: other versions use other addresses. `analysis/firmware-j-series/scripts/tuned_mcm.py` checks the stock values and prints the calculated tables.
+"Stock" values are [V]. "Proposed" values are [I] starting points. The code and value files are in [`firmware/tuned-mcm`](../firmware/tuned-mcm). Addresses are for BECM `1K101-RBJ-J060`, DMCM `1K001-RBJ-J040` and PCM `37805-RBJ-3150`. **Read the versions in the car first**: other versions use other addresses. `analysis/firmware-j-series/scripts/tuned_mcm.py` checks the stock values and prints the calculated tables.
 
 ## 1. Summary
 
@@ -153,7 +153,7 @@ The pack over-voltage limit is a backstop. The cell limits in section 5 act firs
 | Program, reusable | 16,908 bytes, `0x2BBBC` to `0x2FDC7` | The old SOC code. Only three calls enter it, at `0x300DC`, `0x3020C` and `0x30210`, and no pointers [V] |
 | Stack | 2,048 bytes, `0x809800` to `0x809FFF` | Deepest normal path about 420 bytes, deepest interrupt about 240 [I]. Leave it alone |
 
-- **What the patch needs:** about 200 bytes of RAM and 3 to 6 KB of program [I, estimate until it is written]. The blank space alone may be too small, so plan to reuse the SOC code.
+- **What the patch needs:** the new logic uses 104 bytes of RAM. About 3 to 6 KB of program [I, until it is compiled for this chip]. The blank space alone may be too small, so plan to reuse the SOC code.
 - The patch must clear its own RAM at start-up, because Honda's start-up skips that block. Honda's RAM test does not cover it either, so check the patch's values for corruption.
 - Other code still reads the SOC results, so the patch must keep writing them.
 - Two 4 KB areas (`0x805947` and `0x806957`) look empty but are diagnostic message buffers. Do not use them.
@@ -171,7 +171,8 @@ The pack over-voltage limit is a backstop. The cell limits in section 5 act firs
 | RAM `0x3FF4238`, `40`, `44` | Second copy of that scale, used at start-up | [?] | Must be scaled too; source not traced |
 | `0x1A03C`, `40`, `44` | Under-voltage torque fade | 73.8 to 50 V | 205 to 185 V (52480, 47360, 52428) |
 | `0x1890C`, `0x18924` | Assist power map and its voltage axis | Up to 134.4 V | Table below |
-| `0x18B2A`, `0x18BEA` | Voltage angle limits | Up to 134.4 V | Must be remade, see below |
+| `0x18B2A`, axis `0x18B10` | Upper voltage angle limit | Up to 134.4 V | Must be remade, see below |
+| `0x18BEA`, axis `0x18B1C` | Lower voltage angle limit | Up to 134.4 V | Keep while regen stays stock |
 | `0x1A076`, `78` | Absolute angle clamp | 4779 / −4551 | Keep |
 | `0x18D14`, `16` | Torque clamp | ±100 Nm | Keep |
 | `0x1A1E8` | High voltage present | 55 V | Trace before changing |
@@ -226,7 +227,7 @@ Units: 4096 = 90°. Proposed is 15 % above the need, capped at Honda's absolute 
 | Address | What it does | Stock | 34S | 68S |
 |---|---|---:|---:|---:|
 | `0x18338` | Discharge power clamp | 13 kW | 14 kW, optional | 28 kW |
-| `0x1822C` | Assist torque by rpm | 100 Nm at 1500 to 3000, 70 Nm at 6000 | Only with the 12 kW map | Raise to match the DMCM map |
+| `0x1822C` | Assist power by rpm | 10 kW at 1500 to 3000, 7 kW at 6000 | Only with the 12 kW map | 24 kW from 3000 |
 | `0x17E48` | Battery power axis; last three points all 14 kW | 14 / 14 / 14 kW | Keep | 14 / 20 / 28 kW |
 | `0x17038`, `0x174E8`, `0x17998` | Efficiency maps on that axis | Last two rows spare | Keep | Fill the two spare rows |
 | `0x1824C` | Torque clamp, 0.02 Nm units | ±100 Nm | Keep | Keep |
@@ -283,8 +284,8 @@ No mode may exceed the BMS limit. Most of the economy gain comes from the bigger
 | Event | Action |
 |---|---|
 | `0x3A0` or `0x3A1` missing or bad for 100 ms | Ramp both limits down, reaching zero by 500 ms |
-| Missing for 1 s | Zero torque, then the opening sequence |
-| `0x3A2` missing for 1 s | Same as above |
+| Missing for 1 s, or `0x3A3` for 2.5 s | Zero torque, then the opening sequence |
+| `0x3A2` missing for 0.5 s | Ramp both limits down, reaching zero and opening at 1 s |
 | Data returns before opening | 1 s of good frames at zero torque, then ramp up |
 | Three dropouts in one key cycle | Stay at zero until key-off |
 | Pack voltage and inverter voltage disagree for 2 s | Zero torque, then open |

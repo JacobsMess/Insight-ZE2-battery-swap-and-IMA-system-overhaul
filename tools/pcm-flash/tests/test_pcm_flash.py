@@ -134,6 +134,7 @@ def test_real_patch_sets(tmp_path, ver, patch):
 
 J_SERIES = ["J510", "J520", "J530", "J540", "J550", "J570", "J580", "J610", "J620", "J630", "J640",
             "J650", "J670", "J680", "3050", "3060"]
+REFUSED = {("captur-68s", v) for v in ("J570", "J580", "J670", "J680")}   # these versions have other efficiency maps
 
 
 @pytest.mark.skipif(not RWD_DIR, reason="set RWD_DIR to the folder with the stock 37805 RWDs")
@@ -144,7 +145,13 @@ def test_real_relocated_patch_sets(tmp_path, ver, patch):
     if src is None:
         pytest.skip(f"{ver} not in RWD_DIR")
     out = tmp_path / "o.RWD"
-    patch_rwd.main(["--ref", str(Path(RWD_DIR) / "37805-RBJ-3150-M1.RWD"), str(patch), str(src), str(out)])
+    args = ["--ref", str(Path(RWD_DIR) / "37805-RBJ-3150-M1.RWD"), str(patch), str(src), str(out)]
+    if (patch.stem, ver) in REFUSED:
+        with pytest.raises(ValueError, match="relocation refused"):
+            patch_rwd.main(args)
+        assert not out.exists()
+        return
+    patch_rwd.main(args)
     spec = json.loads(patch.read_text())
     moved, _ = patch_rwd.relocate(honda_rwd.load(Path(RWD_DIR) / "37805-RBJ-3150-M1.RWD"), honda_rwd.load(src), spec)
     r = honda_rwd.load(out)
