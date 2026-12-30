@@ -278,7 +278,7 @@ def drivers(d):
 
 def can(d):
     s = 'can'
-    for bus, label, term in (('IMA', 'IMA-CAN', True), ('FCAN', 'F-CAN', False), ('PCAN', 'private CAN', True)):
+    for bus, label in (('IMA', 'IMA-CAN'), ('FCAN', 'F-CAN'), ('PCAN', 'private CAN')):
         silent = 'FCAN_S' if bus == 'FCAN' else 'GND'
         d.add('U', 'Interface_CAN_LIN:TJA1051T-3', None, 'TJA1051T/3',
               {'TXD': bus + '_TXD', 'RXD': bus + '_RXD', 'VCC': '+5V', 'VIO': '+3V3', 'GND': 'GND',
@@ -289,7 +289,7 @@ def can(d):
         if bus == 'FCAN':                             # listen-only until this jumper is closed
             d.R('FCAN_S', '+3V3', '10k', s)
             d.add('JP', 'Jumper:SolderJumper_2_Open', JP_OPEN, 'F-CAN transmit', {1: 'FCAN_S', 2: 'GND'}, s)
-        d.add('JP', f'Jumper:SolderJumper_2_{"Bridged" if term else "Open"}', JP_SHUT if term else JP_OPEN,
+        d.add('JP', 'Jumper:SolderJumper_2_Bridged', JP_SHUT,
               f'{label} 120R', {1: bus + '_H', 2: bus + '_TA'}, s)
         d.R(bus + '_TA', bus + '_TM', '60R4', s)
         d.R(bus + '_TM', bus + '_L', '60R4', s)

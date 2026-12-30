@@ -15,8 +15,8 @@ car is in [section 11 of the design](../../docs/vcu-yaris-project.md#11-vcu-hard
 
 ## Header pins
 
-There are no spare terminals for these plugs, so **every pin used has a wire in the stock plug** [from the 2010-11 ZE2 wiring manual tables, not
-checked on the donor plugs]. `build.py check` enforces it.
+There are no spare terminals for these plugs, so **every pin used has a wire in the stock plug** [from the 2010-11 ZE2 wiring manual tables, and seen in
+photos of the donor plugs except B14, B20 and B21]. `build.py check` enforces it.
 
 | Socket | Use | Wired pins left over |
 |---|---|---|
@@ -71,18 +71,18 @@ Firmware must:
 
 | Jumper | As made | Close or cut when |
 |---|---|---|
-| IMA-CAN 120R, private CAN 120R | closed | cut if the bus already has two terminators |
-| F-CAN 120R | open | close if A30 to A31 on the stock MCM reads about 124 ohm |
+| IMA-CAN 120R, F-CAN 120R, private CAN 120R | closed | cut if the bus already has two terminators. The donor MCM, from a CR-Z, reads 120 ohm on both car buses. Not yet measured on the Insight's own MCM |
 | F-CAN transmit | open (listen only) | close only once a capture proves which F-CAN messages are needed. Dash warnings need it closed |
 
 ## Before ordering
 
-1. **Header pin numbers.** Worked out from solder-side photos of the donor MCM, not measured [I]. With the donor MCM unpowered, check that A4 goes
-   to its ground plane, and that A8/A9 and A30/A31 go to the two CAN circuits.
-2. **F-CAN termination.** Resistance from A30 to A31 on the unplugged MCM.
+1. **Header pin numbers.** Done for socket A: A4 goes to the donor MCM's ground plane, and A8/A9 and A30/A31 go to its two CAN circuits. B and C follow the
+   same order, and the wires and gaps in the donor plugs match it.
+2. **F-CAN termination.** Doesn't hold up the order. The donor MCM reads 120 ohm from A30 to A31, but it's from a CR-Z, so the jumper ships closed and can be
+   cut. Check on the car with the battery disconnected and the MCM unplugged: OBD pin 6 to 14 at about 120 ohm means leave it closed, about 60 means cut it.
 3. **Header fit.** Holes are 1.3 mm. Measure the diagonal of a header pin.
 4. **Coil currents.** The coil supply switch and fuse are sized for 3 A in total, and each sense resistor for about 1.5 A. Measure both coils' resistance.
-5. **Donor plugs B and C.** Check that every pin used in [`VCU_pin_map.csv`](VCU_pin_map.csv) has a wire, and that B14, B15 and C1, C8, C11, C19 are thick enough for 2 A.
+5. **Donor plugs.** Look for wires at B14, B20 and B21. The photos don't show them clearly.
 6. **Honda relays 1 and 2.** Confirm on the car what each one powers.
 7. **Placement preview.** Check rotations in JLC's viewer. LCSC stock changes daily.
 

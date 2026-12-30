@@ -421,7 +421,7 @@ HV readings arrive over CAN from the BMS and the inverter.
 | Block | Design |
 |---|---|
 | Processor | STM32G474RB, 8 MHz crystal, SWD header |
-| CAN | 3 × TJA1051T/3 with ESD protection, each with 120 ohm on a solder jumper: fitted on IMA-CAN and the private bus, open on F-CAN. **F-CAN is held silent by hardware until a second jumper is closed** |
+| CAN | 3 × TJA1051T/3 with ESD protection, each with 120 ohm on a solder jumper: fitted on all three. **F-CAN is held silent by hardware until a second jumper is closed** |
 | Supply | permanent 12 V, PTC fuse, reverse diode, SMBJ24A, TPS54360 to 5 V, 3.3 V LDO. IG1 or IGA wakes it, then the processor holds it on |
 | Contactor drivers | main+ and precharge: low-side switches with clamps and current sensing |
 | Master enable | flip-flop clocked by the watchdog kick (TPS3431, 200 ms). A missed kick or an open interlock clears it (section 3.2) |
@@ -434,9 +434,9 @@ HV readings arrive over CAN from the BMS and the inverter.
 
 The motor temperature sensor goes to the inverter board, which reports it on CAN.
 
-**F-CAN termination is open until measured.** The donor MCM has two 62 ohm resistors on both of its CAN pairs, so the stock MCM probably
-terminates F-CAN [I]. Measure A30 to A31 on the unplugged MCM: about 124 ohm means close the VCU's F-CAN 120 ohm jumper. If so, unplugging the MCM
-for T0 also removes one end's termination from F-CAN. Fit 120 ohm across A30 and A31 for that test.
+**The VCU terminates both car buses, by cuttable jumpers.** The donor MCM reads 120 ohm across A8–A9 and across A30–A31 [V, measured unpowered]. It's from
+a CR-Z, so the Insight's own MCM is assumed to match [I]. Check before T0, battery disconnected and MCM unplugged: OBD pin 6 to 14 at about 120 ohm means the
+MCM was an end of F-CAN, so keep the jumper closed and fit 120 ohm across the pair for T0. About 60 ohm means cut it.
 
 ### 11.2 Pin map
 
