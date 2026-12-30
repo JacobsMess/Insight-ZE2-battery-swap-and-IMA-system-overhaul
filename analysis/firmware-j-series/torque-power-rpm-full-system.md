@@ -112,6 +112,41 @@ runs from −13000 to +14000 W and holds the end value beyond that. The trim add
   independent slope measurement to compare with, and the table switch was not exercised: SOC > 70 % with a byte of −24 or lower
   lasted about 2 s, with EV off. Every logged EV frame with positive torque was between −1.4 and +5.9 %, where 1BE80 applies.
 
+#### 2.4.1 What else the road slope changes (30 Dec 2026)
+
+Read from the 3150 code; not tested on a car or bench. Levels from 0x82FD2, with a 200-count steady time (18274) and a
+150-count hold (18284). Slope is the raw byte / 512.
+
+| Level | Starts | Ends |
+|---|---|---|
+| 5, steep climb | above 77 (15 %) | 59 or below |
+| 6 | above 56 (11 %) | 40 or below |
+| 7 | above 28 (5.5 %) | 16 or below |
+| 9, descent | −24 or below (4.7 %) | above −16 |
+| 10, steep descent | −68 or below (13 %) | above −52 (10 %) |
+
+**Descent: regen without the brake pedal.** In 0x87602, level 10 adds table `0x1BA18` (W against speed, axis 0x1B764, data
+0x1B9D4) to the regen target. The brake switch and brake pressure are not checked [V].
+- It is one fixed step, moved in at 500 W per pass (1B718/1B71A), not a value that follows the slope.
+- The usual limits still apply: battery, motor, 10.7 kW, and the fade to zero from 75 to 80 % SOC. The pedal must be released.
+- **All zeros in 63 of the 67 PCM files in `firmware/stock-rwd`, 3150 and 3160 included.** J510, J520, J610 and J620 hold
+  0, −1000, −3000, −3000, −3000, 0 W at 0, 8, 15, 25, 35, 50 km/h. The J510 code has the same level 10 test.
+- Speeds past 50 km/h use the 50 km/h value.
+- The 1 December log only reached −38, so level 10 never occurred. Using the table on milder descents also needs 1827A/1827B
+  (−52/−68) moved. Those two bytes only separate levels 9 and 10, and the table is the only level 10 test found.
+- Coast regen on any road, also without the brake, is table 1B644: 0 W at 20 km/h to −5500 W at 90 km/h.
+
+**Climb: no extra assist.** Flag `781E` is set at levels 5 to 7 once SOC falls below 55 %, until it is back at 60 %
+(1826E/18270) [V]. While it is set, the PCM protects the battery:
+- Cruise assist is blocked at levels 5 and 6: the demand threshold becomes 20000 (19800), above full load (16660). Level 7 uses 198C4.
+- High-load thresholds change to 19CBC (level 5), 19CF8 (level 6) or 19CE4 (level 7), which need more demand at low SOC.
+- The quick-press burst is half as long at level 5 (19958), and launch assist needs more demand (19A00 at
+  level 5, 19A28 at levels 6 and 7).
+- The engine charging factor becomes 1.1 (186EE).
+
+Every assist path still needs demand from the accelerator or cruise control. Idle stop is blocked at level 6 or below (18A00).
+How the CVT uses its own slope value for ratio control is not traced [?].
+
 ### 2.5 PCM-relevant calibration addresses
 
 | What | Addr (3150 family) |
@@ -124,6 +159,7 @@ runs from −13000 to +14000 W and holds the end value beyond that. The trim add
 | EV budget, normal table 1BE80 | data 0x1BDCA |
 | EV budget, second table 1BE6C | data 0x1BD66 (3000), 0x1BDA2 (6000), 0x1BDB6 (8000) |
 | EV table selection | SOC 0x1826A/0x1826C, slope 0x1827A–0x18283 |
+| steep-descent regen, no brake needed (§2.4.1) | table 0x1BA18, data 0x1B9D4 (all zero) |
 | EV pedal exit threshold (40 counts) | 0x16F78 |
 | EV time limit (480 s) | 0xDED8 |
 | EV entry delay / lockout | 0xDEB0 / 0xDEB2 |

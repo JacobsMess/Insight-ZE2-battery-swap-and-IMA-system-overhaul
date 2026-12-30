@@ -125,7 +125,7 @@ Order of calls:
 - 58B8 = min(demand, 462E CVT input-torque limit), clamped between 58DE/58DC and 462E.
 - **Engine target 58E0 = 58B8 − 5908.** The engine is asked for the total minus the motor share, so the split is **motor first, engine gets the rest**.
 
-**Assist candidates (88374, GBR 5780):**
+**Assist candidates (88374, GBR 5780).** Names of 2, 3 and 4 corrected 30 Dec 2026 from their enable conditions in 0x86D80; 3 was wrongly called WOT/high-rpm:
 - 58F2 = 0 if !78EC.
 - Otherwise 58F2 = min(max(enabled candidates), 58F0). The winner is stored in 790D (1..4).
 - 58F0 = T(1B2CC, speed) × 594C.
@@ -133,9 +133,9 @@ Order of calls:
 | # | Candidate | Enable | Formula | Tag |
 |---|---|---|---|---|
 | 1 | 58E8 (cruise/base assist) | 78EE | 58EE·58EC·58EA/2^22, then blended with 5984 by pedal excess 58E4 = (4D50 − 584A)+ (1B250/1B274/1B280), clamped to ≤ 594C | V |
-| 2 | 5900 (rpm) | 78F9 | from 58FE = T(1B400) = 16000 and 5902 = T(1B40C) = 5000…520, compared with 5880 | I |
-| 3 | 58F6 (WOT/high-rpm) | 78F5 | T(1B334, rpm) × T(1B340, speed); gates: 790E rpm > 700/500, 790F rpm ≥ 5700/5000, 7910 speed ≥ 160/150 | I |
-| 4 | 58FC (speed) | 78F6 | min(T 1B37C speed, T 1B370) × T(1B364, 4CC8) | I |
+| 2 | 5900 (high load) | 78F9 | from 58FE = T(1B400) = 16000 and 5902 = T(1B40C) = 5000…520, compared with 5880 | I |
+| 3 | 58F6 (quick-press burst) | 78F5: pedal rises by more than 200 (cal 198F2, 20000 = full) in one step, then for a time set by SOC (1994C, or 19958 on a steep climb at low SOC) | T(1B334, rpm) × T(1B340, speed); gates: 790E rpm > 700/500, 790F rpm ≥ 5700/5000, 7910 speed ≥ 160/150 | I |
+| 4 | 58FC (launch assist) | 78F6: speed below 30 km/h (cal 1996A) and pedal load above T(speed, SOC) 19A00/19A14/19A28 | min(T 1B37C speed, T 1B370) × T(1B364, 4CC8) | I |
 
 Candidate 58E8 inputs:
 - 58EA = 2D map 1B2A0 or 1B28C (rpm × 4BC0 intake vacuum). The values are torque equal to about 1.5 kW at light load below 1700 rpm, and about 3 kW otherwise.
@@ -167,9 +167,9 @@ Candidate 58E8 inputs:
 **Decel/brake regen 5926 (87602, GBR 572C; written at 888EC):**
 - Power terms:
   - 590E: coast 1B644 (0 → −5500 W at 90 km/h); brake (6B46) 1B650 (to −8500 W). Both only when 48C4 ≠ 0.
-  - 590C = T(1B638).
+  - 590C = T(1B638, 572C filtered accessory power): 0 to −2500 W at 2500 W of load. [V]
   - 590A = T(1B62C, rpm) when 7907 = 3.
-  - 591E = 591A rate-limited to ±500 W. 591A = 2D 1BA58/1BA44/1BA6C/1BA30 (speed × 5722 brake signal), down to −8200 W.
+  - 591E = 591A rate-limited to ±500 W. 591A = 2D 1BA58/1BA44/1BA6C/1BA30 (speed × 5722 brake pressure), down to −8200 W, plus the steep-descent table 1BA18, which needs no brake (see [torque-power-rpm-full-system.md](torque-power-rpm-full-system.md) §2.4.1).
 - 5910 = sum of the terms.
 - 5914 = 82F76(5910, rpm).
 - 5916 = clamp(5914, max(594E, 1B704), 32767).
@@ -247,10 +247,10 @@ Candidate 58E8 inputs:
 The 0x261 cap is a constant ±100 Nm in the logs. The 0x169 and 0x179 values in the logs are 8.1–11.5 kW and −7.0…−8.6 kW. The current assist limit is therefore the power caps, not the PCM's 13000 W. [V]
 
 ## 7. Open items
-- What 5722/4608 measures (brake pressure?).
+- The unit of 5722/4608. It is the brake pressure word from F-CAN 0x1AA [V source, I meaning]; 5722 is 4608 less a zero learned while driving off the brake.
 - The 6CD3 → 7902 VSA path.
 - Units of 4D50/584A.
 - The exact mapping of idle SOC bands to 57A2.
 - The 57FA formula.
-- What candidates 5900/58FC do in practice (never the winner in the logs).
+- Candidates 5900 (high load) and 58FC (launch) were never the winner in the logs, so neither is checked against the car.
 - The logs contain no vehicle speed or pedal channel; APP is approximated from 0x12F B6.
