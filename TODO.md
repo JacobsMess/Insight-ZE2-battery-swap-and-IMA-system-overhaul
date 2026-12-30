@@ -23,7 +23,7 @@ Design and test gates: [`docs/vcu-yaris-project.md`](docs/vcu-yaris-project.md).
 - [x] OpenInverter motor starting values: [`docs/oi-motor-parameters.md`](docs/oi-motor-parameters.md).
 - [ ] (new) Read the resolver offset in HDS with its units, as a cross-check.
 - [ ] (new) Read the car's PCM and CVT versions.
-- [x] VCU board v0.1: circuit, layout and pin map ([`boards/vcu`](boards/vcu)). Untested.
+- [x] VCU board v0.2: circuit, layout and pin map ([`boards/vcu`](boards/vcu)). Untested.
 - [ ] (new) VCU board, before ordering: the meter checks listed in [`boards/vcu`](boards/vcu/README.md#before-ordering), including A30 to A31 on the spare MCM.
 - [x] VCU firmware that doesn't need the key-on capture, PC-tested ([`firmware/vcu`](firmware/vcu)).
 - [ ] (new) VCU firmware: key-on exchange and F-CAN frames, after the key-on capture.

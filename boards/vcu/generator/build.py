@@ -22,14 +22,16 @@ SHEETS = [('power', 'Power and wake'), ('safety', 'Contactor supply, watchdog la
           ('drivers', 'Coil, relay and 12 V outputs'), ('can', 'CAN transceivers'), ('inputs', 'Sensors and switches'),
           ('mcu', 'Processor'), ('harness', 'MCM header')]
 POWER = {'VBU', 'VBU_F', 'V12', 'SAFE_F', 'SAFE_OUT', 'SAFE_RET', 'COIL12', 'INV12', 'BMS12', 'DCDC_EN', 'BUCK_SW', '+5V',
-         'MAINP_LS', 'PRE_LS', 'MAINN_LS', 'MAINP_S', 'PRE_S', 'MAINN_S', 'RLY1', 'RLY2', 'DRV12'}
-REGIONS = {'can': (84, 25, 112, 60), 'power': (114, 25, 142, 74), 'safety': (28, 25, 82, 60), 'mcu': (62, 87, 102, 101),
-           'inputs': (12, 64, 60, 100), 'drivers': (40, 102, 142, 141)}
-BUCK_AT = (103, 76)
-MCU_AT = (80, 74)
+         'MAINP_LS', 'PRE_LS', 'OUT1_S', 'MAINP_S', 'PRE_S', 'RLY1', 'RLY2', 'OUT1', 'OUT2', 'INV_F', 'V12_INV', 'ESP_5V'}
+GAP = 1.4                       # between parts. Everything sits right of x = 47: the space behind socket E is for a future board
+REGIONS = {'can': (84, 25, 113, 62), 'power': (114, 25, 143, 86), 'safety': (47.5, 25, 83, 62), 'mcu': (47.5, 88, 82, 103),
+           'inputs': (121, 94, 140.5, 141), 'drivers': (47.5, 88, 115, 142)}
+BUCK_AT = (47.3, 62.5)
+MCU_AT = (100.5, 76)
+ESP_AT = (142, 141)             # socket pin 1, antenna end towards the bottom edge. The input parts sit under the module
 LCSC = {   # parts the shared table lacks; numbers from boards/mcm-spoof/hw/jlc_parts.py or the LCSC page
     ('0R47', 'R_2512_6332Metric'): 'C21097', ('1k', 'R_1206_3216Metric'): 'C4410',
-    ('2A PTC', 'Fuse_1812_4532Metric'): 'C960026', ('NCE6020AK', 'TO-252-2'): 'C108639',
+    ('NCE6020AK', 'TO-252-2'): 'C108639',
     ('SMBJ33A', 'D_SMB'): 'C19077586', ('74LVC1G17', 'SOT-353_SC-70-5'): 'C10425',
     ('74LVC1G74', 'VSSOP-8_2.3x2mm_P0.5mm'): 'C70285', ('TPS3431-Q1', 'VSON-8-1EP_3x3mm_P0.65mm_EP1.65x2.4mm'): 'C2878091',
 }
@@ -53,6 +55,7 @@ def check():
             if q['type'] == 'power_in' and not p['pins'].get(q['num']):
                 errs.append(f"{p['ref']} {p['value']} power pin {q['num']} {q['name']} open")
     errs += [f'net {n} has one pin' for n, m in d.nets().items() if len(m) < 2]
+    errs += [f'{p} has no wire in the stock plug' for p in design.HEADER if p not in design.WIRED]
     # a bridged header pin must not close the interlock or the safety loop
     xy = make_lib.header_pins()
     for ret in ('SAFE_RET', 'ILK_RET'):
@@ -76,7 +79,7 @@ def check():
 def setup_bom():
     import jlc_bom
     jlc_bom.LCSC.update(LCSC)
-    jlc_bom.HAND_FIT_FP = ('PinHeader_1x', 'Honda_MCM_Header')
+    jlc_bom.HAND_FIT_FP = ('PinHeader_', 'Honda_MCM_Header', 'ESP32_DevKitC')
 
 
 def sch():
@@ -119,7 +122,7 @@ def shared():
     import gen_pcb, maze2
     for m in (gen_pcb, maze2):
         m.W, m.H = W, H
-    wide = {'VBU', 'VBU_F', 'V12', 'SAFE_F', 'SAFE_OUT', 'SAFE_RET', 'COIL12'}
+    wide = {'VBU', 'VBU_F', 'V12', 'SAFE_F', 'SAFE_OUT', 'SAFE_RET', 'COIL12', 'INV_F', 'V12_INV', 'INV12'}
     gen_pcb.POWER_NETS = POWER
     gen_pcb.CLASSES = {'Supply': (wide, 800, 200, 'Via[0-3]_800:400_um'), 'Power': (POWER - wide, 500, 200, 'Via[0-3]_800:400_um')}
     gen_pcb.TARGET_W = {n: 1.2 if n in wide else 0.8 for n in POWER}
@@ -145,6 +148,31 @@ def outline():
         if (not corner or not cut) and inside(p) and (not out or out[-1] != p):
             out.append(p)
     return out
+
+
+def court(f):
+    """Courtyard rectangle in mm, read from the drawing so it's never stale after a move."""
+    import pcbnew
+    bb = [i.GetBoundingBox() for i in f.GraphicalItems() if i.GetLayer() == pcbnew.F_CrtYd]
+    mm = pcbnew.ToMM
+    return (mm(min(b.GetX() for b in bb)), mm(min(b.GetY() for b in bb)), mm(max(b.GetRight() for b in bb)), mm(max(b.GetBottom() for b in bb)))
+
+
+def keep_clear(b, x0, y0, x1, y1):
+    import pcbnew
+    z = pcbnew.ZONE(b)
+    z.SetIsRuleArea(True)
+    z.SetDoNotAllowCopperPour(True)
+    z.SetDoNotAllowTracks(True)
+    z.SetDoNotAllowVias(True)
+    z.SetDoNotAllowPads(False)
+    z.SetDoNotAllowFootprints(False)
+    z.SetLayerSet(pcbnew.LSET.AllCuMask(4))
+    o = z.Outline()
+    o.NewOutline()
+    for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+        o.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+    b.Add(z)
 
 
 def place():
@@ -192,7 +220,8 @@ def place():
     holes = iter(make_lib.features('hole'))
     for r, (f, p) in fps.items():
         if p['sheet'] == 'harness':
-            h = next(holes) if p['lib'].startswith('Mech') else {'x': 0, 'y': 0}
+            spot = {'Socket E breakout': (20, 30), 'Future board': (38, 30)}.get(p['value'], (0, 0))
+            h = next(holes) if p['lib'].startswith('Mech') else dict(zip('xy', spot))
             at(f, float(h['x']), float(h['y']))
             done.add(r)
     # buck converter: hot loop kept tight
@@ -224,34 +253,48 @@ def place():
             continue
         pos = ((0, 0, 0) if v == 'STM32G474RBT3' else next(vdd) if v == '100n' and '+3V3' in n
                else next(vdda) if v in ('1u', '100n') and 'VDDA' in n else (9.6, 1, 90) if v == '4u7'
-               else (-4.9, 9.4, 0) if '600R' in v else (-11.5, -1.5, 0) if v == '8MHz'
+               else (ESP_AT[0] - mx, ESP_AT[1] - my, 180) if 'ESP32' in v else (121 - mx, 88.5 - my, 0) if v == 'B540C' else (130 - mx, 88.5 - my, 90) if v == '22u' else (-4.9, 9.4, 0) if '600R' in v else (-11.5, -1.5, 0) if v == '8MHz'
                else (-11.5, -4.7, 0) if v == '12p' and 'HSE_IN' in n else (-11.5, 1.7, 0) if v == '12p' else None)
         if pos:
             at(f, mx + pos[0], my + pos[1], pos[2])
             done.add(r)
+    # everything else: first free spot in its region, large parts first
+    boxes = [(0, 0, W, 23.5)]
+    grid = lambda v: pcbnew.ToMM(v)  # noqa: E731
+    for r, (f, p) in fps.items():
+        if r not in done:
+            continue
+        if 'ESP32' in p['value'] or p['lib'].startswith('VCU:MCM'):
+            for q in f.Pads():
+                x, y = grid(q.GetPosition().x), grid(q.GetPosition().y)
+                boxes.append((x - 1.4, y - 1.4, x + 1.4, y + 1.4))
+        else:
+            boxes.append(court(f))
     over = []
-    colw = {'power': 28, 'can': 28, 'safety': 26, 'mcu': 40, 'inputs': 24, 'drivers': 25}
     for region, (x0, y0, x1, y1) in REGIONS.items():
-        cx0 = cx = x0
-        cy, rowh, colmax = y0, 0, 0
-        for r, (f, p) in fps.items():
-            if p['sheet'] != region or r in done:
+        todo = [(r, court(f)[2] - court(f)[0], court(f)[3] - court(f)[1]) for r, (f, p) in fps.items()
+                if p['sheet'] == region and r not in done]
+        for r, w, h in sorted(todo, key=lambda t: -(t[1] * t[2] > 25 and region != 'inputs')):
+            f, spot = fps[r][0], None
+            for iy in range(int((y1 - y0 - h) * 4) + 1):
+                y = y0 + iy / 4
+                x = x0
+                while x + w <= x1:
+                    hit = [b[2] for b in boxes if b[0] < x + w + GAP and b[2] > x - GAP and b[1] < y + h + GAP and b[3] > y - GAP]
+                    if not hit:
+                        spot = (x, y)
+                        break
+                    x = max(hit) + GAP + .01
+                if spot:
+                    break
+            if not spot:
+                over.append((region, r))
                 continue
-            w, h, _ = g.courtyard(f)
-            gap = 1.2 + (0.8 if w > 6 and h > 6 else 0)
-            if cx + w > cx0 + colw[region] and cx > cx0:
-                cx, cy, rowh = cx0, cy + rowh + gap, 0
-            if cy + h > y1 and cy > y0:
-                cx0 += colmax + gap
-                cx, cy, rowh, colmax = cx0, y0, 0, 0
             f.SetPosition(pcbnew.VECTOR2I(0, 0))
-            bb = f.GetBoundingBox(False, False)
-            f.SetPosition(pcbnew.VECTOR2I(mm(cx) - bb.GetX(), mm(cy) - bb.GetY()))
-            cx += w + gap
-            rowh, colmax = max(rowh, h), max(colmax, cx - gap - cx0)
-        if cx0 + colmax > x1 + .01:
-            over.append((region, round(cx0 + colmax - x1, 1)))
+            f.SetPosition(pcbnew.VECTOR2I(mm(spot[0] - court(f)[0]), mm(spot[1] - court(f)[1])))
+            boxes.append((*spot, spot[0] + w, spot[1] + h))
     print('region overflow:', over or 'none')
+    keep_clear(b, 114.5, 142.5, 144, 150)                # no copper under the ESP32 antenna
     g.add_zone(b, nets, pcbnew.In1_Cu)
     print('ground vias', g.fanout(b, nets))
     # the autorouter boxes this processor pin in, so lay its track first
@@ -294,15 +337,6 @@ def finish():
     b, _, _ = place()
     write_rules()
     print('imported', g.import_ses(b, str(SES), None), 'duplicates', g.dedupe(b), 'dangling', g.drop_dangling(b))
-    pads = {q.GetNumber(): q for q in b.FindFootprintByReference('J1').Pads()}
-    for layer in (pcbnew.F_Cu, pcbnew.B_Cu):          # the two coil-supply pins sit side by side: strap them
-        t = pcbnew.PCB_TRACK(b)
-        t.SetStart(pads['B14'].GetPosition())
-        t.SetEnd(pads['B15'].GetPosition())
-        t.SetWidth(pcbnew.FromMM(1.2))
-        t.SetLayer(layer)
-        t.SetNet(pads['B14'].GetNet())
-        b.Add(t)
     b.BuildConnectivity()
     b, done, failed = maze2.finish(b, keep=POWER, scratch='/tmp/vcu_ripup.kicad_pcb')
     nets = {n.GetNetname(): n for n in b.GetNetsByNetcode().values()}
@@ -310,11 +344,11 @@ def finish():
     for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
         g.add_zone(b, nets, layer, prio=1)
     t = pcbnew.PCB_TEXT(b)
-    t.SetText(f'{design.NAME} v{design.VERSION}\nUNTESTED - 12 V ONLY')
+    t.SetText(f'{design.NAME} v{design.VERSION}   UNTESTED - 12 V ONLY')
     t.SetLayer(pcbnew.F_SilkS)
-    t.SetTextSize(pcbnew.VECTOR2I(pcbnew.FromMM(2.2), pcbnew.FromMM(2.2)))
-    t.SetTextThickness(pcbnew.FromMM(0.4))
-    t.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(27), pcbnew.FromMM(118)))
+    t.SetTextSize(pcbnew.VECTOR2I(pcbnew.FromMM(1.5), pcbnew.FromMM(1.5)))
+    t.SetTextThickness(pcbnew.FromMM(0.25))
+    t.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(92), pcbnew.FromMM(147)))
     b.Add(t)
     b.Save(str(PCB))
     b = pcbnew.LoadBoard(str(PCB))
@@ -356,7 +390,8 @@ def pinmap():
         for p, (net, _, text) in design.STM32.items():
             w.writerow(['STM32G474RBT3', p, net, text, '', ''])
         for p, (x, y) in xy.items():
-            net, text = design.HEADER.get(p, ('', 'not connected'))
+            net, text = design.HEADER.get(p, ('', 'to the empty header for a future board' if p[0] == 'E' else 'free, wired in the stock plug'
+                                          if p in design.WIRED else 'not connected, no wire in the stock plug'))
             w.writerow(['header', p, net, text, x, y])
 
 

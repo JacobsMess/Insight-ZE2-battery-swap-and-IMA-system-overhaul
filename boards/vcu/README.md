@@ -1,7 +1,7 @@
-# VCU board (v0.1)
+# VCU board (v0.2)
 
 > **Untested. Not ordered.** Autorouted. Every connection is made, the layout matches the circuit, and the design-rule report shows only cosmetic
-> silkscreen overlaps and four thin ground spokes on pins that also join the inner ground plane. Nothing has been built. 12 V only: no high voltage enters this board.
+> silkscreen overlaps. Nothing has been built. 12 V only: no high voltage enters this board.
 
 Takes the MCM's place in the car: same outline, screws and one-piece 108-pin header (salvaged from the donor MCM). How it fits into the
 car is in [section 11 of the design](../../docs/vcu-yaris-project.md#11-vcu-hardware).
@@ -13,10 +13,39 @@ car is in [section 11 of the design](../../docs/vcu-yaris-project.md#11-vcu-hard
 | [`kicad/fab/`](kicad/fab) | gerbers, JLC BOM and placement, schematic PDF |
 | [`generator/`](generator) | source of all of the above; `design.py` is the netlist |
 
+## Header pins
+
+There are no spare terminals for these plugs, so **every pin used has a wire in the stock plug** [from the 2010-11 ZE2 wiring manual tables, not
+checked on the donor plugs]. `build.py check` enforces it.
+
+| Socket | Use | Wired pins left over |
+|---|---|---|
+| A | the car's own plug | A25 |
+| B | donor plug, new loom: Captur pack, crash and emergency stop, coolant sensors, DC-DC current sensor, inverter CAN | B7 is a spare output |
+| C | donor plug, new loom: inverter supply, DC-DC, interlock, brake switch | C20, C21. C7, C14, C15, C16 are spare functions |
+| E | pads only, pin for pin to J2. Parts stay right of x = 47 mm, so a future board can sit behind socket E | all |
+
+J2 and J3 aren't fitted. J3 gives a future board the inverter's switched 12 V and the private CAN.
+
+**Pump and fan.** Honda relay 2 (coil on A6) powers both. A28 (Honda's IPU fan control wire) sets the fan speed and A26 (was the Honda DC-DC's serial
+line) the pump speed. Both pull low. The relay's contacts and fuse must carry both motors: check their ratings.
+
+**Yaris DC-DC**, connected to the inverter board:
+
+| Wire | To | Why |
+|---|---|---|
+| C9, 12 V = on | CONN4 pin 2, jumper removed | started by the VCU after precharge |
+| C17, PWM, pulls low | CONN10 pin 5 (VLO) | sets the output voltage. On a Prius Gen3, 19.5 Hz at 52 % gave 14.0 V, the lowest was 13.7 V, and unconnected gave 14.6 V with 15.7 V for 2 s at start [reported, openinverter.org thread 1039] |
+| a separate fused wire from the 12 V battery | CONN10 pin 8 (sense), cut from the inverter board's 12 V | left on the switched 12 V it loses its reading at switch-off, and the output was measured near 24 V for 20 ms [same thread] |
+
+**Wi-Fi.** J6 takes a plug-in 38-pin ESP32-DevKitC V4 on female headers. The right-hand row has holes for both 22.86 and 25.4 mm boards. The link is a UART
+on GPIO32 (receive) and GPIO33 (transmit); all three buses need about 2 Mbaud. A metal cover will block the module's own antenna: use the version with
+an antenna socket (WROOM-32U) if so.
+
 ## Contactor safety chain
 
 ```
-12 V -> 3 A fuse -> crash switch + emergency stop -> master switch -> coils -> three low-side drivers -> 0.47 ohm -> ground
+12 V -> 3 A fuse -> crash switch + emergency stop -> master switch -> coils -> low-side drivers -> 0.47 ohm -> ground
                                                           ^
                     latch: set by the processor, cleared by a missed watchdog kick (200 ms) or an open interlock (6 mA loop)
 ```
@@ -26,13 +55,14 @@ Firmware must:
 - Kick PA4 faster than every 170 ms, from the main control loop only.
 - Clear PA5 as soon as PA0 (crash or emergency stop) or PA6 (interlock) reads low, and keep it clear until the next key cycle. The latch isn't
   cleared by the crash or emergency-stop loop, so closing that loop again would restore the coil supply.
+- Turn the DC-DC enable off before the inverter's 12 V.
 - Drive no output before its inputs have been read. Every output has a pull-down and is off in reset.
 
 ## Scales
 
 | Signal | Scale |
 |---|---|
-| PC0, PC1, PC2 coil currents | 470 mV per A |
+| PC0, PC1 coil currents, PC2 spare output 1 | 470 mV per A |
 | PB1 12 V, PC5 coil supply | input × 0.1754. PB1 is after a diode: add about 0.4 V |
 | PB2 DC-DC current sensor | sensor output × 0.667 |
 | PA1, PB0, PC3 thermistors | 10k NTC to ground, 10k pull-up to 3.3 V |
@@ -43,7 +73,7 @@ Firmware must:
 |---|---|---|
 | IMA-CAN 120R, private CAN 120R | closed | cut if the bus already has two terminators |
 | F-CAN 120R | open | close if A30 to A31 on the stock MCM reads about 124 ohm |
-| F-CAN transmit | open (listen only) | close only once a capture proves which F-CAN messages are needed |
+| F-CAN transmit | open (listen only) | close only once a capture proves which F-CAN messages are needed. Dash warnings need it closed |
 
 ## Before ordering
 
@@ -51,8 +81,8 @@ Firmware must:
    to its ground plane, and that A8/A9 and A30/A31 go to the two CAN circuits.
 2. **F-CAN termination.** Resistance from A30 to A31 on the unplugged MCM.
 3. **Header fit.** Holes are 1.3 mm. Measure the diagonal of a header pin.
-4. **Coil currents.** The coil supply switch and fuse are sized for 3 A in total, and each sense resistor for about 1.5 A. Measure all three coils' resistance.
-5. **Buzzer and lamp.** Low side, 2N7002: up to about 200 mA each.
+4. **Coil currents.** The coil supply switch and fuse are sized for 3 A in total, and each sense resistor for about 1.5 A. Measure both coils' resistance.
+5. **Donor plugs B and C.** Check that every pin used in [`VCU_pin_map.csv`](VCU_pin_map.csv) has a wire, and that B14, B15 and C1, C8, C11, C19 are thick enough for 2 A.
 6. **Honda relays 1 and 2.** Confirm on the car what each one powers.
 7. **Placement preview.** Check rotations in JLC's viewer. LCSC stock changes daily.
 

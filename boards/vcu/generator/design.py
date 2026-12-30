@@ -2,6 +2,7 @@
 
 Single source for the schematic, the board, the BOM and the pin-map table. Shared KiCad helpers come from
 boards/mcm-replacement/generator. No high voltage enters this board."""
+import csv
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -12,7 +13,7 @@ sys.path.append(str(SHARED))
 import symlib  # noqa: E402
 
 LIBS = [str(Path(__file__).resolve().parent / 'lib')]
-NAME, VERSION, PROJECT = 'ZE2 VCU', '0.1', 'vcu'
+NAME, VERSION, PROJECT = 'ZE2 VCU', '0.2', 'vcu'
 
 R0603, C0603, C1206 = 'Resistor_SMD:R_0603_1608Metric', 'Capacitor_SMD:C_0603_1608Metric', 'Capacitor_SMD:C_1206_3216Metric'
 SOT23 = 'Package_TO_SOT_SMD:SOT-23'
@@ -26,57 +27,59 @@ STM32 = {
     'PB12': ('FCAN_RXD', 'FDCAN2_RX', 'F-CAN receive'), 'PB13': ('FCAN_TXD', 'FDCAN2_TX', 'F-CAN transmit'),
     'PA8': ('PCAN_RXD', 'FDCAN3_RX', 'private CAN receive'), 'PA15': ('PCAN_TXD', 'FDCAN3_TX', 'private CAN transmit'),
     'PC7': ('MAINP_EN', None, 'main+ coil, low side'), 'PC8': ('PRE_EN', None, 'precharge coil, low side'),
-    'PB5': ('MAINN_EN', None, 'main- coil, low side'),
+    'PB5': ('OUT1_EN', None, 'spare output 1, low side with current sense'),
     'PA4': ('KICK', None, 'watchdog kick; its rising edge also clocks the master-enable latch'),
     'PA5': ('MASTER_REQ', None, 'master-enable request (latch data)'),
     'PC9': ('INV_EN', None, 'inverter 12 V'), 'PC10': ('BMS_EN', None, 'Captur BMS 12 V'),
     'PC4': ('DCDC_REQ', None, 'DC-DC enable (IGCT)'),
-    'PC11': ('RLY1_EN', None, 'Honda relay 1 (IGHLD)'), 'PC12': ('RLY2_EN', None, 'Honda relay 2 (IGHLD2, was the IPU fan feed)'),
-    'PC6': ('PUMP_PWM', 'TIM3_CH1', 'coolant pump PWM'), 'PB3': ('LAMP_EN', None, 'fault lamp'),
-    'PB9': ('BUZZ_EN', 'TIM17_CH1', 'buzzer'), 'PB7': ('LED', None, 'on-board LED'),
+    'PC11': ('RLY1_EN', None, 'Honda relay 1 (IGHLD)'), 'PC12': ('RLY2_EN', None, 'Honda relay 2 (IGHLD2, was the IPU fan feed): pump and fan supply'),
+    'PC6': ('PUMP_PWM', 'TIM3_CH1', 'coolant pump speed PWM'), 'PB3': ('OUT2_EN', None, 'spare output 2'),
+    'PB9': ('FAN_PWM', 'TIM17_CH1', 'radiator fan speed PWM'), 'PA9': ('VLO_PWM', 'TIM1_CH2', 'Yaris DC-DC voltage setting (VLO), about 20 Hz'), 'PB7': ('LED', None, 'on-board LED'),
     'PD2': ('HOLD', None, 'supply self-hold'),
     'PC13': ('IG1_SNS', None, 'ignition IG1, high = on'), 'PA7': ('IGA_SNS', None, 'IGA, high = on'),
     'PB14': ('BRAKE_SNS', None, 'brake switch, high = 12 V present'),
+    'PB15': ('IN1_SNS', None, 'spare input 1, high = 12 V present'), 'PB6': ('IN2_SNS', None, 'spare input 2, high = 12 V present'),
     'PA6': ('ILK_SNS', None, 'interlock loop, high = closed'),
     'PA0': ('SAFE_SNS', None, 'crash switch and emergency stop, high = closed'),
     'PC5': ('COIL_SNS', r'ADC\d_IN', 'coil supply after the master switch'),
     'PC0': ('MAINP_I', r'ADC\d_IN', 'main+ coil current'), 'PC1': ('PRE_I', r'ADC\d_IN', 'precharge coil current'),
-    'PC2': ('MAINN_I', r'ADC\d_IN', 'main- coil current'),
+    'PC2': ('OUT1_I', r'ADC\d_IN', 'spare output 1 current'),
     'PB1': ('V12_SNS', r'ADC\d_IN', '12 V supply'), 'PB2': ('HALL_ADC', r'ADC\d_IN', 'DC-DC output current'),
     'PA1': ('TIN_ADC', r'ADC\d_IN', 'coolant inlet temperature'), 'PB0': ('TOUT_ADC', r'ADC\d_IN', 'coolant outlet temperature'),
     'PC3': ('TSP_ADC', r'ADC\d_IN', 'spare thermistor'),
-    'PB10': ('LOG_TX', 'USART3_TX', 'logger UART out'), 'PB11': ('LOG_RX', 'USART3_RX', 'logger UART in'),
+    'PB10': ('LOG_TX', 'USART3_TX', 'UART to the ESP32'), 'PB11': ('LOG_RX', 'USART3_RX', 'UART from the ESP32'),
     'PA2': ('DBG_TX', 'USART2_TX', 'debug UART out'), 'PA3': ('DBG_RX', 'USART2_RX', 'debug UART in'),
     'PA13': ('SWDIO', 'SYS_JTMS-SWDIO', 'SWD'), 'PA14': ('SWCLK', 'SYS_JTCK-SWCLK', 'SWD'),
     'PB8': ('BOOT0', None, 'BOOT0'), 'PG10': ('NRST', None, 'reset'),
     'PF0': ('HSE_IN', 'RCC_OSC_IN', '8 MHz crystal'), 'PF1': ('HSE_OUT', 'RCC_OSC_OUT', '8 MHz crystal'),
 }
 
-# Header pin -> (net, description). Sockets B and C carry the new wiring on the donor loom's plugs. Each switched
-# return (SAFE_RET, ILK_RET) has only ground or open neighbours, so a bridged pin can't fake a closed loop.
+# Header pin -> (net, description). Every pin used here has a wire in the stock plug (2010-11 ZE2 ETM connector tables),
+# because there are no spare terminals. Sockets B and C carry new looms spliced to the donor's plugs. Socket E only goes
+# to an empty set of headers. Each switched return (SAFE_RET, ILK_RET) has only ground or open neighbours, so a bridged pin can't fake
+# a closed loop. The CAN pairs use the resolver's two twisted pairs.
 HEADER = {
     'A1': ('IGA', 'IGA wake'), 'A2': ('VBU', 'permanent 12 V'), 'A3': ('IG1', 'ignition'), 'A4': ('GND', 'power ground'),
-    'A6': ('RLY2', 'relay 2 coil, low side'), 'A7': ('RLY1', 'relay 1 coil, low side'),
-    'A8': ('IMA_H', 'IMA-CAN H'), 'A9': ('IMA_L', 'IMA-CAN L'), 'A28': ('PUMP', 'pump PWM, pulls low'),
-    'A30': ('FCAN_H', 'F-CAN H'), 'A31': ('FCAN_L', 'F-CAN L'),
-    'B1': ('ILK_OUT', 'interlock loop out'), 'B2': ('SAFE_OUT', '12 V to crash switch and emergency stop'),
-    'B3': ('GND', 'ground'), 'B4': ('BMS12', 'Captur pin 1'), 'B5': ('GND', 'Captur pin 6'),
-    'B7': ('MAINN_LS', 'main- coil return'), 'B9': ('GND', 'ground'), 'B10': ('GND', 'ground'), 'B11': ('GND', 'ground'),
-    'B12': ('GND', 'ground'), 'B13': ('GND', 'ground'), 'B14': ('COIL12', 'Captur pin 7'),
-    'B15': ('COIL12', 'main- coil supply'), 'B16': ('MAINP_LS', 'Captur pin 4'),
-    'B17': ('ILK_RET', 'interlock loop return'), 'B18': ('GND', 'ground'),
-    'B19': ('SAFE_RET', 'return from crash switch and emergency stop'), 'B20': ('GND', 'ground'),
-    'B21': ('PCAN_H', 'Captur pin 5'), 'B22': ('PCAN_L', 'Captur pin 10'), 'B23': ('GND', 'ground'),
-    'B24': ('PRE_LS', 'Captur pin 3'),
-    'C1': ('INV12', 'inverter board 12 V'), 'C2': ('DCDC_EN', 'Yaris DC-DC enable (IGCT)'),
-    'C3': ('PCAN_H', 'inverter CAN H'), 'C4': ('PCAN_L', 'inverter CAN L'), 'C5': ('GND', 'ground'),
-    'C6': ('LAMP', 'fault lamp, low side'), 'C7': ('BUZZ', 'buzzer, low side'), 'C8': ('GND', 'inverter ground'),
-    'C9': ('GND', 'ground'), 'C10': ('GND', 'ground'), 'C11': ('GND', 'ground'), 'C12': ('GND', 'ground'),
-    'C13': ('BRAKE', 'brake switch, 12 V when pressed'), 'C14': ('DRV12', '12 V for lamp and buzzer'), 'C15': ('GND', 'ground'),
-    'C16': ('T_IN', 'coolant inlet NTC'), 'C17': ('T_OUT', 'coolant outlet NTC'), 'C18': ('T_SP', 'spare NTC'),
-    'C19': ('GND', 'sensor ground'), 'C20': ('HALL', 'DC-DC current sensor signal'), 'C21': ('+5V_SENS', 'DC-DC current sensor 5 V'),
-    'C22': ('GND', 'ground'),
+    'A6': ('RLY2', 'relay 2 coil, low side: feeds the pump and fan'), 'A7': ('RLY1', 'relay 1 coil, low side'),
+    'A8': ('IMA_H', 'IMA-CAN H'), 'A9': ('IMA_L', 'IMA-CAN L'), 'A26': ('PUMP', 'coolant pump speed PWM, pulls low'),
+    'A28': ('FAN', 'radiator fan speed PWM, pulls low'), 'A30': ('FCAN_H', 'F-CAN H'), 'A31': ('FCAN_L', 'F-CAN L'),
+    'B1': ('SAFE_OUT', '12 V to crash switch and emergency stop'), 'B2': ('BMS12', 'Captur pin 1'),
+    'B5': ('SAFE_RET', 'return from crash switch and emergency stop'), 'B6': ('PRE_LS', 'Captur pin 3, precharge coil'),
+    'B7': ('OUT1', 'spare output 1, low side'), 'B8': ('PCAN_H', 'Captur pin 5'), 'B9': ('PCAN_L', 'Captur pin 10'),
+    'B10': ('GND', 'DC-DC current sensor ground'), 'B12': ('HALL', 'DC-DC current sensor signal'),
+    'B13': ('GND', 'Captur pin 6'), 'B14': ('MAINP_LS', 'Captur pin 4, main+ coil'),
+    'B15': ('COIL12', 'Captur pin 7, coil supply'), 'B17': ('PCAN_H', 'inverter CAN H'), 'B18': ('PCAN_L', 'inverter CAN L'),
+    'B19': ('GND', 'coolant sensor ground'), 'B20': ('T_IN', 'coolant inlet NTC'), 'B21': ('T_OUT', 'coolant outlet NTC'),
+    'B24': ('+5V_SENS', 'DC-DC current sensor 5 V'),
+    'C1': ('INV12', 'inverter board 12 V'), 'C2': ('ILK_OUT', 'interlock loop out'), 'C3': ('ILK_RET', 'interlock loop return'),
+    'C6': ('BRAKE', 'brake switch, 12 V when pressed'), 'C7': ('IN1', 'spare input 1, 12 V when on'),
+    'C8': ('INV12', 'inverter board 12 V, second wire'), 'C9': ('DCDC_EN', 'Yaris DC-DC enable (IGCT), inverter board CONN4 pin 2'),
+    'C11': ('GND', 'inverter ground'), 'C14': ('OUT2', 'spare output 2, low side'), 'C15': ('IN2', 'spare input 2, 12 V when on'),
+    'C16': ('T_SP', 'spare NTC'), 'C17': ('VLO', 'Yaris DC-DC voltage setting (VLO), inverter board CONN10 pin 5'),
+    'C19': ('GND', 'inverter ground, second wire'), 'C22': ('GND', 'spare ground'),
 }
+# positions with a wire in the stock plugs, from the ETM tables in boards/mcm-replacement/MCM_pin_map.csv
+WIRED = {r['conn'] + r['pin'] for r in csv.DictReader(open(ROOT.parent / 'mcm-replacement' / 'MCM_pin_map.csv')) if r['oem'] != '-'}
 
 
 class Design:
@@ -137,6 +140,16 @@ def analog_12v(d, src, dst, s):
     d.clamp(dst, s)
 
 
+def high_side(d, en, out, vs, s):
+    d.R(en, en + '_IN', '4k7', s)
+    d.R(en + '_IN', 'GND', '100k', s)
+    d.add('U', 'Power_Management:BTS5090-1EJA', None, 'BTS5090-1EJA',
+          {'IN': en + '_IN', 'VS': vs, 'OUT': out, 'GND': 'GND', 'DEN': 'GND', 'IS': en + '_IS'}, s)
+    d.R(en + '_IS', 'GND', '1k2', s)
+    d.C(out, 'GND', '10n 50V', s)
+    d.C(vs, 'GND', '100n 50V', s)
+
+
 def power(d):
     s = 'power'
     d.add('F', 'Device:Polyfuse', 'Fuse:Fuse_2920_7451Metric', 'PTC 3A hold', {1: 'VBU', 2: 'VBU_F'}, s)
@@ -144,6 +157,12 @@ def power(d):
     d.tvs('V12', 'GND', 'SMBJ24A', s)
     d.add('C', 'Device:C_Polarized', 'Capacitor_SMD:CP_Elec_6.3x7.7', '47u 35V', {1: 'V12', 2: 'GND'}, s)
     d.C('V12', 'GND', '10u 50V', s, C1206)
+    # the inverter board draws about 2 A, so it has its own feed: two fuses in parallel, about 4 A hold when hot
+    for _ in range(2):
+        d.add('F', 'Device:Polyfuse', 'Fuse:Fuse_2920_7451Metric', 'PTC 3A hold', {1: 'VBU', 2: 'INV_F'}, s)
+    d.schottky('V12_INV', 'INV_F', 'B540C', 'Diode_SMD:D_SMC', s)
+    d.tvs('V12_INV', 'GND', 'SMBJ24A', s)
+    high_side(d, 'INV_EN', 'INV12', 'V12_INV', s)
     # wake: IG1 or IGA, then HOLD from the processor
     d.add('D', 'Diode:BAT54C', SOT23, 'BAT54C', {1: 'IG1', 2: 'IGA', 3: 'WAKE'}, s)
     d.R('WAKE', 'BUCK_EN', '100k', s)
@@ -173,9 +192,7 @@ def power(d):
     d.add('FB', 'Device:FerriteBead', 'Inductor_SMD:L_0805_2012Metric', '600R@100MHz', {1: '+5V', 2: '+5V_SENS'}, s)
     d.C('+5V_SENS', 'GND', '10u', s, C1206)
     analog_12v(d, 'V12', 'V12_SNS', s)
-    digital_in(d, 'IG1', 'IG1_SNS', s)
-    digital_in(d, 'IGA', 'IGA_SNS', s)
-    for net in ('V12', 'GND', '+5V', '+3V3', '+5V_SENS', 'SAFE_RET', 'VDDA', 'COIL12'):
+    for net in ('V12', 'GND', '+5V', '+3V3', '+5V_SENS', 'SAFE_RET', 'VDDA', 'COIL12', 'V12_INV'):
         d.add('#FLG', 'power:PWR_FLAG', None, 'PWR_FLAG', {1: net}, s)
 
 
@@ -226,8 +243,8 @@ def safety(d):
 def drivers(d):
     s = 'drivers'
     # 3.3 V logic to 5 V gate drive
-    chan = [('MAINP_EN', 'MAINP_D'), ('PRE_EN', 'PRE_D'), ('MAINN_EN', 'MAINN_D'), ('RLY1_EN', 'RLY1_D'),
-            ('RLY2_EN', 'RLY2_D'), ('PUMP_PWM', 'PUMP_D'), ('LAMP_EN', 'LAMP_D'), ('BUZZ_EN', 'BUZZ_D')]
+    chan = [('MAINP_EN', 'MAINP_D'), ('PRE_EN', 'PRE_D'), ('OUT1_EN', 'OUT1_D'), ('RLY1_EN', 'RLY1_D'),
+            ('RLY2_EN', 'RLY2_D'), ('PUMP_PWM', 'PUMP_D'), ('FAN_PWM', 'FAN_D'), ('OUT2_EN', 'OUT2_D')]
     conns = {'1OE': 'GND', '2OE': 'GND', 'VCC': '+5V', 'GND': 'GND'}
     for (i, o), n in zip(chan, ('1A0 1A1 1A2 1A3 2A0 2A1 2A2 2A3').split()):
         conns[n], conns[n.replace('A', 'Y')] = i, o
@@ -235,35 +252,28 @@ def drivers(d):
     d.C('+5V', 'GND', '100n', s)
     for i, _ in chan:
         d.R(i, 'GND', '100k', s)
-    for name in ('MAINP', 'PRE', 'MAINN'):            # contactor coils: clamp and 0.47 ohm current sense
+    for name in ('MAINP', 'PRE', 'OUT1'):            # contactor coils and spare output 1: clamp and 0.47 ohm current sense
         d.R(name + '_D', name + '_G', '100R', s)
         d.R(name + '_G', 'GND', '100k', s)
         d.add('Q', 'Device:Q_NMOS_GDS', 'Package_TO_SOT_SMD:TO-252-2', 'NCE6020AK',
-              {'G': name + '_G', 'D': name + '_LS', 'S': name + '_S'}, s)
-        d.tvs(name + '_LS', 'GND', 'SMBJ33A', s)
+              {'G': name + '_G', 'D': name + ('' if name == 'OUT1' else '_LS'), 'S': name + '_S'}, s)
+        d.tvs(name + ('' if name == 'OUT1' else '_LS'), 'GND', 'SMBJ33A', s)
         d.R(name + '_S', 'GND', '0R47', s, 'Resistor_SMD:R_2512_6332Metric')
         d.R(name + '_S', name + '_I', '1k', s)
         d.C(name + '_I', 'GND', '100n', s)
         d.clamp(name + '_I', s)
-    for name in ('RLY1', 'RLY2'):
+    for name in ('RLY1', 'RLY2', 'OUT2'):
         d.R(name + '_D', name + '_G', '100R', s)
         d.R(name + '_G', 'GND', '100k', s)
         d.add('Q', 'Device:Q_NMOS_GDS', 'Package_TO_SOT_SMD:TO-252-2', 'NCE6020AK',
               {'G': name + '_G', 'D': name, 'S': 'GND'}, s)
         d.tvs(name, 'GND', 'SMBJ33A', s)
-    for name in ('PUMP', 'LAMP', 'BUZZ'):
-        d.R(name + '_D', name + '_G', '100R', s)
+    for gate, name in (('PUMP_D', 'PUMP'), ('FAN_D', 'FAN'), ('VLO_PWM', 'VLO')):     # open drain
+        d.R(gate, name + '_G', '100R', s)
         d.R(name + '_G', 'GND', '100k', s)
         d.add('Q', 'Transistor_FET:2N7002', None, '2N7002', {'G': name + '_G', 'S': 'GND', 'D': name}, s)
-    d.add('F', 'Device:Polyfuse', 'Fuse:Fuse_1812_4532Metric', '2A PTC', {1: 'V12', 2: 'DRV12'}, s)
-    for en, out in (('INV_EN', 'INV12'), ('BMS_EN', 'BMS12'), ('DCDC_REQ', 'DCDC_EN')):
-        d.R(en, en + '_IN', '4k7', s)
-        d.R(en + '_IN', 'GND', '100k', s)
-        d.add('U', 'Power_Management:BTS5090-1EJA', None, 'BTS5090-1EJA',
-              {'IN': en + '_IN', 'VS': 'V12', 'OUT': out, 'GND': 'GND', 'DEN': 'GND', 'IS': en + '_IS'}, s)
-        d.R(en + '_IS', 'GND', '1k2', s)
-        d.C(out, 'GND', '10n 50V', s)
-        d.C('V12', 'GND', '100n 50V', s)
+    for en, out in (('BMS_EN', 'BMS12'), ('DCDC_REQ', 'DCDC_EN')):
+        high_side(d, en, out, 'V12', s)
 
 
 def can(d):
@@ -297,7 +307,8 @@ def inputs(d):
     d.R('HALL_ADC', 'GND', '20k', s)
     d.C('HALL_ADC', 'GND', '10n', s)
     d.clamp('HALL_ADC', s)
-    digital_in(d, 'BRAKE', 'BRAKE_SNS', s)
+    for src in ('BRAKE', 'IN1', 'IN2', 'IG1', 'IGA'):
+        digital_in(d, src, src + '_SNS', s)
 
 
 def mcu(d):
@@ -322,12 +333,22 @@ def mcu(d):
     d.add('J', 'Connector_Generic:Conn_01x05', HDR.format(5), 'SWD',
           {1: '+3V3', 2: 'SWCLK', 3: 'GND', 4: 'SWDIO', 5: 'NRST'}, s)
     d.add('J', 'Connector_Generic:Conn_01x04', HDR.format(4), 'Debug UART', {1: '+3V3', 2: 'GND', 3: 'DBG_TX', 4: 'DBG_RX'}, s)
-    d.add('J', 'Connector_Generic:Conn_01x04', HDR.format(4), 'ESP32 logger', {1: '+5V', 2: 'GND', 3: 'LOG_TX', 4: 'LOG_RX'}, s)
+    # plug-in ESP32-DevKitC V4 for Wi-Fi. The diode stops its USB port powering this board
+    d.schottky('ESP_5V', '+5V', 'B540C', 'Diode_SMD:D_SMC', s)
+    d.C('ESP_5V', 'GND', '22u', s, C1206)
+    d.R('LOG_TX', 'ESP_RX', '1k', s)
+    d.R('ESP_TX', 'LOG_RX', '1k', s)
+    d.add('J', 'VCU:ESP32_DEVKITC_SOCKET', 'VCU:ESP32_DevKitC_Socket', 'ESP32-DevKitC V4',
+          {'L19_5V': 'ESP_5V', 'L14_GND': 'GND', 'L7_IO32': 'ESP_RX', 'L8_IO33': 'ESP_TX'}, s)
 
 
 def build(variant=PROJECT):
     d = Design()
-    d.add('J', 'VCU:MCM_HEADER_108', 'VCU:Honda_MCM_Header_108', 'MCM header', {k: v[0] for k, v in HEADER.items()}, 'harness')
+    d.add('J', 'VCU:MCM_HEADER_108', 'VCU:Honda_MCM_Header_108', 'MCM header', {**{k: v[0] for k, v in HEADER.items()}, **{f'E{n}': f'E{n}' for n in range(1, 32)}}, 'harness')
+    # left unfitted, for a future board: socket E pin for pin, and the inverter's switched 12 V and CAN
+    d.add('J', 'Connector_Generic:Conn_02x16_Odd_Even', 'Connector_PinHeader_2.54mm:PinHeader_2x16_P2.54mm_Vertical', 'Socket E breakout',
+          {**{n: f'E{n}' for n in range(1, 32)}, 32: 'GND'}, 'harness')
+    d.add('J', 'Connector_Generic:Conn_01x04', HDR.format(4), 'Future board', {1: 'INV12', 2: 'GND', 3: 'PCAN_H', 4: 'PCAN_L'}, 'harness')
     for _ in range(7):
         d.add('H', 'Mechanical:MountingHole', 'VCU:MountingHole_4mm', 'M4', {}, 'harness')
     for f in (power, safety, drivers, can, inputs, mcu):
