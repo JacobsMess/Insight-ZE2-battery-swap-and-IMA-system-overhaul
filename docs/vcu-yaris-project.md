@@ -424,7 +424,7 @@ HV readings arrive over CAN from the BMS and the inverter.
 | CAN | 3 × TJA1051T/3 with ESD protection, each with 120 ohm on a solder jumper: fitted on all three. **F-CAN is held silent by hardware until a second jumper is closed** |
 | Supply | permanent 12 V, PTC fuse, reverse diode, SMBJ24A, TPS54360 to 5 V, 3.3 V LDO. IG1 or IGA wakes it, then the processor holds it on |
 | Contactor drivers | main+ and precharge: low-side switches with clamps and current sensing |
-| Master enable | flip-flop clocked by the watchdog kick (TPS3431, 200 ms). A missed kick or an open interlock clears it (section 3.2) |
+| Master enable | flip-flop clocked by the watchdog kick (TPS3820-33, 112 to 300 ms). A missed kick or an open interlock clears it (section 3.2) |
 | High-side outputs | inverter 12 V (about 2 A, on its own fuses), BMS 12 V, DC-DC enable |
 | Low-side outputs | Honda relays 1 and 2 (A7, A6), pump speed, fan speed, DC-DC voltage setting, two spares (one with current sense) |
 | Digital inputs | IG1, IGA, interlock, crash and emergency stop, brake switch, two spares. High means on or healthy, so a broken wire reads as a fault |

@@ -33,7 +33,9 @@ LCSC = {   # parts the shared table lacks; numbers from boards/mcm-spoof/hw/jlc_
     ('0R47', 'R_2512_6332Metric'): 'C21097', ('1k', 'R_1206_3216Metric'): 'C4410',
     ('NCE6020AK', 'TO-252-2'): 'C108639',
     ('SMBJ33A', 'D_SMB'): 'C19077586', ('74LVC1G17', 'SOT-353_SC-70-5'): 'C10425',
-    ('74LVC1G74', 'VSSOP-8_2.3x2mm_P0.5mm'): 'C70285', ('TPS3431-Q1', 'VSON-8-1EP_3x3mm_P0.65mm_EP1.65x2.4mm'): 'C2878091',
+    ('74LVC1G74', 'VSSOP-8_2.3x2mm_P0.5mm'): 'C70285', ('TPS3820-33', 'SOT-23-5'): 'C130064',
+    ('220k', 'R_0603_1608Metric'): 'C22961', ('15k', 'R_0603_1608Metric'): 'C22809', ('9k1', 'R_0603_1608Metric'): 'C23260',
+    ('PTC 3A hold', 'Fuse_2920_7451Metric'): 'C6165175',   # BORN SMD2920-300/33N, 30 V; the shared table's part is nearly out of stock
 }
 
 
