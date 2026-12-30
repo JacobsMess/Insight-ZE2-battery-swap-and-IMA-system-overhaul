@@ -145,9 +145,9 @@ ffff58d8	s16	engine_friction_torque	I	from table 0x1AE3C
 ffff58e0	s16	engine_torque_target	V	58B8 - 5908
 ffff58e8	s16	assist_candidate_cruise	V
 ffff58f2	s16	assist_selected	V	largest enabled candidate
-ffff58f6	s16	assist_candidate_wot	I
-ffff58fc	s16	assist_candidate_speed	I
-ffff5900	s16	assist_candidate_rpm	I
+ffff58f6	s16	assist_candidate_quick_press	V
+ffff58fc	s16	assist_candidate_launch	V
+ffff5900	s16	assist_candidate_high_load	V
 ffff5906	s16	motor_demand	V
 ffff5908	s16	motor_share	V	subtracted from total demand to give the engine target
 ffff5926	s16	regen_torque_target	V
@@ -268,8 +268,8 @@ dede	s16	cal_cyl_idle_increment	V	=1
 1b28c	map2d	map_cruise_assist_alt	V	0.02 Nm, rpm x vacuum
 1b2a0	map2d	map_cruise_assist	V	0.02 Nm, rpm x vacuum
 1b2cc	map1d	map_assist_cap_vs_speed	I
-1b334	map1d	map_wot_assist_rpm	I
-1b340	map1d	map_wot_assist_speed	I
+1b334	map1d	map_quick_press_assist_rpm	V
+1b340	map1d	map_quick_press_assist_speed	V
 1b644	map1d	map_coast_regen_vs_speed	I	W
 1b650	map1d	map_brake_regen_vs_speed	I	W
 1bcae	s16	cal_discharge_permit_enter	V	=2000 W
@@ -309,3 +309,11 @@ a3180	helper	sar_s32	V	arithmetic shift r0 right by r1
 2aec8	func:uint(void)	get_irq_mask	V	interrupt level from the status register
 ffff7758	u8	econ_on	V	ECON state, from F-CAN 0x221 B2 bit 7
 ef30	map2d	map_econ_load_cap	V	load cap with ECON on
+ffff4608	s16	brake_pressure	I	0x1AA word; unit unknown
+ffff5722	u16	brake_pressure_zeroed	I	4608 less a learned zero
+ffff781e	u8	soc_low_on_climb	V	slope level 5 to 7 and SOC below 55 %, until 60 %
+1827a	s8	cal_slope_level_10_leave	V	=-52, level 10 ends above this
+1827b	s8	cal_slope_level_10_enter	V	=-68, level 10 starts at or below this
+1b62c	map1d	map_cylinder_idle_regen	I	W vs rpm
+1b638	map1d	map_accessory_load_regen	V	W vs filtered accessory power
+1ba18	map1d	map_steep_descent_regen	V	W vs speed, slope level 10, no brake needed; all zero in 3150
