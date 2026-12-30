@@ -14,6 +14,11 @@ typedef struct {
     float engine_rpm;
     bool fuel_cut;
     float ceiling_nm;            // 0x13D B5-6
+#ifdef BOARD_DUAL
+    stamp_t t_dcdc;
+    float dcdc_v;                // 0x24F: the PCM sets the DC-DC
+    bool dcdc_run;
+#endif
     // F-CAN
     stamp_t t_speed, t_f_engine, t_wheels;
     float speed_kph, f_engine_rpm, wheel_kph[4];
@@ -32,6 +37,9 @@ typedef struct {
     float charge_target_w, discharge_target_w;      // charge values are negative
     float charge_limit_w, discharge_limit_w;
     float soc_pct, accessory_w, battery_c;
+#ifdef BOARD_DUAL
+    bool dcdc_off;
+#endif
 } honda_tx_t;
 
 uint8_t honda_checksum(uint32_t id, const uint8_t *d, uint8_t len);   // low 4 bits of the last byte are ignored

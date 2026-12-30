@@ -27,12 +27,19 @@ typedef struct {
     uint32_t n_tx[0x800], last_tx[0x800], max_gap[0x800];
     can_t last[0x800];
     uint32_t bad_checksum, bad_cmd, uds_not_read, sent_f_can;
+#ifdef BOARD_DUAL
+    bool drop_mpi, drop_dcdc, mpi_short, mpi_hot, blocks_on, mini_bad_cal;
+    float mpi_c, dcdc_v_req, block_v;
+    uint32_t t_gates_off, t_main_off;
+    uint8_t dcdc_cmd[DCDC_LEN]; uint32_t n_dcdc, t_dcdc_cmd;
+#endif
     float close_dv;                           // bus/pack difference when main+ closed
 } plant_t;
 
 extern plant_t P;
 extern vcu_t V;
 extern uint32_t now;
+extern bool plant_mpi;     // dual-mode board only: run with the OI mini and MPI instead of the Yaris inverter
 void plant_reset(int stage, bool commissioning, float max_rpm);
 void step(void);            // 1 ms
 void run(uint32_t ms);

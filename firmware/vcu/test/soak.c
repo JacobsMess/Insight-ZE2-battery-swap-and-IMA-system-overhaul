@@ -13,6 +13,7 @@ int main(int argc, char **argv)
 {
     double hours = argc > 1 ? atof(argv[1]) : 1;
     uint32_t seed = argc > 2 ? (uint32_t)atoi(argv[2]) : 1;
+    plant_mpi = argc > 3;       // any third argument
     rng = seed * 2654435761u | 1;
     now = 1000;
     plant_reset(3 + (int)(seed % 3), seed & 1, 6500);
@@ -39,8 +40,12 @@ int main(int argc, char **argv)
             P.temp_c = f == 19 ? 62 : f == 20 ? 46 : 22; P.cell_v = f == 21 ? 4.25f : f == 22 ? 2.95f : cell; P.dcdc_dead = f == 23;
             P.soc_real = (float)rnd(100);
             P.ign = ign;
+#ifdef BOARD_DUAL
+            P.drop_mpi = f == 24 && ms / 60000 % 3 == 0; P.drop_dcdc = f == 24 && ms / 60000 % 3 == 1; P.mpi_short = f == 25 && ms / 60000 % 3 == 0;
+            P.mpi_hot = f == 25 && ms / 60000 % 3 == 1;
+#endif
             t_change = now;
-            faults += f < 24;
+            faults += f < (plant_mpi ? 26 : 24);
             next = (uint32_t)ms + (rnd(3) ? 50 + rnd(3000) : 20000 + rnd(40000));
         }
         step();
@@ -73,6 +78,13 @@ int main(int argc, char **argv)
         MUST(!V.out.dcdc || V.ct.state == CT_CLOSED || now % 10 != 8);
         // the DC-DC's output jumps if its supply goes before its enable does
         if (V.out.dcdc) t_dcdc = now;
+#ifdef BOARD_DUAL
+        // the gates never run with main+ told to open, with an MPI fault, or in Yaris mode, and only one inverter has power
+        MUST(!V.out.gates || (plant_mpi && V.out.coil[COIL_P] && !fault_on(&V.faults, F_MPI_FAULT)));
+        MUST(!(V.out.inverter_12v && V.out.mini_12v));
+        if (plant_mpi && on && now - on_since > 100) MUST(now - P.t_dcdc_cmd <= 60);
+        if (!plant_mpi)
+#endif
         MUST(V.out.inverter_12v || t_dcdc == 0 || now - t_dcdc >= 10);
         if (bad > 20) break;
     }

@@ -28,6 +28,9 @@ Design and test gates: [`docs/vcu-yaris-project.md`](docs/vcu-yaris-project.md).
 - [ ] (new) Choose between VCU v0.2 and the dual-mode board. Order one.
 - [ ] (new) VCU board: [checks on the car](boards/vcu/README.md#check-on-the-car) (F-CAN ohms, Honda relays 1 and 2).
 - [x] VCU firmware that doesn't need the key-on capture, PC-tested ([`firmware/vcu`](firmware/vcu)).
+- [x] (new) Firmware for the dual-mode board: DC-DC and MPI serial, OI mini supply, bus voltage and gates, block monitor. PC-tested ([`firmware/vcu`](firmware/vcu#dual-mode-board)).
+- [ ] (new) Dual-mode board: capture C20, A25 and A26 with a logic analyser on the stock car, to confirm the baud rates and frames.
+- [ ] (new) Dual-mode board firmware: state of charge, current and temperature limits for the stock NiMH pack.
 - [ ] (new) VCU firmware: key-on exchange and F-CAN frames, after the key-on capture.
 - [ ] (new) Desk test on 12 V: VCU, BMS and inverter board.
 - [ ] (new) Check the brake pedal and hydraulics before any driving test (T7 onwards).

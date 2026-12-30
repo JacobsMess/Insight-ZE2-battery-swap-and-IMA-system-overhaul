@@ -131,10 +131,9 @@ The rest, and the safety chain, are as in the [v0.2 README](../vcu/README.md#con
 
 Hand fitted: the salvaged header, U21, two 1x20 sockets (J5, J6), the ESP32 socket and the pin headers.
 
-## Firmware still to write
+## Firmware
 
-The v0.2 firmware needs new pins and high-side contactor drive. New: DC-DC serial, MPI serial, OI mini commands, the block monitor's own program, and
-state of charge, limits and fan control for NiMH.
+[`firmware/vcu`](../../firmware/vcu#dual-mode-board), files `vcu_dual.bin` and `blockmon.bin` (U19). PC-tested only. Still to write: state of charge, current and temperature limits for the stock NiMH pack.
 
 ## Rebuild
 

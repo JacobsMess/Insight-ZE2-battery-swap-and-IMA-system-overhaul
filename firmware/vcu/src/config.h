@@ -47,8 +47,13 @@
 #define CELL_FAULT_MS         200     // two readings
 #define COIL_SETTLE_MS        60
 #define COIL_OFF_MAX_A        0.08f
+#ifndef BOARD_DUAL
 #define COIL_MAIN_P_A         0.30f, 0.90f    // 22.8 ohm [V], 10-15 V and temperature
 #define COIL_PRECHARGE_A      0.10f, 0.40f    // about 56 ohm [V]
+#else                                 // the high-side switches' sense varies a lot between parts: "coil present" only
+#define COIL_MAIN_P_A         0.15f, 1.40f
+#define COIL_PRECHARGE_A      0.05f, 0.80f
+#endif
 
 // ---- Pack (13.3). All start values until the cell limits are confirmed
 #define CELL_DIS_FULL_V       3.40f
@@ -115,3 +120,19 @@
 #define SOC_COMMISSIONING     36.0f
 #define SOC_SLEW_PCT_S        0.1f
 #define IDLE_CHARGE_MAX_SOC   60.0f
+
+// ---- Dual-mode board: Honda's MPI and DC-DC
+#define T_MPI_MS              500     // Honda's own limit: no MPI frame, zero torque
+#define T_MPI_BUS_MS          200     // bus voltage newer than this for the contactor checks. Start: the repeat rate is unknown
+#define MPI_FAULT_FRAMES      31      // Honda's count for P1437
+#define MPI_FAULT_CLEAR_MS    25000
+#define MPI_OVERHEAT_C        150.0f  // reported as the temperature while the MPI says it's overheating
+#define T_DCDC_LINK_MS        2000
+#define DCDC_SEND_MS          50
+#define T_24F_MS              200     // the PCM's DC-DC request. Start
+#define DCDC_DEFAULT_V        13.9f   // Honda's value when 0x24F is lost
+#define DCDC_MIN_V            12.0f   // the PCM's tables cover 12.0 to 14.6
+#define DCDC_MAX_V            14.6f
+#define MINI_BUS_AGREE        0.05f   // the OI mini must read back the bus voltage it was given
+#define MINI_BUS_BAD_MS       1000
+#define T_BLOCKS_MS           1000    // the monitor sends about 8 times a second

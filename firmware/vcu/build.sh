@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the PC tests and build the STM32 firmware. Needs gcc, python3, git and gcc-arm-none-eabi. Flashes nothing.
-#   ./build.sh              everything
+#   ./build.sh              everything, for board v0.2 and the dual-mode board (-DBOARD_DUAL)
 #   ./build.sh test         PC tests only
 #   ./build.sh soak 24      hours of simulated driving with random faults, split over the processor's cores
 #   ./build.sh replay LOG   replay a SavvyCAN IMA-CAN log
@@ -14,16 +14,25 @@ what=${1:-all}
 case $what in
 soak)
     gcc $warn -O2 -o build/soak test/soak.c $src -lm
+    gcc $warn -O2 -DBOARD_DUAL -o build/soak_dual test/soak.c $src -lm
     n=$(nproc)
-    seq 1 "$n" | xargs -P "$n" -I{} build/soak "$(python3 -c "print(${2:-24} / $n)")" {}
+    each=$(python3 -c "print(${2:-24} / $n)")
+    for run in "soak {}" "soak_dual {}" "soak_dual {} mpi"; do
+        echo "$run"
+        seq 1 "$n" | xargs -P "$n" -I{} build/${run/ */} "$each" ${run#* }
+    done
     exit ;;
 replay)
     gcc $warn -O2 -o build/replay test/replay.c $src -lm
     exec build/replay "$2" ;;
 esac
 
-gcc $warn -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -o build/test test/test_main.c $src -lm
-build/test
+check="-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined"
+gcc $warn $check -o build/test test/test_main.c $src -lm
+gcc $warn $check -DBOARD_DUAL -o build/test_dual test/test_main.c $src -lm
+echo "board v0.2:"; build/test
+echo "dual-mode board, Yaris inverter:"; build/test_dual
+echo "dual-mode board, OI mini and MPI:"; build/test_dual mpi
 logger=../../tools/insight-can-logger/main
 gcc $warn -O2 -DGVRET_NUM_BUSES=3 -I esp32/main -I $logger -o build/test_link esp32/test/test_link.c esp32/main/link.c src/stream.c $logger/gvret.c
 build/test_link
@@ -38,11 +47,19 @@ fetch() {   # folder, repository, commit
     mv "build/$1.tmp" "build/$1"
 }
 fetch cmsis-device-g4 STMicroelectronics/cmsis-device-g4 025330caaa70b6c92d62e8a1dc4a83942441abb4
+fetch cmsis-device-g0 STMicroelectronics/cmsis-device-g0 7c77b7cbcee497dfbb5cc08f9562a80515e78013
 fetch CMSIS_6 ARM-software/CMSIS_6 840f74e17d601d0e3836faf2f054accddcd9c855
 
-arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard $warn -Os -g -ffunction-sections -fdata-sections \
-    -fno-math-errno -DSTM32G474xx -isystem build/cmsis-device-g4/Include -isystem build/CMSIS_6/CMSIS/Core/Include \
-    -T stm32/stm32g474.ld -nostartfiles --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections -Wl,--no-warn-rwx-segments \
-    -o build/vcu.elf build/cmsis-device-g4/Source/Templates/gcc/startup_stm32g474xx.s stm32/main.c src/*.c -lm
-arm-none-eabi-objcopy -O binary build/vcu.elf build/vcu.bin
-arm-none-eabi-size build/vcu.elf
+arm() {    # name, processor flags, device folder, linker script, start-up file, sources
+    local name=$1 cpu=$2 device=$3 ld=$4 startup=$5; shift 5
+    arm-none-eabi-gcc -mthumb $cpu $warn -Os -g -ffunction-sections -fdata-sections -fno-math-errno \
+        -isystem "build/$device/Include" -isystem build/CMSIS_6/CMSIS/Core/Include \
+        -T "$ld" -nostartfiles --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections -Wl,--no-warn-rwx-segments \
+        -o "build/$name.elf" "build/$device/Source/Templates/gcc/$startup" "$@" -lm
+    arm-none-eabi-objcopy -O binary "build/$name.elf" "build/$name.bin"
+    arm-none-eabi-size "build/$name.elf"
+}
+g4="-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -DSTM32G474xx"
+arm vcu "$g4" cmsis-device-g4 stm32/stm32g474.ld startup_stm32g474xx.s stm32/main.c src/*.c
+arm vcu_dual "$g4 -DBOARD_DUAL" cmsis-device-g4 stm32/stm32g474.ld startup_stm32g474xx.s stm32/main.c src/*.c
+arm blockmon "-mcpu=cortex-m0plus -DSTM32G030xx" cmsis-device-g0 blockmon/stm32g030.ld startup_stm32g030xx.s blockmon/main.c src/serial.c
