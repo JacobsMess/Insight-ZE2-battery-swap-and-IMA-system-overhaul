@@ -21,6 +21,8 @@ int gvret_frame(const can_t *f, uint8_t *out)
     *p++ = (uint8_t)(f->len | BUS_NO[f->bus] << 4);
     memcpy(p, f->d, f->len);
     p += f->len;
-    *p++ = 0;                        // checksum, unused
+    uint8_t x = 0;                   // GVRET leaves this byte 0; esp32/ checks it and clears it
+    for (const uint8_t *q = out; q < p; q++) x ^= *q;
+    *p++ = x;
     return (int)(p - out);
 }

@@ -293,7 +293,7 @@ static void t_gvret(void)
 {
     uint8_t b[GVRET_MAX];
     can_t f = {.id = 0x18DAF1DB, .ext = true, .bus = BUS_PRIV, .len = 3, .d = {1, 2, 3}, .ms = 2};
-    static const uint8_t want[] = {0xF1, 0, 0xD0, 0x07, 0, 0, 0xDB, 0xF1, 0xDA, 0x98, 0x23, 1, 2, 3, 0};
+    static const uint8_t want[] = {0xF1, 0, 0xD0, 0x07, 0, 0, 0xDB, 0xF1, 0xDA, 0x98, 0x23, 1, 2, 3, 0x6D};
     CHECK(gvret_frame(&f, b) == sizeof want && !memcmp(b, want, sizeof want));
     f = (can_t){.id = 0x115, .bus = BUS_IMA, .len = 8};
     CHECK(gvret_frame(&f, b) == 20 && b[6] == 0x15 && b[7] == 1 && b[10] == 0x18);

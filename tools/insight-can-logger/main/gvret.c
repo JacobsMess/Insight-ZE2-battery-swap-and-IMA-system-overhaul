@@ -71,6 +71,17 @@ static int args_for(uint8_t cmd)
     }
 }
 
+// 5 bytes: flags, bitrate
+static size_t put_bus(const gvret_t *g, int i, uint8_t *o)
+{
+    memset(o, 0, 5);
+    if (i < GVRET_NUM_BUSES) {
+        o[0] = (g->enabled[i] ? 1 : 0) | (g->listen_only[i] ? 1 << 4 : 0);   // bit 4: listen-only
+        put32(o + 1, g->bitrate[i]);
+    }
+    return 5;
+}
+
 // Reply for a complete, argument-less query; returns its length.
 static size_t reply(const gvret_t *g, uint8_t cmd, uint32_t now_us, uint8_t *o)
 {
@@ -89,12 +100,8 @@ static size_t reply(const gvret_t *g, uint8_t cmd, uint32_t now_us, uint8_t *o)
         memset(o + n, 0, 9);   // four 16-bit inputs + checksum
         return n + 9;
     case CMD_GET_CANBUS_PARAMS:
-        for (int i = 0; i < GVRET_NUM_BUSES; i++) {
-            o[n++] = (g->enabled[i] ? 1 : 0) | (g->listen_only[i] ? 1 << 4 : 0);   // bit 4: listen-only
-            put32(o + n, g->bitrate[i]);
-            n += 4;
-        }
-        return n;
+        n += put_bus(g, 0, o + n);
+        return n + put_bus(g, 1, o + n);
     case CMD_GET_DEVICE_INFO:
         o[n++] = BUILD_NUM & 0xFF;
         o[n++] = BUILD_NUM >> 8;
@@ -111,8 +118,10 @@ static size_t reply(const gvret_t *g, uint8_t cmd, uint32_t now_us, uint8_t *o)
         o[n++] = GVRET_NUM_BUSES;
         return n;
     case CMD_GET_EXT_BUSES:
-        memset(o + n, 0, 15);   // three extra buses, none fitted
-        return n + 15;
+        for (int i = 2; i < 5; i++) {   // always three; those not fitted are zero
+            n += put_bus(g, i, o + n);
+        }
+        return n;
     default:
         return 0;   // commands with no reply
     }
