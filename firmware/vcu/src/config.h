@@ -174,4 +174,6 @@
 #define NIMH_EMPTY_MARK       25.0f   // 0x12CE0
 #define NIMH_MARK_MS          25000   // 0x12C9A
 #define NIMH_DEAD_CHECK_RPM   1300.0f // at more, the motor's own voltage gets too close to the pack's to show a weld
-#define NIMH_OVERCHARGE_W     2000.0f // charging this far past the limit for a second opens the contactors. Start
+#define NIMH_OVERCHARGE_W     2000.0f // charging this far past the limit for a second latches zero torque. Start
+#define NIMH_OVERCHARGE_AS    2340.0f // then this much more opens the contactors: 80 to 100 % on Honda's scale. Start
+#define NIMH_OPEN_RPM         3000.0f // with them open the motor makes up to 49 V per 1,000 rpm, and Honda's DC-DC is reported to stop at 155 V

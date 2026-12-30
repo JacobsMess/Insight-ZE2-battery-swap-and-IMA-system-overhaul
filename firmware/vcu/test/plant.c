@@ -226,6 +226,8 @@ static void inverter_and_pack(void)
     float elec = P.inv_run ? shaft + (amps > 1 ? motor_loss_w(amps, P.rpm) : 0) : 0;
     float emf = P.rpm * 0.045f;
     if (!P.inv_run && emf > P.bus_v && p) elec = -(emf - P.bus_v) * 60 * 5;
+    // stock pack: the winding's inductance limits it to about 100 A
+    if (plant_nimh && !P.inv_run && emf > P.bus_v && p) elec = -100 * sqrtf(1 - P.bus_v * P.bus_v / (emf * emf)) * P.bus_v;
     P.pack_a = p ? (elec + dcdc) / ocv : 0;
     P.pack_v = ocv - 0.19f * P.pack_a;
     if (p) {

@@ -95,6 +95,16 @@ int main(int argc, char **argv)
         if (plant_nimh) {
             MUST(V.lim.discharge_w <= 9500 && V.lim.charge_w <= 8700 && (V.nimh.soc > 22 || V.lim.discharge_w == 0) && (V.nimh.soc < 80 || V.lim.charge_w == 0));
             MUST(!V.out.bms_12v);
+            // above 3,000 rpm main+ is told to open only for these, or if closing it just failed. The half-second unload may see a rev
+            static bool was;
+            static float rpm;
+            if (V.ct.state != CT_UNLOAD && was) rpm = V.ct.state == CT_FALL ? rpm : V.rpm;
+            if (V.ct.state == CT_UNLOAD && V.ct.t0 == now) rpm = V.rpm;
+            bool main_p = V.out.coil[COIL_P];
+            if (was && !main_p && rpm >= 3000 && V.ct.state != CT_FAULT)
+                MUST(fault_on(&V.faults, F_CRASH) || fault_on(&V.faults, F_INTERLOCK) || fault_on(&V.faults, F_CONTACTOR) || fault_on(&V.faults, F_CELL_HIGH) ||
+                     fault_on(&V.faults, F_PACK_HOT) || V.over_open);
+            was = main_p;
             if (now % 10 == 8 && (P.no_sensor_5v || P.drop_blocks) && now - t_change > 600) MUST(V.tq.cmd_nm == 0);
         }
         if (plant_mpi && on && now - on_since > 100) MUST(now - P.t_dcdc_cmd <= 60);

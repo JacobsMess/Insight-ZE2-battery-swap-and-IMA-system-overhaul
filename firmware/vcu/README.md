@@ -138,8 +138,22 @@ A stock MPI trips at about 240 V [reported], so with the Captur pack its divider
 - **Current sensor:** the zero is learned with the contactors open. The scale, 10 and 50 mV per A, is inferred from the ECU's gains. Check it with a known current.
 - **Temperature sensors:** assumed 10 k at 25 °C. The shape matches Honda's table [V], the 10 k doesn't have a source yet. Measure one.
 - **Field weakening matters here.** The motor's voltage passes a 110 V pack's at about 2,300 rpm. Above that, zero torque depends on the OI mini's field weakening, about
-  80 A at 6,000 rpm [calculated]. If the inverter trips there, the pack charges through the diodes, and the VCU opens the contactors when that goes 2 kW past the limit for a
-  second. Tune it below 2,000 rpm first.
+  80 A at 6,000 rpm [calculated]. Tune it below 2,000 rpm first.
+- **If the inverter dies at speed, the contactors stay closed** and the pack is charged through the diodes. Lift off and keep the revs under 2,300. No message that lowers
+  the revs is known, and there's no dash warning yet.
+
+  | At 6,000 rpm, inverter dead | Contactors closed | Contactors open |
+  |---|---|---|
+  | Bus voltage | the pack's, up to about 140 V | about 245 to 295 V [calculated] |
+  | Honda DC-DC | in range | over its reported 155 V limit. What it survives isn't known |
+  | MPI | in range | over its reported 240 V trip, under its 450 V capacitors and 600 V IGBTs |
+  | Pack | about 11 to 15 kW in [calculated]. Honda allows 10.7 kW for a few seconds | nothing |
+
+  - Charging 2 kW past the limit for a second gives zero torque and zero limits until key-off. The contactors stay closed at any revs, as revving again with them
+    open would lift the bus.
+  - They still open if a block reaches 20 V, the pack reaches 65 °C, block voltages or temperatures are lost while it's charging, or it has taken 2,340 A s past the limit
+    (about 20 to 25 s at 6,000 rpm) [starting value]. Crash and interlock always open them.
+  - Lost block data, a low block and key-off wait until the engine is under 3,000 rpm, where the open bus stays under about 147 V.
 - The contactors only close below 1,300 rpm, because above that the motor's voltage could hide a welded contactor.
 
 ## Settings

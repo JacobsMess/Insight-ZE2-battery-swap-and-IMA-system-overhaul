@@ -579,7 +579,7 @@ int main(int argc, char **argv)
 #ifdef BOARD_DUAL
         T(serial_frames), T(blocks), T(dual_params), T(dual_line), T(mode_outputs), T(mini_volts), T(dcdc_link), T(mpi_silent), T(mpi_short), T(mpi_hot),
         T(gates_before_contactors), T(mini_calibration), T(nimh_start), T(nimh_current), T(nimh_limits), T(nimh_soc), T(nimh_sensors_lost), T(nimh_blocks), T(nimh_voltage),
-        T(nimh_imbalance), T(nimh_overcharge), T(nimh_hot), T(nimh_rev), T(nimh_params),
+        T(nimh_imbalance), T(nimh_overcharge), T(nimh_overcharge_blind), T(nimh_open_rpm), T(nimh_hot), T(nimh_rev), T(nimh_params),
 #endif
     };
     int n = 0;

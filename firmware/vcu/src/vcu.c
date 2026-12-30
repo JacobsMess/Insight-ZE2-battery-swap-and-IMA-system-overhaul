@@ -152,6 +152,23 @@ static bool flare(vcu_t *v, uint32_t now)   // over 100 ms
 }
 
 // ------------------------------------------------------------------ faults
+#ifdef BOARD_DUAL
+// A dead inverter at speed charges the stock pack through its diodes. The closed pack is what holds the bus down, so this
+// alone gives zero torque, not open contactors. They open once the pack has taken too much, or can't be watched any more.
+static void stock_overcharge(vcu_t *v, bool measured, uint32_t now)
+{
+    const captur_t *b = &v->bms;
+    float amps = -b->v[B_CURRENT], limit = b->v[B_CHG_LIMIT];
+    bool over = measured && ((limit <= 0 && amps > CHARGE_REFUSED_A) || amps * b->v[B_PACK_V] > limit + NIMH_OVERCHARGE_W);
+    bool watched = fresh(&b->t[B_CELL_MAX], now, T_SLOW_MS) && fresh(&b->t[B_TEMP_MAX], now, T_SLOW_MS);
+    if (v->state == S_OFF) { v->over_as = 0; v->over_open = false; }
+    if (over) v->over_as += amps * CONTROL_MS * 0.001f;
+    bool lasting = held(&v->t_over, over, now, CHARGE_REFUSED_MS);
+    set(v, F_CHARGE_REFUSED, lasting, now);
+    if (lasting && (!watched || v->over_as > NIMH_OVERCHARGE_AS)) v->over_open = true;      // else must_open() leaves them closed
+}
+#endif
+
 static void check_faults(vcu_t *v, const vcu_in_t *in, uint32_t now)
 {
     const captur_t *b = &v->bms;
@@ -178,10 +195,11 @@ static void check_faults(vcu_t *v, const vcu_in_t *in, uint32_t now)
     set(v, F_CELL_LOW, held(&v->t_cell_lo, hv && cells && b->v[B_CELL_MIN] <= (stock_pack(v) ? NIMH_CELL_OPEN_MIN_V : CELL_HARD_MIN_V), now, CELL_FAULT_MS), now);
     set(v, F_CELL_HIGH, held(&v->t_cell_hi, hv && cells && b->v[B_CELL_MAX] >= (stock_pack(v) ? NIMH_CELL_OPEN_MAX_V : CELL_HARD_MAX_V), now, CELL_FAULT_MS), now);
     set(v, F_PACK_HOT, hv && fresh(&b->t[B_TEMP_MAX], now, T_SLOW_MS) && b->v[B_TEMP_MAX] >= (stock_pack(v) ? NIMH_TEMP_OPEN_C : TEMP_OPEN_C), now);
-    // the stock pack can't refuse, so well over its limit counts too: a faulted inverter at high rpm charges through its diodes
-    set(v, F_CHARGE_REFUSED, held(&v->t_refused, hv && amps_ok && fresh(&b->t[B_CHG_LIMIT], now, T_SLOW_MS) &&
-        ((b->v[B_CHG_LIMIT] <= 0 && b->v[B_CURRENT] < -CHARGE_REFUSED_A) ||
-         (stock_pack(v) && -b->v[B_CURRENT] * b->v[B_PACK_V] > b->v[B_CHG_LIMIT] + NIMH_OVERCHARGE_W)), now, CHARGE_REFUSED_MS), now);
+    bool refused = hv && amps_ok && fresh(&b->t[B_CHG_LIMIT], now, T_SLOW_MS) && b->v[B_CHG_LIMIT] <= 0 && b->v[B_CURRENT] < -CHARGE_REFUSED_A;
+    if (!stock_pack(v)) set(v, F_CHARGE_REFUSED, held(&v->t_refused, refused, now, CHARGE_REFUSED_MS), now);
+#ifdef BOARD_DUAL
+    else stock_overcharge(v, hv && amps_ok, now);
+#endif
 
     // car. Nothing counts as lost until it has been heard once in this key cycle
     const honda_rx_t *c = &v->car;
@@ -256,6 +274,10 @@ static void inverter_step(vcu_t *v, bool want, uint32_t now)
 static bool must_open(const vcu_t *v)
 {
     uint32_t can_wait = 1u << F_BMS_SILENT | 1u << F_CELL_LOW;
+#ifdef BOARD_DUAL
+    if (stock_pack(v)) can_wait = (v->rpm < NIMH_OPEN_RPM ? 0 : can_wait) | (v->over_open ? 0 : 1u << F_CHARGE_REFUSED);
+    else
+#endif
     if (v->rpm < HIGH_RPM) return faults_level(&v->faults) == L_OPEN;
     faults_t f = v->faults;
     f.active &= ~can_wait;
@@ -473,7 +495,7 @@ void vcu_control(vcu_t *v, const vcu_in_t *in, uint32_t now)
     soc_step(&v->soc, v->par.commissioning, fresh(&v->bms.t[B_SOC], now, T_SLOW_MS), v->bms.v[B_SOC]);
 
     // contactors. Shutdown waits for the inverter; crash, interlock and a lost coil supply skip the sequence
-    bool shut = v->state == S_SHUTDOWN && v->inv_state == INV_IDLE;
+    bool shut = v->state == S_SHUTDOWN && v->inv_state == INV_IDLE && (!stock_pack(v) || v->rpm < NIMH_OPEN_RPM);
     bool drop = fault_on(&v->faults, F_CRASH) || fault_on(&v->faults, F_INTERLOCK) || fault_on(&v->faults, F_RESET) || v->state == S_OFF ||
                 (fault_on(&v->faults, F_CONTACTOR) && v->ct.state != CT_FAULT);
     // the motor's voltage passes the stock pack's from about 2,300 rpm, so main+ also waits for low revs there

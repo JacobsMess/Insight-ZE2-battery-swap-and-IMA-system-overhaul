@@ -375,15 +375,53 @@ static void t_nimh_imbalance(void)
     P.weak_v[3] = 0; run(4000); CHECK(P.cmd_a > 5);
 }
 
-// The motor's voltage passes a 110 V pack's at about 2,300 rpm, so a dead inverter charges it through the diodes
+// The motor's voltage passes a 110 V pack's at about 2,300 rpm, so a dead inverter charges it through the diodes.
+// Opening the contactors at 6,000 rpm would put about 270 V on the MPI and the DC-DC.
+static void overcharging(float rpm)
+{
+    nimh_drive(0);
+    P.rpm = rpm; run(1000);
+    CHECK(V.ct.state == CT_CLOSED && !on(F_CHARGE_REFUSED));
+    P.inv_trip = true; run(2500);
+    CHECK(on(F_CHARGE_REFUSED) && V.ct.state == CT_CLOSED && !V.out.gates && P.bus_v < 150);
+    CHECK(V.lim.charge_w == 0 && V.lim.discharge_w == 0 && P.cmd_a == 0);
+}
+
 static void t_nimh_overcharge(void)
 {
     NIMH_ONLY;
+    overcharging(6000);
+    P.rpm = 1500; run(5000);                                       // slowing down ends the charging: still closed, still no torque
+    CHECK(V.ct.state == CT_CLOSED && on(F_CHARGE_REFUSED) && P.cmd_a == 0);
+    P.rpm = 6000; run(5000); CHECK(V.ct.state == CT_CLOSED);
+    run(30000); CHECK(V.over_open && !any_coil());                 // too much in all
+}
+
+static void t_nimh_overcharge_blind(void)
+{
+    NIMH_ONLY;
+    overcharging(6000);
+    P.drop_blocks = true; run(1500); CHECK(V.ct.state == CT_CLOSED);
+    run(2500); CHECK(!any_coil());
+    overcharging(6000);
+    P.batt_c[0] = -273; run(4500); CHECK(!any_coil());
+    overcharging(6000);
+    P.cell_v = 1.70f; run(1500); CHECK(on(F_CELL_HIGH) && !any_coil());
+    overcharging(6000);
+    P.batt_c[1] = 66; run(1500); CHECK(on(F_PACK_HOT) && !any_coil());
+}
+
+static void t_nimh_open_rpm(void)
+{
+    NIMH_ONLY;
     nimh_drive(0);
-    P.rpm = 3800; run(1000);
-    CHECK(V.ct.state == CT_CLOSED && !on(F_CHARGE_REFUSED));
-    P.inv_trip = true; run(2500);
-    CHECK(on(F_CHARGE_REFUSED) && !any_coil() && !V.out.gates);
+    P.rpm = 3500; P.drop_blocks = true; run(3000);
+    CHECK(on(F_BMS_SILENT) && V.ct.state == CT_CLOSED);
+    P.rpm = 2900; run(1500); CHECK(!any_coil());
+    overcharging(6000);
+    P.ign = false; P.drop_17d = false; run(1500);
+    CHECK(V.ct.state == CT_CLOSED);                                // key-off at speed waits for the engine as well
+    P.rpm = 0; CHECK(run_until(S_OFF, 40000) && !any_coil());
 }
 
 static void t_nimh_hot(void)

@@ -79,7 +79,9 @@ typedef struct {
     nimh_t nimh;
     uint32_t t_live;              // a contactor was last on
     float mini_bus_v;             // what the OI mini says it reads
-    uint32_t t_mini_bad, t_dcdc_send;
+    uint32_t t_mini_bad, t_dcdc_send, t_over;
+    float over_as;                        // charge taken past the stock pack's limit in this key cycle
+    bool over_open;                       // so much, or so blind, that the contactors must open
 #endif
 } vcu_t;
 
