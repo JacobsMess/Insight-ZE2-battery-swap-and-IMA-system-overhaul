@@ -22,7 +22,9 @@ typedef struct {
 
 typedef struct {
     bool coil[COIL_COUNT], master_enable;
-    bool inverter_12v, bms_12v, dcdc, pump, fan, hold, lamp, buzzer;
+    bool inverter_12v, bms_12v, dcdc, cooling, hold;
+    float pump, fan;              // speeds, 0-1
+    float vlo_low;                // share of the time the DC-DC's voltage input is pulled low, 0-1
 } vcu_out_t;
 
 typedef enum { INV_IDLE, INV_START, INV_SETTLE, INV_ON, INV_RETRY } inv_state_t;

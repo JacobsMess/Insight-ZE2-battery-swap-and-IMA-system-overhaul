@@ -31,3 +31,6 @@ boards/vcu-dual/kicad/route.ses
 boards/vcu-dual/kicad/*.kicad_prl
 boards/vcu-dual/kicad/fp-info-cache
 boards/vcu-dual/generator/logs/
+firmware/vcu/esp32/build*/
+firmware/vcu/esp32/sdkconfig
+firmware/vcu/esp32/sdkconfig.old

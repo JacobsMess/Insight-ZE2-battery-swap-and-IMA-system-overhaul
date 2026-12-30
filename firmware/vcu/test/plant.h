@@ -8,10 +8,10 @@ typedef struct {
     // knobs the tests turn
     bool ign, interlock, crash;
     float v12;
-    float rpm, kph, request_nm, soc_real, cell_v, cell_spread, temp_c;
+    float rpm, kph, request_nm, soc_real, cell_v, cell_spread, temp_c, coolant_c;
     uint8_t mode;
     float wheel_scale0;                       // wheel 0 speed as a share of the car's
-    bool weld_p, weld_pre, weld_n, p_stuck_open, short_bus;
+    bool weld_p, weld_pre, p_stuck_open, short_bus;
     bool drop_115, drop_17d, drop_13d, drop_bms, drop_cells, drop_inv, freeze_inv, ima_no_ack, corrupt, repeat_ctr;
     float precharge_tau, bms_dis_w, bms_chg_w, torque_error, regen_block;
     bool inv_trip, inv_wont_start, dcdc_dead;

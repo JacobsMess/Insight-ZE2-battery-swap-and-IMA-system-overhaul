@@ -17,7 +17,7 @@ int main(int argc, char **argv)
     now = 1000;
     plant_reset(3 + (int)(seed % 3), seed & 1, 6500);
     uint64_t end = (uint64_t)(hours * 3600e3), faults = 0, run_ms = 0;
-    uint32_t next = 0, on_since = 0, last_req_ms = now, prev_close = 0, t_change = 0;
+    uint32_t next = 0, on_since = 0, last_req_ms = now, prev_close = 0, t_change = 0, t_dcdc = 0;
     static float tq[40];
     for (uint64_t ms = 0; ms < end; ms++) {
         if (ms % 200 == 0) {                        // the driver
@@ -71,7 +71,10 @@ int main(int argc, char **argv)
         if (P.n_tx[0x179]) MUST(P.last[0x179].d[5] == 3);
         if (now % 10 == 8 && on) MUST((P.interlock && P.crash) || !V.out.master_enable);
         MUST(!V.out.dcdc || V.ct.state == CT_CLOSED || now % 10 != 8);
-                if (bad > 20) break;
+        // the DC-DC's output jumps if its supply goes before its enable does
+        if (V.out.dcdc) t_dcdc = now;
+        MUST(V.out.inverter_12v || t_dcdc == 0 || now - t_dcdc >= 10);
+        if (bad > 20) break;
     }
     printf("seed %lu: %.1f h, %llu faults injected, %.1f h in RUN, %lu frames of 0x111, %d broken rules\n", (unsigned long)seed, hours,
            (unsigned long long)faults, (double)run_ms / 3600e3, (unsigned long)P.n_tx[0x111], bad);

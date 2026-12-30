@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include "ctrl.h"
 #include "frame.h"
+#include "gvret.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "rewrite.h"
@@ -17,8 +18,8 @@ typedef struct {
     uint32_t dropped[2];     // queue full (network not keeping up)
     uint32_t hw_overruns[2]; // lost inside the CAN controller
     uint32_t bus_errors[2];  // bus errors seen (TWAI events; MCP2515: 100 ms windows with an error)
-    bool up[2];
-    uint32_t bitrate[2];
+    bool up[GVRET_NUM_BUSES];
+    uint32_t bitrate[GVRET_NUM_BUSES];
     const char *fault[2];    // why a wanted bus is down, or NULL
     uint32_t bench_tx[2];    // bench build: test frames sent by each bus
     uint32_t bench_rx[2];    // bench build: the other bus's test frames received by each bus

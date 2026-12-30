@@ -19,8 +19,8 @@ def crc32(words):    # the STM32 CRC unit's, as in src/oi.c
 
 
 def block(a):        # params_t in src/params.h
-    b = struct.pack("<4I4f", 0x31554356, a.stage, a.commissioning, a.half_volts, a.idle_charge_w, a.max_rpm, a.dcdc_mv_per_a, a.dcdc_zero_mv)
-    return b + struct.pack("<I", crc32(struct.unpack("<8I", b)))
+    b = struct.pack("<4I5f", 0x32554356, a.stage, a.commissioning, a.half_volts, a.idle_charge_w, a.max_rpm, a.dcdc_mv_per_a, a.dcdc_zero_mv, a.vlo_low_pct)
+    return b + struct.pack("<I", crc32(struct.unpack("<9I", b)))
 
 
 def main():
@@ -32,9 +32,10 @@ def main():
     p.add_argument("--max-rpm", type=float, default=3000, help="no torque above this; 500-6500")
     p.add_argument("--dcdc-mv-per-a", type=float, default=0, help="current sensor at the processor pin; 0 = none")
     p.add_argument("--dcdc-zero-mv", type=float, default=1667)
+    p.add_argument("--vlo-low-pct", type=float, default=0, help="time the DC-DC's voltage input is pulled low, 0-100; 0 = left alone")
     p.add_argument("out")
     a = p.parse_args()
-    if not (0 <= a.idle_charge_w <= 1000 and 500 <= a.max_rpm <= 6500 and 0 <= a.dcdc_mv_per_a < 1000 and 0 <= a.dcdc_zero_mv < 3300):
+    if not (0 <= a.idle_charge_w <= 1000 and 500 <= a.max_rpm <= 6500 and 0 <= a.dcdc_mv_per_a < 1000 and 0 <= a.dcdc_zero_mv < 3300 and 0 <= a.vlo_low_pct <= 100):
         p.error("a value is out of range, and the VCU would fall back to its safe defaults")
     with open(a.out, "wb") as f:
         f.write(block(a))

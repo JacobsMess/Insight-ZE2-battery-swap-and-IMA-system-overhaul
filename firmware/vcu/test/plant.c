@@ -11,7 +11,7 @@ static params_t par;
 
 void plant_reset(int stage, bool commissioning, float max_rpm)
 {
-    P = (plant_t){.ign = false, .interlock = true, .crash = true, .v12 = 12.4f, .cell_v = 3.70f, .cell_spread = 0.01f, .temp_c = 22,
+    P = (plant_t){.ign = false, .interlock = true, .crash = true, .v12 = 12.4f, .cell_v = 3.70f, .cell_spread = 0.01f, .temp_c = 22, .coolant_c = 30,
                   .soc_real = 50, .mode = MODE_IDLE, .wheel_scale0 = 1, .precharge_tau = 300, .bms_dis_w = 22000, .bms_chg_w = 35000,
                   .torque_error = 1};
     par = PARAMS_SAFE;
@@ -140,9 +140,8 @@ static void inverter_and_pack(void)
     const vcu_out_t *o = &V.out;
     if (o->coil[COIL_P] && o->master_enable && !IN.interlock_ok) P.latch = false;
     P.latch = o->master_enable && P.interlock && P.crash;
-    bool n = (o->coil[COIL_N] && P.latch) || P.weld_n;
-    bool p = ((o->coil[COIL_P] && P.latch && !P.p_stuck_open) || P.weld_p) && n;
-    bool pre = ((o->coil[COIL_PRE] && P.latch) || P.weld_pre) && n;
+    bool p = (o->coil[COIL_P] && P.latch && !P.p_stuck_open) || P.weld_p;
+    bool pre = (o->coil[COIL_PRE] && P.latch) || P.weld_pre;
 
     if (P.inv_trip) P.inv_run = false;
     bool timed_out = now - P.inv_t_cmd > 40;
@@ -201,9 +200,8 @@ void step(void)
         const vcu_out_t *o = &V.out;
         IN = (vcu_in_t){.ignition = P.ign, .interlock_ok = P.interlock, .crash_ok = P.crash, .v12 = P.v12,
                         .coil_supply_v = P.latch ? P.v12 : 0,
-                        .coil_a = {[COIL_P] = o->coil[COIL_P] && P.latch ? 0.53f : 0, [COIL_PRE] = o->coil[COIL_PRE] && P.latch ? 0.21f : 0,
-                                   [COIL_N] = o->coil[COIL_N] && P.latch ? 0.5f : 0},
-                        .dcdc_mv = 1667 + (V.out.dcdc && !P.dcdc_dead ? 400 * 0.85f / P.v12 * 10 : 0), .coolant_c = 30,
+                        .coil_a = {[COIL_P] = o->coil[COIL_P] && P.latch ? 0.53f : 0, [COIL_PRE] = o->coil[COIL_PRE] && P.latch ? 0.21f : 0},
+                        .dcdc_mv = 1667 + (V.out.dcdc && !P.dcdc_dead ? 400 * 0.85f / P.v12 * 10 : 0), .coolant_c = P.coolant_c,
                         .ima_tx_age_ms = now - P.t_ack};
         vcu_control(&V, &IN, now);
     }

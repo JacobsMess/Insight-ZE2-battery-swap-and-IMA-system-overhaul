@@ -10,7 +10,9 @@
 #include <stdint.h>
 #include "frame.h"
 
-#define GVRET_NUM_BUSES 2
+#ifndef GVRET_NUM_BUSES
+#define GVRET_NUM_BUSES 2     // firmware/vcu/esp32 builds this file with 3
+#endif
 #define GVRET_FRAME_MAX 20   // largest encoded frame: 2 + 4 + 4 + 1 + 8 + 1
 
 typedef struct {
