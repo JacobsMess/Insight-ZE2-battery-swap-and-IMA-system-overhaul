@@ -24,6 +24,8 @@ Design and test gates: [`docs/vcu-yaris-project.md`](docs/vcu-yaris-project.md).
 - [ ] (new) Read the resolver offset in HDS with its units, as a cross-check.
 - [ ] (new) Read the car's PCM and CVT versions.
 - [x] VCU board v0.2: circuit, layout and pin map ([`boards/vcu`](boards/vcu)). Untested.
+- [x] (new) Dual-mode VCU board v0.1: fork of v0.2 for the Yaris inverter or an OI mini with the MPI, plus stock pack block voltages ([`boards/vcu-dual`](boards/vcu-dual)). Untested.
+- [ ] (new) Choose between VCU v0.2 and the dual-mode board. Order one.
 - [ ] (new) VCU board: [checks on the car](boards/vcu/README.md#check-on-the-car) (F-CAN ohms, Honda relays 1 and 2).
 - [x] VCU firmware that doesn't need the key-on capture, PC-tested ([`firmware/vcu`](firmware/vcu)).
 - [ ] (new) VCU firmware: key-on exchange and F-CAN frames, after the key-on capture.
