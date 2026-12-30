@@ -24,6 +24,9 @@ esac
 
 gcc $warn -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -o build/test test/test_main.c $src -lm
 build/test
+logger=../../tools/insight-can-logger/main
+gcc $warn -O2 -DGVRET_NUM_BUSES=3 -I esp32/main -I $logger -o build/test_link esp32/test/test_link.c esp32/main/link.c src/stream.c $logger/gvret.c
+build/test_link
 python3 test/check_tables.py
 [ "$what" = test ] && exit
 

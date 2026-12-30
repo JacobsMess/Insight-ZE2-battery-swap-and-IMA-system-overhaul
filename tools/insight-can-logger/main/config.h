@@ -28,7 +28,9 @@
 #define BUS1_BITRATE 500000  // IMA-CAN (MCM A8/A9)
 
 // Wi-Fi access point the laptop joins; SavvyCAN then connects to GVRET at 192.168.4.1, port 23.
+#ifndef WIFI_SSID
 #define WIFI_SSID "InsightCAN"
+#endif
 #define WIFI_PASS "insight-can"   // at least 8 characters (WPA2)
 #define WIFI_CHANNEL 6
 #define GVRET_TCP_PORT 23

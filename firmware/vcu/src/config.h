@@ -31,7 +31,6 @@
 #define EMF_V_PER_RPM         0.055f  // model: 41-49 V per 1000 rpm, plus margin. A turning motor charges the bus
 #define DEAD_CHECK_MAX_RPM    2500.0f // above this the motor's own voltage could hide a weld
 #define PACK_AGREE            0.02f   // 9005 against 9006
-#define MAIN_N_PROVE_MS       300     // the bus must stay dead this long with only main- closed
 #define PRECHARGE_FRACTION    0.95f
 #define PRECHARGE_TIMEOUT_MS  3000
 #define PRECHARGE_HALF_MS     1200    // a bus that reaches 95 % in 3 s is past 50 % well before this
@@ -50,7 +49,6 @@
 #define COIL_OFF_MAX_A        0.08f
 #define COIL_MAIN_P_A         0.30f, 0.90f    // 22.8 ohm [V], 10-15 V and temperature
 #define COIL_PRECHARGE_A      0.10f, 0.40f    // about 56 ohm [V]
-#define COIL_MAIN_N_A         0.10f, 3.00f    // contactor not chosen yet
 
 // ---- Pack (13.3). All start values until the cell limits are confirmed
 #define CELL_DIS_FULL_V       3.40f
@@ -106,6 +104,12 @@
 #define DCDC_ASSUMED_W        1500.0f // used when its current sensor has failed
 
 #define LIMIT_RAMP_W_MS       1.0f    // 0x179 rises like the stock MCM's; falls are immediate
+
+// ---- Cooling. One relay powers the pump and the fan; each has its own speed signal. All start values
+#define FAN_ON_C              45.0f   // coolant. The heatsink counts as 5 C cooler
+#define FAN_OFF_C             40.0f
+#define FAN_FULL_C            60.0f
+#define FAN_MIN               0.3f
 
 #define LIMP_CLEAR_MS         5000
 #define SOC_COMMISSIONING     36.0f
