@@ -18,6 +18,17 @@ car is in [section 11 of the design](../../docs/vcu-yaris-project.md#11-vcu-hard
 There are no spare terminals for these plugs, so **every pin used has a wire in the stock plug** [from the 2010-11 ZE2 wiring manual tables, and checked on the
 donor plugs for B and C]. `build.py check` enforces it.
 
+**The numbers moulded on the plugs run the other way.** This board, its pin map and the Insight manual count each row from one end. The plug moulding and the
+CR-Z manual count from the other. The wires are in the same places. When making a loom, convert first:
+
+| Plug | Row 1 | Row 2 | Row 3 |
+|---|---|---|---|
+| A | 1 to 9: moulded = 10 - pin | 10 to 21: 31 - pin | 22 to 31: 53 - pin |
+| B | 1 to 7: 8 - pin | 8 to 16: 24 - pin | 17 to 24: 41 - pin |
+| C | 1 to 7: 8 - pin | 8 to 15: 23 - pin | 16 to 22: 38 - pin |
+
+Example: A2, permanent 12 V, is the brown wire at moulded 8.
+
 | Socket | Use | Wired pins left over |
 |---|---|---|
 | A | the car's own plug | A25 |
@@ -80,7 +91,7 @@ Check part rotations and stock in JLC's viewer when uploading. The rest is settl
 
 | Check | Result |
 |---|---|
-| Header pin numbers | A4 goes to the donor MCM's ground plane, A8/A9 and A30/A31 to its two CAN circuits. B and C follow the same order |
+| Header pin numbers | Settled. The wire-side drawings in the Insight service manual match the donor plugs in wire colours, gaps and latch side for A, B and C. The donor MCM agrees: A4 is ground, A8/A9 and A30/A31 are CAN |
 | Header fit | Pins are 0.6 mm corner to corner. Holes stay at 1.3 mm: hole positions are only print-checked to about 0.2 mm, and a 1.0 mm hole could stop the 108 pins going in. Solder fills the gap |
 | Coils | main+ 22.8 ohm (0.54 A at 12 V), precharge about 56 ohm (0.2 A). Under 0.8 A on a 3 A supply, and 0.25 V and 0.10 V at the current sense |
 | Donor plugs | every B and C pin used has a wire |
