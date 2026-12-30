@@ -6,4 +6,5 @@ Honda Insight ZE2 stock firmware: PCM, CVT and MCM
 
 37805 = PCM, 37806 = CVT, 1K001 = MCM motor half (DMCM), 1K101 = MCM battery half (BECM).
 Encrypted Honda RWD files. Decrypt with tools/pcm-flash/honda_rwd.py. The bootloader is not in an RWD.
-All stock. Our patched builds are not included.
+All stock. Our patched PCM builds are in ../patched-rwd.
+1K101-RBJ-J550-M1.bin is the decrypted J550 image (load address 0x10000), with its conversion record in the .json.
