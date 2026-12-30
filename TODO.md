@@ -22,10 +22,11 @@ Design and test gates: [`docs/vcu-yaris-project.md`](docs/vcu-yaris-project.md).
 - [ ] (new) Inverter: raise the current-loop gains in steps before going above 3,000 rpm.
 - [x] OpenInverter motor starting values: [`docs/oi-motor-parameters.md`](docs/oi-motor-parameters.md).
 - [ ] (new) Read the resolver offset in HDS with its units, as a cross-check.
-- [ ] (new) Read the car's PCM and CVT versions.
+- [ ] (new) Read the car's exact MCM, PCM and CVT versions. Also needed for the tuned MCM below.
 - [x] VCU board v0.2: circuit, layout and pin map ([`boards/vcu`](boards/vcu)). Untested.
 - [x] (new) Dual-mode VCU board v0.1: fork of v0.2 for the Yaris inverter or an OI mini with the MPI, plus stock pack block voltages ([`boards/vcu-dual`](boards/vcu-dual)). Untested.
-- [ ] (new) Choose between VCU v0.2 and the dual-mode board. Order one.
+- [x] (new) Order-ready files for both VCU boards: out-of-stock parts replaced, converter pins confirmed ([v0.2](boards/vcu/README.md#before-ordering), [dual-mode](boards/vcu-dual/README.md#before-ordering)). Not ordered.
+- [ ] (new) Choose between VCU v0.2 and the dual-mode board, then order one. **On hold since 30 December.** Recheck stock and prices first.
 - [ ] (new) VCU board: [checks on the car](boards/vcu/README.md#check-on-the-car) (F-CAN ohms, Honda relays 1 and 2).
 - [x] VCU firmware that doesn't need the key-on capture, PC-tested ([`firmware/vcu`](firmware/vcu)).
 - [x] (new) Firmware for the dual-mode board: DC-DC and MPI serial, OI mini supply, bus voltage and gates, block monitor. PC-tested ([`firmware/vcu`](firmware/vcu#dual-mode-board)).
@@ -34,9 +35,22 @@ Design and test gates: [`docs/vcu-yaris-project.md`](docs/vcu-yaris-project.md).
 - [ ] (new) Stock pack: measure one battery temperature sensor (ohms at a known temperature) and the current sensor's output at a known current.
 - [ ] (new) VCU firmware: key-on exchange and F-CAN frames, after the key-on capture.
 - [ ] (new) Desk test on 12 V: VCU, BMS and inverter board.
-- [ ] (new) Check the brake pedal and hydraulics before any driving test (T7 onwards).
+- [x] (new) Brake pedal and hydraulics: sorted, reported 30 December.
 - [ ] (new) Turn auto-stop off in the PCM before T8b, after the bench-PCM flash procedure has passed.
 - [ ] (new) Trace what CVT inhibit reason 54 does, before T3.
+
+## Option 1: tuned Honda MCM (34S or 68S pack)
+
+Design: [`docs/tuned-mcm-design.md`](docs/tuned-mcm-design.md). Code: [`firmware/tuned-mcm`](firmware/tuned-mcm). There is no loadable MCM file.
+
+- [x] (new) Pack CAN messages, 34S and 68S values, and fault behaviour written down.
+- [x] (new) Check the free memory in the battery-side firmware (BECM J060). The patch should fit.
+- [x] (new) Battery logic and ESP32 pack translator written and PC-tested.
+- [ ] (new) Bench test the ESP32 pack translator.
+- [ ] (new) Measure the contactor output polarity on the spare MCM.
+- [ ] (new) Join the battery logic to Honda's BECM program.
+- [ ] (new) 68S only: find the MPI trip voltage, capacitor and IGBT ratings before any 68S test.
+- [ ] (new) 68S only: trace where the DMCM's start-up voltage scale is set.
 
 ## 0. MCM replacement board (option B, `boards/mcm-replacement`): on hold, reference only
 
@@ -73,11 +87,11 @@ Design and test gates: [`docs/vcu-yaris-project.md`](docs/vcu-yaris-project.md).
 3. [ ] **Key on, engine off, slow pedal sweep 0 → floor → 0, twice.** Separates pedal from throttle plate (0x13A D2 vs 0x136 D4) for the ZombieVerter's throttle input.
 4. [ ] **Stationary brake presses: light, medium, hard, each held 3 s.** Calibrates the 0x1AA D6D7 brake-pressure candidate.
 5. [ ] **One drive with both buses, including steady 25–50 km/h light-throttle cruising.** Lines up IMA-CAN with F-CAN and HDS. More EV-cruise episodes.
-6. [ ] **SOC experiment through the MITM board.** Replay 0x231/0x307 at fixed 40 / 60 / 75 % on the same road and watch fuel cut (0x17D D3 bit0). Only after the pending P0A7F is cleared or understood.
+6. [ ] **SOC experiment through the MITM board.** Replay 0x231/0x307 at fixed 40 / 60 / 75 % on the same road and watch fuel cut (0x17D D3 bit0). P0A7F, which was holding this up, is resolved (30 December).
 7. [ ] **Cold start (coolant under 40 °C) and the warm-up drive.** For the slow temperature-like bytes and the IMA key-start crank request.
 8. [ ] **Full-throttle pull and hard braking from 60 km/h.** Max assist and regen, and how 0x141 available torque moves with SOC and temperature.
 9. [ ] **Narrated toggles at idle: A/C, rear demist, headlights, ECON, S and L.** For switch bits, idle-stop inhibitors, DC-DC load and the 0x191 S/L values.
-10. [ ] **HDS: PGM-FI data list while logging F-CAN, plus a DTC read and clear.** More F-CAN ground truth. Does P0A7F come straight back?
+10. [ ] **HDS: PGM-FI data list while logging F-CAN, plus a DTC read and clear.** More F-CAN ground truth.
 
 ## 3. Decode (from the new captures)
 
