@@ -1177,7 +1177,7 @@ class MainWindow(QMainWindow):
                 QSettings("open-sight", "insight-live").setValue("adapter", spec)
             else:
                 link = Link.tcp(self.host.text().strip(), on_frame=self.frames.put, on_log=self.on_log)
-            hello = link.command("hello")
+            hello = link.hello()
         except (OSError, BoardError) as e:
             if link:
                 link.close()     # or the port stays held, and a second try shares the board's replies with this one

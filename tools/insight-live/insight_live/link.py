@@ -155,7 +155,7 @@ class Link:
         while not self._closed:
             try:
                 raw = self._t.readline()
-            except (OSError, ValueError):
+            except (OSError, ValueError, TypeError):   # TypeError: pyserial, when the port closes mid-read
                 break
             if not raw:
                 break
@@ -191,6 +191,19 @@ class Link:
         if r.startswith("err"):
             raise BoardError(r[4:] or r)
         return r
+
+    def hello(self, tries: int = 4) -> str:
+        """First command on a new connection. The board can miss the first bytes after its USB port has been idle,
+        so ask again before giving up. Each try that gets no answer is harmless: hello changes nothing."""
+        for left in range(tries, 0, -1):
+            try:
+                return self.command("hello", timeout=0.7)
+            except BoardError as e:
+                if left == 1 or self._closed:
+                    raise
+                if "no reply" not in str(e) and "unknown" not in str(e):
+                    raise
+        raise BoardError("no reply to 'hello'")
 
     def set_interest(self, owner: str, ids: set[int] | None):
         """Each feature (live view, diagnostics) names the IDs it needs; the board streams their union.
