@@ -24,6 +24,7 @@ It also covers Peter Perkins' CR-Z forum material, which includes the IMAC&C sou
 | [econ-button.md](econ-button.md) | What the ECON button changes in the PCM, CVT and battery ECU |
 | [pcm-maps.md](pcm-maps.md) | PCM torque modes, demand chain, assist/regen maps and limits |
 | [mcm-limits.md](mcm-limits.md) | DMCM `0x141` chain (car matches J040), `0x261` from the BECM, current clamps |
+| [crz-mcm-comparison.md](crz-mcm-comparison.md) | CR-Z MCM (J140 + J120, the bench spare) against the Insight versions: limits, CAN, internal link |
 | [motor-model.md](motor-model.md) | IMA motor constants, torque and power limits at 130 V, back-EMF |
 | [torque-power-rpm-full-system.md](torque-power-rpm-full-system.md) | Cross-ECU torque, power and rpm limits, the EV table selection and road-slope signal, and the state of the patch sets |
 | `scripts/` | Disassemblers (SH, V850, M32R subsets) and table and xref tools used above |
