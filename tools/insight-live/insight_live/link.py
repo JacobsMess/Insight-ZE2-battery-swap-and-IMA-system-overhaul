@@ -6,6 +6,7 @@ log output. SavvyCAN keeps using GVRET on port 23 at the same time.
 """
 from __future__ import annotations
 
+import os
 import queue
 import re
 import socket
@@ -16,6 +17,8 @@ from typing import Callable
 DEFAULT_HOST = "192.168.4.1"
 CTRL_PORT = 2323
 SERIAL_BAUD = 921600
+# USB-to-serial chips fitted to ESP32 DevKitC boards and their clones: CP210x, CH340, CH9102, ESP32-S3 native USB
+_ESP32_USB = {(0x10C4, 0xEA60), (0x1A86, 0x7523), (0x1A86, 0x55D4), (0x303A, 0x1001)}
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -46,6 +49,23 @@ def parse_frame(line: str) -> Frame | None:
         return None
 
 
+def serial_ports(infos=None) -> list[tuple[str, str]]:
+    """(device, label) for every real USB serial port, likely logger boards first.
+
+    Linux also lists the PC's 32 unused /dev/ttyS ports; they have no USB ID and are left out."""
+    if infos is None:
+        from serial.tools import list_ports
+        infos = list_ports.comports()
+    found = []
+    for p in infos:
+        if p.vid is None:
+            continue
+        likely = (p.vid, p.pid) in _ESP32_USB
+        name = p.product or p.description or "USB serial"
+        found.append((not likely, p.device, f"{p.device}: {name}" + (" (likely the logger)" if likely else "")))
+    return [(dev, label) for _, dev, label in sorted(found)]
+
+
 class _Tcp:
     def __init__(self, host: str, port: int, timeout: float):
         self.sock = socket.create_connection((host, port), timeout=timeout)
@@ -70,7 +90,14 @@ class _Serial:
     def __init__(self, port: str, baud: int):
         import serial  # pyserial; only needed for USB
 
-        s = serial.Serial()
+        class Port(serial.Serial):
+            # Linux raises both lines on open and pyserial then releases DTR first. RTS alone holds EN low, which
+            # resets the board, so release RTS first.
+            def _update_dtr_state(self):
+                self._update_rts_state()
+                super()._update_dtr_state()
+
+        s = Port() if os.name == "posix" else serial.Serial()
         s.port, s.baudrate, s.timeout = port, baud, 0.5
         # The DevKitC wires DTR/RTS to EN/IO0: asserting them on open resets the ESP32, which in inline mode
         # would cut the IMA bus for a second. Open with both released.

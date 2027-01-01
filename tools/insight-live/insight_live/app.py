@@ -26,7 +26,7 @@ from matplotlib.figure import Figure
 
 from . import calib, datalog, diag, editor, flasher, plot, presets
 from .decode import BUS_ROLE, OVERRIDDEN, Decoder
-from .link import DEFAULT_HOST, BoardError, Frame, Link
+from .link import DEFAULT_HOST, BoardError, Frame, Link, serial_ports
 from .overrides import Overrides
 from .panels import BatteryTab, ChecklistTab, DidScanBox, EvCruiseTab
 
@@ -1058,6 +1058,8 @@ class MainWindow(QMainWindow):
         self.adapter.setCurrentText(QSettings("open-sight", "insight-live").value("adapter", "j2534"))
         self.port = QComboBox(editable=True)
         self.refresh_ports()
+        self.refresh_btn = QPushButton("Refresh ports")
+        self.refresh_btn.clicked.connect(self.refresh_ports)
         self.connect_btn = QPushButton("Connect")
         self.connect_btn.clicked.connect(self.toggle_connection)
         self.status = QLabel("Not connected")
@@ -1066,8 +1068,8 @@ class MainWindow(QMainWindow):
         self.off_btn.clicked.connect(self.instant_off)
         QShortcut(QKeySequence("F12"), self, activated=self.instant_off)
         bar = QHBoxLayout()
-        for w in (QLabel("Connect via"), self.transport, QLabel("Host"), self.host, QLabel("Serial port"),
-                  self.port, QLabel("Adapter"), self.adapter, self.connect_btn):
+        for w in (QLabel("Connect via"), self.transport, QLabel("Host"), self.host, QLabel("Logger USB port"),
+                  self.port, self.refresh_btn, QLabel("Adapter"), self.adapter, self.connect_btn):
             bar.addWidget(w)
         bar.addWidget(self.status, 1)
         bar.addWidget(self.off_btn)
@@ -1135,11 +1137,18 @@ class MainWindow(QMainWindow):
 
     def refresh_ports(self):
         try:
-            from serial.tools import list_ports
-            self.port.clear()
-            self.port.addItems([p.device for p in list_ports.comports()])
+            ports = serial_ports()
         except ImportError:
-            pass
+            return
+        self.port.clear()
+        for device, label in ports:
+            self.port.addItem(label, device)
+
+    def serial_port(self) -> str:
+        """The picked port's device name, or whatever was typed."""
+        text = self.port.currentText().strip()
+        i = self.port.findText(text)
+        return self.port.itemData(i) if i >= 0 and self.port.itemData(i) else text
 
     # -- connection --
     def toggle_connection(self):
@@ -1151,6 +1160,7 @@ class MainWindow(QMainWindow):
             self.set_override_banner(False)
             return
         kind = self.transport.currentText()
+        link = None
         try:
             if kind == "Simulator":
                 if not self.sim_server:
@@ -1159,7 +1169,7 @@ class MainWindow(QMainWindow):
                 host, port = self.sim_server.server_address
                 link = Link.tcp(host, port, on_frame=self.frames.put, on_log=self.on_log)
             elif kind == "USB":
-                link = Link.serial(self.port.currentText(), on_frame=self.frames.put, on_log=self.on_log)
+                link = Link.serial(self.serial_port(), on_frame=self.frames.put, on_log=self.on_log)
             elif kind == "OBD adapter":
                 from .obd import CanLink
                 spec = self.adapter.currentText().strip()
@@ -1169,9 +1179,13 @@ class MainWindow(QMainWindow):
                 link = Link.tcp(self.host.text().strip(), on_frame=self.frames.put, on_log=self.on_log)
             hello = link.command("hello")
         except (OSError, BoardError) as e:
+            if link:
+                link.close()     # or the port stays held, and a second try shares the board's replies with this one
             QMessageBox.warning(self, "Connect", f"Could not connect: {e}\n\nWi-Fi: join InsightCAN, "
-                                "host 192.168.4.1. USB: pick the DevKitC's port. The board needs the v2 logger "
-                                "firmware (tools/insight-can-logger). OBD adapter: see docs/linux-obd.md.")
+                                "host 192.168.4.1. USB: pick the logger's port (a CP2102 or CH340). \"No reply\" on "
+                                "the right port means the board has the first logger firmware (30 Nov 2026), which "
+                                "has no USB control: flash the current one (tools/insight-can-logger). "
+                                "OBD adapter: see docs/linux-obd.md.")
             return
         self.link = link
         self.connect_btn.setText("Disconnect")
