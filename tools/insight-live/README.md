@@ -48,7 +48,9 @@ J610–J650) differ in a few EV-permit words, which stay unavailable there.
 
 The board needs the logger firmware from this branch (`tools/insight-can-logger`, control protocol 2: new `soc=`
 fields, `evc=` and the `hb` keep-alive). USB runs at
-921600 baud; the GUI opens the port without toggling DTR/RTS, so connecting never resets the board.
+921600 baud. On Linux the GUI releases RTS before DTR when it opens the port, so connecting doesn't reset the board
+(checked on J's board, 1 Jan 2027; not checked on Windows). The port list shows USB devices by name, likely loggers first. Don't pick
+the Mongoose cable: it is a serial port too, but not the logger. "No reply" on the right port means old firmware.
 
 Tests: `QT_QPA_PLATFORM=offscreen python -m pytest tests` (simulated board, ISO-TP, CSV logging and PID polling, the
 editor on a synthetic RWD, GUI smoke tests, and the Python override rules checked byte for byte against the
