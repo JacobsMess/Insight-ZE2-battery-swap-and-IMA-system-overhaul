@@ -42,7 +42,7 @@ The transmitters are grouped by crystal drift against the logger:
 | 0x179 | 10 ms | **BECM power limits, s16 × 1 W** ✔: **D1D2 charge/regen limit** (−8522 to −7000), **D3D4 discharge/assist limit** (8150 to 11500); battery power never crossed them. D5 = 0x40 flags, D6 = 3 BECM state, D7 = 7 or 15 fault/limit flags (bit3 meaning open). See [`../becm-can-map`](../becm-can-map). |
 | 0x231 | 7 B, 40 ms | D1 flags (const 0x30), D2 state nibble (const 0). **D3D4 SOC × 0.01 %** ✔. D5D6 is signed (−110 to 1396), **not pack current**; meaning open. |
 | 0x261 | 5 B, 40 ms | **Torque limits, s16 × 0.02 Nm: +5000 / −5000 = ±100 Nm**, const. BECM firmware forces the + limit to 0 in a special state; that never happened here. |
-| 0x307 | 5 B, 100 ms | D1 const 50 (a whole-% value, open). **D2 bits6–0 = battery temperature − 40 °C** (13–18 °C here, inferred); bit7 a flag. **D3D4 is a copy of the SOC.** |
+| 0x307 | 5 B, 100 ms | D1 const 50 (a whole-% value, open). **D2 bits6–0 = battery temperature − 40 °C** (13–18 °C here; HDS temperatures start can2 at 19 °C, just after this log ends at 18 °C); bit7 a flag. **D3D4 is a copy of the SOC.** |
 
 ### From the CVT side (third transmitter, stays in the car)
 
@@ -104,6 +104,13 @@ Names marked opendbc come from comma.ai's opendbc Honda files. The rest are this
 | DC-DC target voltage | 03 p50–51 mV | Not found |
 | Motor inverter voltage | 03 p121–122 × 0.01 V | 0x111 D3D4 |
 | Target and actual torque | 03 p125/p127 s16 × 0.02 Nm | 0x115 D2D3 and 0x141 D5D6 |
+| Battery temperatures 1–3 | 03 p99–104, s16 × 0.1 °C | 0x307 D2 |
+| Battery temperature sensor 1–3 voltages | 03 p96–98 × 0.1 V | Not found |
+| Motor inverter current | 03 p123–124 s16 × 0.01 A | Not found |
+| Distance since DTC clear | 03 p57–58 km | Not found |
+| Battery fan speed (inferred) | 03 p87–88 ÷ 4 rpm | Not found |
+| HV insulation resistance (inferred) | 03 p90–91 kΩ | Not found |
+| Battery module 1–7 voltages | 03, separate request `22 2011`: p7–13 × 0.1 V. Not read in this log | Not found |
 | Battery module power | 03 p129–130 s16 W | 0x169 D1D2 |
 | Amount of charge and discharge | 03 p132 s8 % | Not found |
 | Coolant | 03 p52 − 40 °C | 0x17D D4; F-CAN 0x324 D1 |
@@ -114,3 +121,15 @@ Names marked opendbc come from comma.ai's opendbc Honda files. The rest are this
 | Fuel cut (actual, not the request row) | 04 p28 bit0 | 0x17D D3 bit0 |
 | DTCs | `19 02` replies from 03: pending P0A7F | – |
 | Engine speed | 03 p45–46 ÷ 4 | 0x17D D1D2 |
+
+**Evidence for the rows added on 2 Jan 2027** (this log, plus HDS polling a bench CR-Z MCM, J140/J120, with no battery or sensors):
+
+- **Battery temperatures.** They rise smoothly from 19 to about 22 °C over the drive, and each sensor voltage steps from 2.7 to 2.6 V at the same 20.7–20.8 °C. With no sensors on the bench they read −40.0 °C and 4.9 V. Not matched to an HDS screen.
+- **Inverter current.** r = 0.987 with battery current, and inverter volts × amps follows motor torque × speed (r = 0.984). Battery current is about 3.4 A higher, as expected if the DC-DC takes the difference.
+- **Distance.** It steps 4 → 8 km, one step per 0.97–0.99 km of integrated speed.
+- **Fan speed.** It spins up about 1 s after 03 p133 goes to 28 and settles near 1525 rpm. The name and the ÷ 4 are inferred: Peter Perkins's tool shows a fan near 1650 rpm.
+- **Insulation resistance.** Steady at 498–500. The name and unit come only from Peter's crib sheet, which lists this item in kΩ.
+- **Module voltages.** The scale is from Peter's crib sheet. On the bench the seven add up to 37.1 V against a pack reading of 37.7 V. J's car hasn't been asked for 2011 yet.
+- **FF means no data** for vehicle speed (p47) and coolant (p52): that is what the bench MCM sends.
+
+On the bench HDS polled `22 2001 2010 2012 2013 2020` and `22 2011 1181` from 03, and `22 2101 2112 2110 2113 2120` and `22 2111` from 04. 1181, 2110, 2111 and 2120 are not decoded.

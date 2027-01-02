@@ -12,6 +12,7 @@ import socketserver
 import threading
 import time
 
+from .diag import LAYOUT_03, LAYOUT_04
 from .overrides import STATE_NAMES, WHY, Overrides, Rewriter, with_checksum
 
 PERIODS_MS = {0x111: 10, 0x115: 10, 0x12F: 10, 0x13D: 10, 0x141: 10, 0x169: 10, 0x173: 10, 0x179: 10, 0x17D: 10,
@@ -21,8 +22,8 @@ PCM_SIDE = {0x115, 0x12F, 0x13D, 0x173, 0x17D}   # inline: these arrive on bus 0
 LINK_TIMEOUT_S = 1.5
 
 VIN = b"ZE2-1212520SIM0001"
-IMA_03 = bytes([0x62]) + bytes(190)
-IMA_04 = bytes([0x62]) + bytes(141)
+IMA_03 = b"\x62" + b"".join(d.to_bytes(2, "big") + bytes(n) for d, n in LAYOUT_03)
+IMA_04 = b"\x62" + b"".join(d.to_bytes(2, "big") + bytes(n) for d, n in LAYOUT_04)
 SIM_ADDRS = {0x03, 0x04, 0x11, 0x1D}    # 29-bit diag addresses that answer; 0x10 (CR-Z PCM) is absent
 SIM_FUNCTIONAL_DEAF = {0x1D}            # answers physical requests only, so discovery must sweep
 
@@ -33,6 +34,9 @@ def _ima03(soc: int, volts: float, amps: float) -> bytes:
     p[85:87] = int(volts * 100).to_bytes(2, "big")
     p[83:85] = int(amps * 100).to_bytes(2, "big", signed=True)
     p[52] = 85 + 40
+    for k in range(3):
+        p[96 + k] = 27
+        p[99 + 2 * k:101 + 2 * k] = (200 + k).to_bytes(2, "big")
     return bytes(p)
 
 
@@ -50,7 +54,8 @@ class SimBoard:
         self.brake_released = True              # the opto input; tests flip it
         self.coast: bool | None = None          # None = cycle; tests pin it
         self.host_t = 0.0                       # last keep-alive, monotonic seconds
-        self.dids = {0x03: {0x2012: None, 0x2001: bytes([0x12, 0x34]), 0x2600: b"SIM-BECM"},
+        self.dids = {0x03: {0x2012: None, 0x2001: bytes([0x12, 0x34]), 0x2600: b"SIM-BECM",
+                            0x2011: bytes([0xFE, 0, 0, 0]) + bytes([200] * 7) + bytes(25)},
                      0x04: {0x2112: None, 0x2700: bytes([1, 2, 3])}}   # DIDs that answer (None = built live)
 
     # -- traffic --

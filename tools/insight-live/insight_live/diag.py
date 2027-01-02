@@ -252,27 +252,61 @@ def read_ids(tp: IsoTp, ecu: Ecu) -> list[tuple[str, str]]:
     return rows
 
 
-# ---- the HDS IMA data list (grouped 0x22 reads, decoded in analysis/drive-logs-2026-12-01/hds_uds_decode.py) ----
+# ---- the HDS IMA data list (grouped 0x22 reads) ----
+# Most fields were checked against the HDS screen on J's ZE2 (analysis/drive-logs-2026-12-01/hds_uds_decode.py). The
+# others come from the same log and the 2 Jan 2027 bench capture of HDS; the evidence is in id_map.md, "HDS data list".
+# Every 2xxx record starts with a 4-byte mask, then its data.
 
 IMA_REQ_03 = bytes.fromhex("22 2012 2001 2010 2013 2020")
 IMA_REQ_04 = bytes.fromhex("22 2112 2113 2101")
+IMA_REQ_MODULES = bytes.fromhex("22 2011")
+# reply layouts: (DID, data length) in request order
+LAYOUT_03 = ((0x2012, 36), (0x2001, 36), (0x2010, 36), (0x2013, 36), (0x2020, 36))
+LAYOUT_04 = ((0x2112, 36), (0x2113, 63), (0x2101, 36))
+LAYOUT_MODULES = ((0x2011, 36),)
+
+Value = float | None      # None: the module has no data for this item (it sends FF)
 
 
 def _s16(p: bytes, i: int) -> int:
     return struct.unpack_from(">h", p, i)[0]
 
 
-def decode_03(p: bytes) -> dict[str, tuple[float, str]]:
+def _byte(p: bytes, i: int, offset: int = 0) -> Value:
+    """One-byte value; FF means no data (bench MCM with nothing to report: HDS gets FF for speed and coolant)."""
+    return None if p[i] == 0xFF else p[i] + offset
+
+
+def _layout_error(p: bytes, layout) -> str | None:
+    """The decoders use fixed offsets, so check that every record is where they expect it."""
+    want = 1 + sum(2 + n for _, n in layout)
+    if len(p) != want:
+        return f"reply is {len(p)} bytes, layout expects {want}"
+    i = 1
+    for did, n in layout:
+        if _u16(p[i:i + 2]) != did:
+            return f"reply has {p[i:i + 2].hex().upper()} at byte {i}, layout expects {did:04X}"
+        i += 2 + n
+    return None
+
+
+def decode_03(p: bytes) -> dict[str, tuple[Value, str]]:
     return {
         "SOC": (p[8], "%"),
         "Engine speed": (_u16(p[45:47]) / 4, "rpm"),
-        "Vehicle speed": (p[47], "km/h"),
+        "Vehicle speed": (_byte(p, 47), "km/h"),
         "MCM supply": (_u16(p[48:50]) / 1000, "V"),
         "DC-DC target": (_u16(p[50:52]) / 1000, "V"),
-        "Coolant": (p[52] - 40, "°C"),
+        "Coolant": (_byte(p, 52, -40), "°C"),
+        "Distance since DTC clear": (_u16(p[57:59]), "km"),
         "Battery current": (_s16(p, 83) / 100, "A"),
         "Battery voltage": (_u16(p[85:87]) / 100, "V"),
+        "Battery fan speed (inferred)": (_u16(p[87:89]) / 4, "rpm"),
+        "HV insulation resistance (inferred)": (_u16(p[90:92]), "kΩ"),
+        **{f"Battery temperature sensor {k + 1} voltage": (p[96 + k] / 10, "V") for k in range(3)},
+        **{f"Battery temperature {k + 1}": (_s16(p, 99 + 2 * k) / 10, "°C") for k in range(3)},
         "Inverter voltage": (_u16(p[121:123]) / 100, "V"),
+        "Inverter current": (_s16(p, 123) / 100, "A"),
         "Torque target": (_s16(p, 125) * 0.02, "Nm"),
         "Torque actual": (_s16(p, 127) * 0.02, "Nm"),
         "Battery module power": (_s16(p, 129), "W"),
@@ -281,7 +315,7 @@ def decode_03(p: bytes) -> dict[str, tuple[float, str]]:
     }
 
 
-def decode_04(p: bytes) -> dict[str, tuple[float, str]]:
+def decode_04(p: bytes) -> dict[str, tuple[Value, str]]:
     return {
         "Fuel cut": (p[28] & 1, ""),
         "Possible max torque": (_u16(p[29:31]) * 0.01, "Nm"),
@@ -290,14 +324,27 @@ def decode_04(p: bytes) -> dict[str, tuple[float, str]]:
     }
 
 
+def decode_modules(p: bytes) -> dict[str, tuple[Value, str]]:
+    return {f"Battery module {k + 1} voltage": (p[7 + k] / 10, "V") for k in range(7)}
+
+
 def ima_datalist(tp: IsoTp) -> list[tuple[str, str, str]]:
     rows = []
-    for ecu, req, n, dec in ((ECUS[3], IMA_REQ_03, 191, decode_03), (ECUS[4], IMA_REQ_04, 142, decode_04)):
-        p = tp.request(ecu, req)
-        if len(p) != n:
-            rows.append((ecu.name, f"reply is {len(p)} bytes, layout expects {n}", ""))
+    for ecu, req, layout, dec in ((ECUS[3], IMA_REQ_03, LAYOUT_03, decode_03),
+                                  (ECUS[3], IMA_REQ_MODULES, LAYOUT_MODULES, decode_modules),
+                                  (ECUS[4], IMA_REQ_04, LAYOUT_04, decode_04)):
+        try:
+            p = tp.request(ecu, req)
+        except DiagError as e:
+            if req != IMA_REQ_MODULES:
+                raise
+            rows.append(("Battery module voltages", str(e), ""))     # not yet seen on J's car: don't lose the rest
             continue
-        rows += [(k, f"{v:.2f}".rstrip("0").rstrip("."), u) for k, (v, u) in dec(p).items()]
+        if err := _layout_error(p, layout):
+            rows.append((ecu.name, err, ""))
+            continue
+        rows += [(k, "no data" if v is None else f"{v:.2f}".rstrip("0").rstrip("."), u)
+                 for k, (v, u) in dec(p).items()]
     return rows
 
 

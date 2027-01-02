@@ -70,7 +70,7 @@ def rows(values: dict, now: float | None = None) -> list[Row]:
     add("SOC (real, from the BECM)", soc, "%", 2)
     if sent is not None:
         add("SOC the PCM sees (board remap)", float(sent), "%", 2, NOTE, "inline SOC remap active")
-    add("Battery temperature (0x307, inferred)", temp, "°C")
+    add("Battery temperature (0x307)", temp, "°C")
     add("Pack voltage (MCM 0x111)", volts, "V", 1)
     add("Battery power (0x169, + = discharge)", power, "W")
     cur = power / volts if power is not None and volts else None

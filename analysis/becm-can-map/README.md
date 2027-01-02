@@ -27,7 +27,7 @@ Their reference image is BECM **1K101-RBJ-J550**. Our earlier work ([`../firmwar
 | **0x231 B4–5 current scale** | **Not pack current at any scale.** Signed (−110…+1396), ~450 at zero current, r = 0.29 against current from 0x169 / 0x111. | Their hypothesis refuted (log); meaning open | Firmware clamps it to ±5000. For pack current, use 0x169 B0–1 ÷ 0x111 voltage. |
 | 0x231 B0 / B1 | 0x30 / 0x00. | Layout confirmed (log) | Constant. Matches our "W01 = 0x3000". |
 | **0x261 meaning** | **Torque limit, ±5000 × 0.02 Nm = ±100 Nm, int16** (not two u16 as in their map). The PCM takes min(map, 0x261, 0x141 max). A BECM special state forces B0–1 to 0 (no assist). | Confirmed (fw); scale inferred from the log | J060 0x2799c: cal ±10000 halved. The log holds 5000 / −5000 throughout, and 0x141 max torque peaks at exactly 100.0 Nm. The special state wasn't triggered, so the PCM's use of it is untested. |
-| 0x307 B1 | Battery temperature, °C + 40 (bits 6–0); bit 7 = flag EDB (set). | Inferred | 13–18 °C on a December drive while coolant read 77–86 °C. No HDS battery temperature in the logs to anchor it. |
+| 0x307 B1 | Battery temperature, °C + 40 (bits 6–0); bit 7 = flag EDB (set). | Supported (log) | 13–18 °C on a December drive while coolant read 77–86 °C. The HDS battery temperatures (03, DID 2010) start the next log at 19 °C. The two were not logged at the same time. |
 | 0x307 B0 | A whole-% value. | Open | Constant 50 while SOC moved 25–75 %. |
 | 0x307 B2–3 | SOC copy, 0.01 %. | Confirmed (log) | Equal to 0x231 B2–3. |
 | **0x166 period** | **10 ms**, DLC 4. | Confirmed (log) | 79 827 frames on F-CAN. |
